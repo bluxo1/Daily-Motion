@@ -2423,3 +2423,30 @@ privacy and explicit resolution remain incomplete. Phase 0, provider/hardware,
 store/backup/erasure and operator gates stay open. No O3 design or implementation,
 credential/provider operation, commit/push/PR/merge/deployment/public activation
 is authorized by this local audit.
+
+## 2026-11-06 - Workout finish confirmation navigation
+
+Based on merged main `550ea46`, finish and abandon confirmations now consume
+one button decision per dialog. Repeated callbacks previously popped the
+underlying workout route while its save was still pending; repeating Continue
+training could also leave the workout. A synchronous decision guard preserves
+the editor until the existing save completes and permits a fresh dialog after
+failure.
+
+Six focused widget tests pass using real SQLite and a controlled commit barrier.
+They cover finish/abandon confirmation and cancellation, repeated and conflicting
+button callbacks, unchanged observations during the held save, one successful
+route return, and save failure followed by retry without exposing private errors.
+The abandon controls reproduced the missing-route failure before the fix.
+Initial finish controls needed a bounded scroll to instantiate the offscreen
+button; the failure/retry control also needed the error snackbar to expire
+before tapping that button. These fixture corrections retain hit-test warnings.
+The complete serial ordinary Flutter suite passes **694 tests / 27 explicit
+skips / zero failures** with Flutter 3.47.7 / Dart 3.13.5. The six focused tests
+are included in that total. Connected/provider and gated cases remain skipped
+in this execution. Flutter analysis, changed-file Dart formatting,
+`python tools/check_docs.py` and `git diff --check` pass.
+
+This is a Phase 0 UI correction. Desktop results do not qualify physical-device
+navigation or durability. Provider, operator and device gates remain open, and
+public Phase 1 entry remains unauthorized.

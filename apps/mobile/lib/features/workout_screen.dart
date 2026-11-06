@@ -104,6 +104,13 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
     if (finishing || correctionOpen) return;
     setState(() => finishing = true);
     try {
+      var decided = false;
+      void decide(BuildContext dialogContext, bool result) {
+        if (decided) return;
+        decided = true;
+        Navigator.of(dialogContext).pop(result);
+      }
+
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -113,11 +120,11 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => decide(context, false),
               child: const Text('Continue training'),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => decide(context, true),
               child: Text(abandon ? 'Abandon' : 'Finish'),
             ),
           ],
