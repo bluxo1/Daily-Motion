@@ -69,3 +69,14 @@ The existing baseline editor fails the new copy-action widget control, with its
 raw red output retained in the task evidence. Full-suite results and source
 identities accompany the portable review bundle. Desktop widget/file tests do
 not qualify native screen readers, physical process death or phone power loss.
+
+## Autosave ordering evidence, 2026-12-17
+
+The set editor queues draft snapshots in input order. Copying a previous
+working set waits for the queue before reading its preview.
+
+A controlled SQLite widget test holds the first edit at 80, then enters 85.
+Before the fix, 80 remained stored after both writes completed. With the queue,
+SQLite retains 85 and the workout observations stay intact. All 30 targeted
+Flutter tests pass, along with Flutter analysis, formatting, and documentation
+checks. Physical process interruption remains open.

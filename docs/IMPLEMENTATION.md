@@ -2423,16 +2423,3 @@ privacy and explicit resolution remain incomplete. Phase 0, provider/hardware,
 store/backup/erasure and operator gates stay open. No O3 design or implementation,
 credential/provider operation, commit/push/PR/merge/deployment/public activation
 is authorized by this local audit.
-
-## 2026-12-17 - Save set drafts in edit order
-
-The set editor queues its draft snapshots in input order. A delayed older
-write can no longer replace a newer value from the same editor. Copying a
-previous working set waits for those writes before reading its preview.
-
-A controlled SQLite widget test held the first edit at 80, then entered 85.
-The old behavior left 80 stored after both writes completed. With the queue,
-SQLite retains 85 and the workout observations stay intact. This is desktop
-Phase 0 evidence. Physical process interruption remains open.
-All 30 targeted Flutter tests pass, along with Flutter analysis, formatting,
-and documentation checks.
