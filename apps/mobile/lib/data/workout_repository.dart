@@ -9,6 +9,7 @@ import '../domain/workout.dart';
 import '../domain/rest_timer.dart';
 import '../domain/routine.dart';
 import '../domain/exercise_catalog.dart';
+import '../domain/entry_preferences.dart';
 import '../sync/contract_validation.dart';
 import '../sync/transport_contract.dart';
 import '../sync/transport_limits.dart';
@@ -20,6 +21,7 @@ part 'routine_repository.dart';
 part 'routine_sync_repository.dart';
 part 'catalog_repository.dart';
 part 'draft_copy_repository.dart';
+part 'entry_preferences_repository.dart';
 
 class WorkoutRepository {
   final TrainingDatabase db;

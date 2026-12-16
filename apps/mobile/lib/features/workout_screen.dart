@@ -396,6 +396,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
   final pendingDrafts = <Future<void>>{};
   var draftFailed = false;
   String? error;
+  String? preferenceNotice;
 
   @override
   void initState() {
@@ -405,14 +406,23 @@ class _SetEditorState extends ConsumerState<SetEditor>
 
   Future<void> restore() async {
     try {
+      final target = ref.read(repositoryProvider);
       final actual = widget.item['observation']?['actual'] as Json?;
       final plan = widget.item['planned'] as Json;
       final draft = widget.correction
           ? null
-          : await ref
-                .read(repositoryProvider)
-                .draft(widget.item['set_id'] as String);
-      if (!mounted) return;
+          : await target.draft(widget.item['set_id'] as String);
+      String? preferredUnit, preferredScale;
+      if (!widget.correction) {
+        try {
+          final preferences = await target.entryPreferences();
+          preferredUnit = preferences.unit;
+          preferredScale = preferences.effortScale;
+        } catch (_) {
+          preferenceNotice = 'Entry preferences could not be loaded. Existing set values and defaults are retained; check units before recording.';
+        }
+      }
+      if (!mounted || !identical(ref.read(repositoryProvider), target)) return;
       load.text =
           draft?['load'] as String? ??
           actual?['load']?['value'] as String? ??
@@ -429,11 +439,13 @@ class _SetEditorState extends ConsumerState<SetEditor>
       scale =
           draft?['effort_scale'] as String? ??
           actual?['effort']?['scale'] as String? ??
+          (draft == null ? preferredScale : null) ??
           'rir';
       unit =
           draft?['unit'] as String? ??
           actual?['load']?['unit'] as String? ??
           plan['load']?['unit'] as String? ??
+          (draft == null ? preferredUnit : null) ??
           'kg';
       outcome =
           draft?['execution_status'] as String? ??
@@ -632,6 +644,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
         if (!widget.correction)
           const Text('Template suggestion · edit to match your actual work'),
         const SizedBox(height: 16),
+        if (preferenceNotice != null) Text(preferenceNotice!),
         if (error != null) ...[
           Semantics(
             liveRegion: true,

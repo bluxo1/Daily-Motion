@@ -1,5 +1,10 @@
 # Reuse working-set values in an editable draft
 
+Integration context (2026-11-03): this descendant adds owner-local preferences
+and SQLite reader 8. Existing draft values and original observation conventions
+win over preference defaults. The standalone reader-7 statement below records
+the original draft-only candidate; reader 7 cannot open the upgraded file.
+
 This independently reviewable slice is based on main
 `852eedf04de74110c6cf001699094c4c16f00fc1`. It does not include the unpublished
 PR22 or owner-local PR23 preferences patch. Phase 0 and external qualification

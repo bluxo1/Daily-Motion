@@ -8480,6 +8480,386 @@ class RoutineCloudTemplatesCompanion
   }
 }
 
+class EntryPreferences extends Table
+    with TableInfo<EntryPreferences, EntryPreference> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  EntryPreferences(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY REFERENCES local_identity(owner_id)ON DELETE CASCADE',
+  );
+  static const VerificationMeta _localRevisionMeta = const VerificationMeta(
+    'localRevision',
+  );
+  late final GeneratedColumn<int> localRevision = GeneratedColumn<int>(
+    'local_revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (local_revision > 0)',
+  );
+  static const VerificationMeta _unitMeta = const VerificationMeta('unit');
+  late final GeneratedColumn<String> unit = GeneratedColumn<String>(
+    'unit',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: 'CHECK (unit IS NULL OR unit IN (\'kg\', \'lb\'))',
+  );
+  static const VerificationMeta _effortScaleMeta = const VerificationMeta(
+    'effortScale',
+  );
+  late final GeneratedColumn<String> effortScale = GeneratedColumn<String>(
+    'effort_scale',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints:
+        'CHECK (effort_scale IS NULL OR effort_scale IN (\'rir\', \'rpe\'))',
+  );
+  static const VerificationMeta _focusMeta = const VerificationMeta('focus');
+  late final GeneratedColumn<String> focus = GeneratedColumn<String>(
+    'focus',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints:
+        'CHECK (focus IS NULL OR focus IN (\'strength\', \'hypertrophy\'))',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerId,
+    localRevision,
+    unit,
+    effortScale,
+    focus,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'entry_preferences';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<EntryPreference> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerIdMeta);
+    }
+    if (data.containsKey('local_revision')) {
+      context.handle(
+        _localRevisionMeta,
+        localRevision.isAcceptableOrUnknown(
+          data['local_revision']!,
+          _localRevisionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_localRevisionMeta);
+    }
+    if (data.containsKey('unit')) {
+      context.handle(
+        _unitMeta,
+        unit.isAcceptableOrUnknown(data['unit']!, _unitMeta),
+      );
+    }
+    if (data.containsKey('effort_scale')) {
+      context.handle(
+        _effortScaleMeta,
+        effortScale.isAcceptableOrUnknown(
+          data['effort_scale']!,
+          _effortScaleMeta,
+        ),
+      );
+    }
+    if (data.containsKey('focus')) {
+      context.handle(
+        _focusMeta,
+        focus.isAcceptableOrUnknown(data['focus']!, _focusMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerId};
+  @override
+  EntryPreference map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return EntryPreference(
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
+      localRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}local_revision'],
+      )!,
+      unit: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}unit'],
+      ),
+      effortScale: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}effort_scale'],
+      ),
+      focus: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}focus'],
+      ),
+    );
+  }
+
+  @override
+  EntryPreferences createAlias(String alias) {
+    return EntryPreferences(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class EntryPreference extends DataClass implements Insertable<EntryPreference> {
+  final String ownerId;
+  final int localRevision;
+  final String? unit;
+  final String? effortScale;
+  final String? focus;
+  const EntryPreference({
+    required this.ownerId,
+    required this.localRevision,
+    this.unit,
+    this.effortScale,
+    this.focus,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_id'] = Variable<String>(ownerId);
+    map['local_revision'] = Variable<int>(localRevision);
+    if (!nullToAbsent || unit != null) {
+      map['unit'] = Variable<String>(unit);
+    }
+    if (!nullToAbsent || effortScale != null) {
+      map['effort_scale'] = Variable<String>(effortScale);
+    }
+    if (!nullToAbsent || focus != null) {
+      map['focus'] = Variable<String>(focus);
+    }
+    return map;
+  }
+
+  EntryPreferencesCompanion toCompanion(bool nullToAbsent) {
+    return EntryPreferencesCompanion(
+      ownerId: Value(ownerId),
+      localRevision: Value(localRevision),
+      unit: unit == null && nullToAbsent ? const Value.absent() : Value(unit),
+      effortScale: effortScale == null && nullToAbsent
+          ? const Value.absent()
+          : Value(effortScale),
+      focus: focus == null && nullToAbsent
+          ? const Value.absent()
+          : Value(focus),
+    );
+  }
+
+  factory EntryPreference.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return EntryPreference(
+      ownerId: serializer.fromJson<String>(json['owner_id']),
+      localRevision: serializer.fromJson<int>(json['local_revision']),
+      unit: serializer.fromJson<String?>(json['unit']),
+      effortScale: serializer.fromJson<String?>(json['effort_scale']),
+      focus: serializer.fromJson<String?>(json['focus']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'owner_id': serializer.toJson<String>(ownerId),
+      'local_revision': serializer.toJson<int>(localRevision),
+      'unit': serializer.toJson<String?>(unit),
+      'effort_scale': serializer.toJson<String?>(effortScale),
+      'focus': serializer.toJson<String?>(focus),
+    };
+  }
+
+  EntryPreference copyWith({
+    String? ownerId,
+    int? localRevision,
+    Value<String?> unit = const Value.absent(),
+    Value<String?> effortScale = const Value.absent(),
+    Value<String?> focus = const Value.absent(),
+  }) => EntryPreference(
+    ownerId: ownerId ?? this.ownerId,
+    localRevision: localRevision ?? this.localRevision,
+    unit: unit.present ? unit.value : this.unit,
+    effortScale: effortScale.present ? effortScale.value : this.effortScale,
+    focus: focus.present ? focus.value : this.focus,
+  );
+  EntryPreference copyWithCompanion(EntryPreferencesCompanion data) {
+    return EntryPreference(
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      localRevision: data.localRevision.present
+          ? data.localRevision.value
+          : this.localRevision,
+      unit: data.unit.present ? data.unit.value : this.unit,
+      effortScale: data.effortScale.present
+          ? data.effortScale.value
+          : this.effortScale,
+      focus: data.focus.present ? data.focus.value : this.focus,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EntryPreference(')
+          ..write('ownerId: $ownerId, ')
+          ..write('localRevision: $localRevision, ')
+          ..write('unit: $unit, ')
+          ..write('effortScale: $effortScale, ')
+          ..write('focus: $focus')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode =>
+      Object.hash(ownerId, localRevision, unit, effortScale, focus);
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is EntryPreference &&
+          other.ownerId == this.ownerId &&
+          other.localRevision == this.localRevision &&
+          other.unit == this.unit &&
+          other.effortScale == this.effortScale &&
+          other.focus == this.focus);
+}
+
+class EntryPreferencesCompanion extends UpdateCompanion<EntryPreference> {
+  final Value<String> ownerId;
+  final Value<int> localRevision;
+  final Value<String?> unit;
+  final Value<String?> effortScale;
+  final Value<String?> focus;
+  final Value<int> rowid;
+  const EntryPreferencesCompanion({
+    this.ownerId = const Value.absent(),
+    this.localRevision = const Value.absent(),
+    this.unit = const Value.absent(),
+    this.effortScale = const Value.absent(),
+    this.focus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  EntryPreferencesCompanion.insert({
+    required String ownerId,
+    required int localRevision,
+    this.unit = const Value.absent(),
+    this.effortScale = const Value.absent(),
+    this.focus = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : ownerId = Value(ownerId),
+       localRevision = Value(localRevision);
+  static Insertable<EntryPreference> custom({
+    Expression<String>? ownerId,
+    Expression<int>? localRevision,
+    Expression<String>? unit,
+    Expression<String>? effortScale,
+    Expression<String>? focus,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerId != null) 'owner_id': ownerId,
+      if (localRevision != null) 'local_revision': localRevision,
+      if (unit != null) 'unit': unit,
+      if (effortScale != null) 'effort_scale': effortScale,
+      if (focus != null) 'focus': focus,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  EntryPreferencesCompanion copyWith({
+    Value<String>? ownerId,
+    Value<int>? localRevision,
+    Value<String?>? unit,
+    Value<String?>? effortScale,
+    Value<String?>? focus,
+    Value<int>? rowid,
+  }) {
+    return EntryPreferencesCompanion(
+      ownerId: ownerId ?? this.ownerId,
+      localRevision: localRevision ?? this.localRevision,
+      unit: unit ?? this.unit,
+      effortScale: effortScale ?? this.effortScale,
+      focus: focus ?? this.focus,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (localRevision.present) {
+      map['local_revision'] = Variable<int>(localRevision.value);
+    }
+    if (unit.present) {
+      map['unit'] = Variable<String>(unit.value);
+    }
+    if (effortScale.present) {
+      map['effort_scale'] = Variable<String>(effortScale.value);
+    }
+    if (focus.present) {
+      map['focus'] = Variable<String>(focus.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('EntryPreferencesCompanion(')
+          ..write('ownerId: $ownerId, ')
+          ..write('localRevision: $localRevision, ')
+          ..write('unit: $unit, ')
+          ..write('effortScale: $effortScale, ')
+          ..write('focus: $focus, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$TrainingDatabase extends GeneratedDatabase {
   _$TrainingDatabase(QueryExecutor e) : super(e);
   $TrainingDatabaseManager get managers => $TrainingDatabaseManager(this);
@@ -8519,6 +8899,7 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
   late final RoutineMutations routineMutations = RoutineMutations(this);
   late final RoutineCloudTemplates routineCloudTemplates =
       RoutineCloudTemplates(this);
+  late final EntryPreferences entryPreferences = EntryPreferences(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8549,6 +8930,7 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
     routineSyncState,
     routineMutations,
     routineCloudTemplates,
+    entryPreferences,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -8622,6 +9004,13 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
       ),
       result: [TableUpdate('routine_cloud_templates', kind: UpdateKind.delete)],
     ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'local_identity',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('entry_preferences', kind: UpdateKind.delete)],
+    ),
   ]);
 }
 
@@ -8686,6 +9075,27 @@ final class $LocalIdentityReferences
 
     final cache = $_typedResult.readTableOrNull(
       _customExerciseDefinitionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<EntryPreferences, List<EntryPreference>>
+  _entryPreferencesRefsTable(_$TrainingDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.entryPreferences,
+        aliasName: 'local_identity__owner_id__entry_preferences__owner_id',
+      );
+
+  $EntryPreferencesProcessedTableManager get entryPreferencesRefs {
+    final manager = $EntryPreferencesTableManager($_db, $_db.entryPreferences)
+        .filter(
+          (f) => f.ownerId.ownerId.sqlEquals($_itemColumn<String>('owner_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _entryPreferencesRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -8768,6 +9178,31 @@ class $LocalIdentityFilterComposer
           }) => $CustomExerciseDefinitionsFilterComposer(
             $db: $db,
             $table: $db.customExerciseDefinitions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> entryPreferencesRefs(
+    Expression<bool> Function($EntryPreferencesFilterComposer f) f,
+  ) {
+    final $EntryPreferencesFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ownerId,
+      referencedTable: $db.entryPreferences,
+      getReferencedColumn: (t) => t.ownerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $EntryPreferencesFilterComposer(
+            $db: $db,
+            $table: $db.entryPreferences,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -8889,6 +9324,31 @@ class $LocalIdentityAnnotationComposer
         );
     return f(composer);
   }
+
+  Expression<T> entryPreferencesRefs<T extends Object>(
+    Expression<T> Function($EntryPreferencesAnnotationComposer a) f,
+  ) {
+    final $EntryPreferencesAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ownerId,
+      referencedTable: $db.entryPreferences,
+      getReferencedColumn: (t) => t.ownerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $EntryPreferencesAnnotationComposer(
+            $db: $db,
+            $table: $db.entryPreferences,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $LocalIdentityTableManager
@@ -8907,6 +9367,7 @@ class $LocalIdentityTableManager
           PrefetchHooks Function({
             bool routinesRefs,
             bool customExerciseDefinitionsRefs,
+            bool entryPreferencesRefs,
           })
         > {
   $LocalIdentityTableManager(_$TrainingDatabase db, LocalIdentity table)
@@ -8957,13 +9418,18 @@ class $LocalIdentityTableManager
               )
               .toList(),
           prefetchHooksCallback:
-              ({routinesRefs = false, customExerciseDefinitionsRefs = false}) {
+              ({
+                routinesRefs = false,
+                customExerciseDefinitionsRefs = false,
+                entryPreferencesRefs = false,
+              }) {
                 return PrefetchHooks(
                   db: db,
                   explicitlyWatchedTables: [
                     if (routinesRefs) db.routines,
                     if (customExerciseDefinitionsRefs)
                       db.customExerciseDefinitions,
+                    if (entryPreferencesRefs) db.entryPreferences,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -9010,6 +9476,27 @@ class $LocalIdentityTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (entryPreferencesRefs)
+                        await $_getPrefetchedData<
+                          LocalIdentityData,
+                          LocalIdentity,
+                          EntryPreference
+                        >(
+                          currentTable: table,
+                          referencedTable: $LocalIdentityReferences
+                              ._entryPreferencesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $LocalIdentityReferences(
+                                db,
+                                table,
+                                p0,
+                              ).entryPreferencesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.ownerId == item.ownerId,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -9033,6 +9520,7 @@ typedef $LocalIdentityProcessedTableManager =
       PrefetchHooks Function({
         bool routinesRefs,
         bool customExerciseDefinitionsRefs,
+        bool entryPreferencesRefs,
       })
     >;
 typedef $SessionsCreateCompanionBuilder = SessionsCompanion Function({
@@ -14757,6 +15245,326 @@ typedef $RoutineCloudTemplatesProcessedTableManager =
       RoutineCloudTemplate,
       PrefetchHooks Function()
     >;
+typedef $EntryPreferencesCreateCompanionBuilder =
+    EntryPreferencesCompanion Function({
+      required String ownerId,
+      required int localRevision,
+      Value<String?> unit,
+      Value<String?> effortScale,
+      Value<String?> focus,
+      Value<int> rowid,
+    });
+typedef $EntryPreferencesUpdateCompanionBuilder =
+    EntryPreferencesCompanion Function({
+      Value<String> ownerId,
+      Value<int> localRevision,
+      Value<String?> unit,
+      Value<String?> effortScale,
+      Value<String?> focus,
+      Value<int> rowid,
+    });
+
+final class $EntryPreferencesReferences
+    extends
+        BaseReferences<_$TrainingDatabase, EntryPreferences, EntryPreference> {
+  $EntryPreferencesReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static LocalIdentity _ownerIdTable(_$TrainingDatabase db) => db.localIdentity
+      .createAlias('entry_preferences__owner_id__local_identity__owner_id');
+
+  $LocalIdentityProcessedTableManager get ownerId {
+    final $_column = $_itemColumn<String>('owner_id')!;
+
+    final manager = $LocalIdentityTableManager(
+      $_db,
+      $_db.localIdentity,
+    ).filter((f) => f.ownerId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_ownerIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $EntryPreferencesFilterComposer
+    extends Composer<_$TrainingDatabase, EntryPreferences> {
+  $EntryPreferencesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get localRevision => $composableBuilder(
+    column: $table.localRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get effortScale => $composableBuilder(
+    column: $table.effortScale,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get focus => $composableBuilder(
+    column: $table.focus,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $LocalIdentityFilterComposer get ownerId {
+    final $LocalIdentityFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ownerId,
+      referencedTable: $db.localIdentity,
+      getReferencedColumn: (t) => t.ownerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $LocalIdentityFilterComposer(
+            $db: $db,
+            $table: $db.localIdentity,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $EntryPreferencesOrderingComposer
+    extends Composer<_$TrainingDatabase, EntryPreferences> {
+  $EntryPreferencesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get localRevision => $composableBuilder(
+    column: $table.localRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get unit => $composableBuilder(
+    column: $table.unit,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get effortScale => $composableBuilder(
+    column: $table.effortScale,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get focus => $composableBuilder(
+    column: $table.focus,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $LocalIdentityOrderingComposer get ownerId {
+    final $LocalIdentityOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ownerId,
+      referencedTable: $db.localIdentity,
+      getReferencedColumn: (t) => t.ownerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $LocalIdentityOrderingComposer(
+            $db: $db,
+            $table: $db.localIdentity,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $EntryPreferencesAnnotationComposer
+    extends Composer<_$TrainingDatabase, EntryPreferences> {
+  $EntryPreferencesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get localRevision => $composableBuilder(
+    column: $table.localRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get unit =>
+      $composableBuilder(column: $table.unit, builder: (column) => column);
+
+  GeneratedColumn<String> get effortScale => $composableBuilder(
+    column: $table.effortScale,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get focus =>
+      $composableBuilder(column: $table.focus, builder: (column) => column);
+
+  $LocalIdentityAnnotationComposer get ownerId {
+    final $LocalIdentityAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ownerId,
+      referencedTable: $db.localIdentity,
+      getReferencedColumn: (t) => t.ownerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $LocalIdentityAnnotationComposer(
+            $db: $db,
+            $table: $db.localIdentity,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $EntryPreferencesTableManager
+    extends
+        RootTableManager<
+          _$TrainingDatabase,
+          EntryPreferences,
+          EntryPreference,
+          $EntryPreferencesFilterComposer,
+          $EntryPreferencesOrderingComposer,
+          $EntryPreferencesAnnotationComposer,
+          $EntryPreferencesCreateCompanionBuilder,
+          $EntryPreferencesUpdateCompanionBuilder,
+          (EntryPreference, $EntryPreferencesReferences),
+          EntryPreference,
+          PrefetchHooks Function({bool ownerId})
+        > {
+  $EntryPreferencesTableManager(_$TrainingDatabase db, EntryPreferences table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $EntryPreferencesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $EntryPreferencesOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $EntryPreferencesAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerId = const Value.absent(),
+                Value<int> localRevision = const Value.absent(),
+                Value<String?> unit = const Value.absent(),
+                Value<String?> effortScale = const Value.absent(),
+                Value<String?> focus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EntryPreferencesCompanion(
+                ownerId: ownerId,
+                localRevision: localRevision,
+                unit: unit,
+                effortScale: effortScale,
+                focus: focus,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerId,
+                required int localRevision,
+                Value<String?> unit = const Value.absent(),
+                Value<String?> effortScale = const Value.absent(),
+                Value<String?> focus = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => EntryPreferencesCompanion.insert(
+                ownerId: ownerId,
+                localRevision: localRevision,
+                unit: unit,
+                effortScale: effortScale,
+                focus: focus,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<EntryPreferences, EntryPreference>(table),
+                  $EntryPreferencesReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({ownerId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (ownerId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.ownerId,
+                        referencedTable: $EntryPreferencesReferences
+                            ._ownerIdTable(db),
+                        referencedColumn: $EntryPreferencesReferences
+                            ._ownerIdTable(db)
+                            .ownerId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $EntryPreferencesProcessedTableManager =
+    ProcessedTableManager<
+      _$TrainingDatabase,
+      EntryPreferences,
+      EntryPreference,
+      $EntryPreferencesFilterComposer,
+      $EntryPreferencesOrderingComposer,
+      $EntryPreferencesAnnotationComposer,
+      $EntryPreferencesCreateCompanionBuilder,
+      $EntryPreferencesUpdateCompanionBuilder,
+      (EntryPreference, $EntryPreferencesReferences),
+      EntryPreference,
+      PrefetchHooks Function({bool ownerId})
+    >;
 
 class $TrainingDatabaseManager {
   final _$TrainingDatabase _db;
@@ -14805,4 +15613,6 @@ class $TrainingDatabaseManager {
       $RoutineMutationsTableManager(_db, _db.routineMutations);
   $RoutineCloudTemplatesTableManager get routineCloudTemplates =>
       $RoutineCloudTemplatesTableManager(_db, _db.routineCloudTemplates);
+  $EntryPreferencesTableManager get entryPreferences =>
+      $EntryPreferencesTableManager(_db, _db.entryPreferences);
 }

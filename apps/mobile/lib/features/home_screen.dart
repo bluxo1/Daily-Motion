@@ -11,6 +11,7 @@ import 'routine_screen.dart';
 import 'workout_history.dart';
 import 'exercise_progress.dart';
 import 'internal_routine_access.dart';
+import 'entry_preferences_screen.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   final bool syntheticFixture;
@@ -169,6 +170,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         title: Text(['Train', 'History', 'Progress'][destination]),
         actions: [
           if (ref.watch(accountControllerProvider) case final account?) ...[
+            IconButton(
+              tooltip: 'Entry preferences',
+              icon: const Icon(Icons.tune),
+              onPressed: trainingBusy || starting
+                  ? null
+                  : () => Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => const EntryPreferencesScreen(),
+                      ),
+                    ),
+            ),
             IconButton(
               tooltip: 'Sign in to synchronize',
               icon: const Icon(Icons.account_circle_outlined),
