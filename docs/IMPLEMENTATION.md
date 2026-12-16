@@ -2450,3 +2450,17 @@ in this execution. Flutter analysis, changed-file Dart formatting,
 This is a Phase 0 UI correction. Desktop results do not qualify physical-device
 navigation or durability. Provider, operator and device gates remain open, and
 public Phase 1 entry remains unauthorized.
+
+## 2026-12-16 - Keep late workout saves on their original screen
+
+An accepted finish or abandon can complete after another screen opens. The
+workout now closes or shows its save error only while its own route is active.
+Returning to a covered workout shows its saved status on success and allows
+another attempt after a failed write.
+
+Three widget controls hold the write while another route opens. Before the fix,
+success closed that newer route and failure displayed a workout error over it.
+The disposal control confirms that an accepted save can finish after leaving
+the workout. All 20 targeted Flutter tests pass, including the earlier
+confirmation, draft navigation, controller and multi-exercise controls. This
+is desktop Phase 0 evidence. Physical navigation and durability remain open.

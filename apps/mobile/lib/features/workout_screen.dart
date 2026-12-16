@@ -102,11 +102,18 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
 
   Future<void> finish({bool abandon = false}) async {
     if (finishing || correctionOpen) return;
+    final workoutRoute = ModalRoute.of(context);
+    if (workoutRoute == null) return;
+
     setState(() => finishing = true);
     try {
       var decided = false;
       void decide(BuildContext dialogContext, bool result) {
-        if (decided) return;
+        if (decided ||
+            !dialogContext.mounted ||
+            ModalRoute.of(dialogContext)?.isCurrent != true) {
+          return;
+        }
         decided = true;
         Navigator.of(dialogContext).pop(result);
       }
@@ -130,13 +137,14 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ],
         ),
       );
-      if (confirmed != true || !mounted) return;
+      if (confirmed != true || !mounted || !workoutRoute.isCurrent) return;
       await ref
           .read(workoutsProvider.notifier)
           .finish(widget.sessionId, abandon: abandon);
-      if (mounted) Navigator.of(context).pop();
+      // The save can finish after the user opens another screen.
+      if (mounted && workoutRoute.isCurrent) workoutRoute.navigator!.pop();
     } catch (error) {
-      if (mounted) {
+      if (mounted && workoutRoute.isCurrent) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(

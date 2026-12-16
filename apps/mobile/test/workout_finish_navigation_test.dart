@@ -34,6 +34,92 @@ class HeldFinishRepository extends WorkoutRepository {
 }
 
 void main() {
+  for (final (leaveWorkout, failWrite) in [
+    (false, false),
+    (false, true),
+    (true, false),
+  ]) {
+    testWidgets('late finish leaves the next screen open '
+        '(left workout: $leaveWorkout, save failed: $failWrite)', (
+      tester,
+    ) async {
+      final db = TrainingDatabase(NativeDatabase.memory());
+      final repo = HeldFinishRepository(db, owner);
+      await repo.initialize();
+      final id = await recorded(repo);
+      repo.failNextFinish = failWrite;
+      final navigator = GlobalKey<NavigatorState>();
+      try {
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [repositoryProvider.overrideWithValue(repo)],
+            child: MaterialApp(
+              navigatorKey: navigator,
+              home: const Scaffold(body: Text('Workout list')),
+            ),
+          ),
+        );
+        final nav = navigator.currentState!;
+        unawaited(
+          nav.push<void>(
+            MaterialPageRoute(builder: (_) => WorkoutScreen(sessionId: id)),
+          ),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byTooltip('Workout options'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Abandon workout'));
+        await tester.pumpAndSettle();
+        await tester.tap(find.widgetWithText(TextButton, 'Abandon'));
+        await tester.pumpAndSettle();
+        expect(repo.finishes, 1);
+        expect((await repo.workout(id))!['status'], 'active');
+
+        if (leaveWorkout) {
+          nav.pop();
+          await tester.pumpAndSettle();
+        }
+        unawaited(
+          nav.push<void>(
+            MaterialPageRoute(
+              builder: (_) => const Scaffold(body: Text('Workout history')),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        repo.release.complete();
+        await tester.pumpAndSettle();
+
+        expect(find.text('Workout history'), findsOneWidget);
+        expect(
+          find.textContaining('Workout could not be saved.'),
+          findsNothing,
+        );
+        expect(
+          (await repo.workout(id))!['status'],
+          failWrite ? 'active' : 'abandoned',
+        );
+        nav.pop();
+        await tester.pumpAndSettle();
+        if (leaveWorkout) {
+          expect(find.text('Workout list'), findsOneWidget);
+        } else {
+          expect(find.byType(WorkoutScreen), findsOneWidget);
+          expect(
+            find.byTooltip('Workout options'),
+            failWrite ? findsOneWidget : findsNothing,
+          );
+        }
+        expect(tester.takeException(), isNull);
+      } finally {
+        if (!repo.release.isCompleted) repo.release.complete();
+        await tester.pumpAndSettle();
+        await tester.pumpWidget(const SizedBox());
+        await db.close();
+      }
+    });
+  }
+
   for (final (abandon, confirm, failWrite) in [
     (false, false, false),
     (false, true, false),
