@@ -319,6 +319,12 @@ void main() {
     await proxy.start();
     proxies.add(proxy);
     final a = await peer('a', endpoint: proxy.endpoint);
+    await a.repo.saveLocalEntryPreferences(
+      expectedRevision: 0,
+      unit: 'lb',
+      effortScale: 'rpe',
+      focus: 'strength',
+    );
     proxy.offline = true;
     final private = customDefinition();
     await a.repo.saveCustomExercise(definition: private, expectedRevision: 0);
@@ -345,6 +351,7 @@ void main() {
     expect((await a.repo.routineSyncDetails(first.id))!['server_revision'], 0);
     final installation = (await a.repo.syncMetadata())['installation_id'];
     await a.reopen();
+    expect((await a.repo.entryPreferences()).unit, 'lb');
     expect((await a.repo.syncMetadata())['installation_id'], installation);
     expect((await a.repo.routine(first.id))!.templateId, first.templateId);
     final edit = first.plan.json..['name'] = 'Edited offline plan';
@@ -367,6 +374,15 @@ void main() {
       isNot(installation),
     );
     await b.synchronize();
+    // Preferences are deliberately local: cloud routine bootstrap must not
+    // fabricate the other installation's choices.
+    expect((await b.repo.entryPreferences()).revision, 0);
+    await b.repo.saveLocalEntryPreferences(
+      expectedRevision: 0,
+      unit: 'lb',
+      effortScale: 'rpe',
+      focus: 'strength',
+    );
     final restored = (await b.repo.routine(first.id))!;
     expect(restored.templateId, saved.templateId);
     expect(restored.plan.json, saved.plan.json);
@@ -426,10 +442,80 @@ void main() {
           isTrue,
         );
       }
-      await controller.finish(workout);
+      // Copy the first exercise's accepted working values to its existing
+      // unperformed slot. This must leave cloud commands and facts untouched.
+      final target = instances.first['sets'][1]['set_id'] as String;
+      final beforeCopy = canonicalJson(await b.repo.workout(workout));
+      final pending = await b.repo.pendingCount();
+      final head = await b.repo.prepareHead(workout);
+      final preview = await b.repo.previewSetDraftCopy(workout, target, {
+        'execution_status': 'completed',
+        'load': '99',
+        'unit': 'lb',
+        'reps': '2',
+        'effort': '7',
+        'effort_scale': 'rpe',
+      });
+      final copied = await b.repo.applySetDraftCopy(preview);
+      expect(copied['load'], '12.5');
+      expect(copied['unit'], 'kg');
+      expect(copied['effort'], '');
+      expect(canonicalJson(await b.repo.workout(workout)), beforeCopy);
+      expect(await b.repo.pendingCount(), pending);
+      expect(await b.repo.prepareHead(workout), head);
+      expect(
+        allSets((await b.repo.workout(workout))!)
+            .where((s) => s['observation'] != null),
+        hasLength(3),
+      );
     } finally {
       scope.dispose();
     }
+    final targetId = instances.first['sets'][1]['set_id'] as String;
+    final frozenBeforeReopen = await b.repo.prepareHead(workout);
+    await b.reopen();
+    expect((await b.repo.entryPreferences()).unit, 'lb');
+    expect(await b.repo.prepareHead(workout), frozenBeforeReopen);
+    final draft = (await b.repo.draft(targetId))!;
+    expect(draft['effort'], '');
+    final reopened = ProviderContainer(
+      overrides: [repositoryProvider.overrideWithValue(b.repo)],
+    );
+    try {
+      await reopened.read(workoutsProvider.future);
+      final controller = reopened.read(workoutsProvider.notifier);
+      final state = (await b.repo.workout(workout))!;
+      final exercise = state['exercises'][0] as Json;
+      // Only this deliberate record call creates the fourth observation.
+      expect(
+        await controller.record(
+          workout,
+          exercise,
+          exercise['sets'][1] as Json,
+          draft,
+        ),
+        isTrue,
+      );
+      expect(
+        allSets((await b.repo.workout(workout))!)
+            .elementAt(1)['observation']['actual']['effort'],
+        isNull,
+      );
+      expect(await b.repo.draft(targetId), isNull);
+      await controller.finish(workout);
+    } finally {
+      reopened.dispose();
+    }
+    final completedBytes = canonicalJson(await b.repo.workout(workout));
+    final completedFrozen = await b.repo.prepareHead(workout);
+    await b.repo.saveLocalEntryPreferences(
+      expectedRevision: 1,
+      unit: 'kg',
+      effortScale: 'rir',
+      focus: null,
+    );
+    expect(canonicalJson(await b.repo.workout(workout)), completedBytes);
+    expect(await b.repo.prepareHead(workout), completedFrozen);
     await b.synchronize();
     final originalWorkout = (await b.repo.workout(workout))!;
     final frozen = await frozenWorkoutRows(b);
@@ -439,7 +525,7 @@ void main() {
     expect(received['status'], 'completed');
     expect(
       allSets(received).where((s) => s['observation'] != null),
-      hasLength(3),
+      hasLength(4),
     );
     final history = buildExerciseHistory(await a.repo.workouts());
     final progress = buildMeasuredProgress(
@@ -489,7 +575,7 @@ void main() {
           .where((p) => p.workoutId == workout)
           .map((p) => p.repetitions)
           .toSet(),
-      {11, 9},
+      {11, 7, 9},
     );
     final immutableWorkout = canonicalJson(corrected);
     final correctedRecords = buildMeasuredProgress(

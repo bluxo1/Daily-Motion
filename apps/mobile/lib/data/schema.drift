@@ -188,3 +188,12 @@ CREATE TABLE routine_cloud_templates (
   UNIQUE(owner_id,template_id),
   FOREIGN KEY(owner_id,routine_id) REFERENCES routines(owner_id,id) ON DELETE CASCADE
 );
+
+-- Device-local choices only; no cloud revision or inferred onboarding state.
+CREATE TABLE entry_preferences (
+  owner_id TEXT NOT NULL PRIMARY KEY REFERENCES local_identity(owner_id) ON DELETE CASCADE,
+  local_revision INTEGER NOT NULL CHECK(local_revision > 0),
+  unit TEXT CHECK(unit IS NULL OR unit IN ('kg','lb')),
+  effort_scale TEXT CHECK(effort_scale IS NULL OR effort_scale IN ('rir','rpe')),
+  focus TEXT CHECK(focus IS NULL OR focus IN ('strength','hypertrophy'))
+);
