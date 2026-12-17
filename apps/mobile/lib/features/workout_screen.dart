@@ -408,7 +408,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
   var ready = false;
   var saving = false;
   var copying = false;
-  final pendingDrafts = <Future<void>>{};
+  Future<void> draftWrites = Future.value();
   var draftFailed = false;
   String? error;
 
@@ -476,24 +476,23 @@ class _SetEditorState extends ConsumerState<SetEditor>
   Future<void> preserve() async {
     if (widget.correction) return;
     final repository = ref.read(repositoryProvider);
-    final write = repository.saveDraft(
-      widget.item['set_id'] as String,
-      entry(),
-    );
-    pendingDrafts.add(write);
-    try {
-      await write;
-    } catch (_) {
-      draftFailed = true;
-      if (mounted && identical(repository, ref.read(repositoryProvider))) {
-        setState(
-          () => error =
-              'Draft could not be saved. Keep this screen open and retry.',
-        );
+    final setId = widget.item['set_id'] as String;
+    final values = entry();
+    // Persist each edit in input order, even when an older write is delayed.
+    draftWrites = draftWrites.then((_) async {
+      try {
+        await repository.saveDraft(setId, values);
+      } catch (_) {
+        draftFailed = true;
+        if (mounted && identical(repository, ref.read(repositoryProvider))) {
+          setState(
+            () => error =
+                'Draft could not be saved. Keep this screen open and retry.',
+          );
+        }
       }
-    } finally {
-      pendingDrafts.remove(write);
-    }
+    });
+    await draftWrites;
   }
 
   Future<void> copyPrevious() async {
@@ -505,9 +504,11 @@ class _SetEditorState extends ConsumerState<SetEditor>
     });
     FocusScope.of(context).unfocus();
     try {
-      while (pendingDrafts.isNotEmpty) {
-        await Future.wait(List.of(pendingDrafts));
-      }
+      Future<void> pending;
+      do {
+        pending = draftWrites;
+        await pending;
+      } while (pending != draftWrites);
       if (draftFailed) {
         draftFailed = false;
         throw WorkoutValidation(
