@@ -102,8 +102,22 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
 
   Future<void> finish({bool abandon = false}) async {
     if (finishing || correctionOpen) return;
+    final workoutRoute = ModalRoute.of(context);
+    if (workoutRoute == null) return;
+
     setState(() => finishing = true);
     try {
+      var decided = false;
+      void decide(BuildContext dialogContext, bool result) {
+        if (decided ||
+            !dialogContext.mounted ||
+            ModalRoute.of(dialogContext)?.isCurrent != true) {
+          return;
+        }
+        decided = true;
+        Navigator.of(dialogContext).pop(result);
+      }
+
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -113,23 +127,24 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ),
           actions: [
             TextButton(
-              onPressed: () => Navigator.pop(context, false),
+              onPressed: () => decide(context, false),
               child: const Text('Continue training'),
             ),
             TextButton(
-              onPressed: () => Navigator.pop(context, true),
+              onPressed: () => decide(context, true),
               child: Text(abandon ? 'Abandon' : 'Finish'),
             ),
           ],
         ),
       );
-      if (confirmed != true || !mounted) return;
+      if (confirmed != true || !mounted || !workoutRoute.isCurrent) return;
       await ref
           .read(workoutsProvider.notifier)
           .finish(widget.sessionId, abandon: abandon);
-      if (mounted) Navigator.of(context).pop();
+      // The save can finish after the user opens another screen.
+      if (mounted && workoutRoute.isCurrent) workoutRoute.navigator!.pop();
     } catch (error) {
-      if (mounted) {
+      if (mounted && workoutRoute.isCurrent) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text(
@@ -393,7 +408,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
   var ready = false;
   var saving = false;
   var copying = false;
-  final pendingDrafts = <Future<void>>{};
+  Future<void> draftWrites = Future.value();
   var draftFailed = false;
   String? error;
   String? preferenceNotice;
@@ -473,24 +488,23 @@ class _SetEditorState extends ConsumerState<SetEditor>
   Future<void> preserve() async {
     if (widget.correction) return;
     final repository = ref.read(repositoryProvider);
-    final write = repository.saveDraft(
-      widget.item['set_id'] as String,
-      entry(),
-    );
-    pendingDrafts.add(write);
-    try {
-      await write;
-    } catch (_) {
-      draftFailed = true;
-      if (mounted && identical(repository, ref.read(repositoryProvider))) {
-        setState(
-          () => error =
-              'Draft could not be saved. Keep this screen open and retry.',
-        );
+    final setId = widget.item['set_id'] as String;
+    final values = entry();
+    // Persist each edit in input order, even when an older write is delayed.
+    draftWrites = draftWrites.then((_) async {
+      try {
+        await repository.saveDraft(setId, values);
+      } catch (_) {
+        draftFailed = true;
+        if (mounted && identical(repository, ref.read(repositoryProvider))) {
+          setState(
+            () => error =
+                'Draft could not be saved. Keep this screen open and retry.',
+          );
+        }
       }
-    } finally {
-      pendingDrafts.remove(write);
-    }
+    });
+    await draftWrites;
   }
 
   Future<void> copyPrevious() async {
@@ -502,9 +516,11 @@ class _SetEditorState extends ConsumerState<SetEditor>
     });
     FocusScope.of(context).unfocus();
     try {
-      while (pendingDrafts.isNotEmpty) {
-        await Future.wait(List.of(pendingDrafts));
-      }
+      Future<void> pending;
+      do {
+        pending = draftWrites;
+        await pending;
+      } while (pending != draftWrites);
       if (draftFailed) {
         draftFailed = false;
         throw WorkoutValidation(

@@ -17,14 +17,68 @@ import 'repository_test.dart' show owner;
 class HeldDraftRepository extends WorkoutRepository {
   HeldDraftRepository(super.db, super.ownerId);
   Completer<void>? gate;
+  final savedLoads = <String>[];
   @override
   Future<void> saveDraft(String setId, Json values) async {
     await gate?.future;
     await super.saveDraft(setId, values);
+    savedLoads.add(values['load'] as String);
   }
 }
 
 void main() {
+  testWidgets('a delayed autosave cannot replace the latest draft', (
+    tester,
+  ) async {
+    final db = TrainingDatabase(NativeDatabase.memory());
+    final repo = HeldDraftRepository(db, owner);
+    await repo.initialize();
+    final id = await recorded(repo);
+    final workout = (await repo.workout(id))!;
+    final exercise = workout['exercises'][0] as Json;
+    final item = exercise['sets'][1] as Json;
+    final setId = item['set_id'] as String;
+    final older = Completer<void>();
+    try {
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [repositoryProvider.overrideWithValue(repo)],
+          child: MaterialApp(
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: SetEditor(
+                  sessionId: id,
+                  exercise: exercise,
+                  item: item,
+                  onSaved: () => fail('Typing must not record a set'),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final load = find.byType(TextField).first;
+      repo.gate = older;
+      await tester.enterText(load, '80');
+      await tester.pump();
+      repo.gate = null;
+      await tester.enterText(load, '85');
+      await tester.pumpAndSettle();
+      older.complete();
+      await tester.pumpAndSettle();
+      expect((await repo.draft(setId))!['load'], '85');
+      expect(repo.savedLoads, ['80', '85']);
+      expect(await repo.workout(id), workout);
+      expect(tester.takeException(), isNull);
+    } finally {
+      older.completeIfNeeded();
+      await tester.pumpAndSettle();
+      await tester.pumpWidget(const SizedBox());
+      await db.close();
+    }
+  });
+
   for (final dark in [false, true]) {
     testWidgets('copy confirmation is draft only at 320px/200%, dark=$dark', (
       tester,
