@@ -12,6 +12,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'repository_test.dart' show recordPayload;
 import 'support/sync_server.dart' show testOwner;
 import 'support/legacy_schema.dart';
+import 'support/owned_fixture.dart';
 
 class ControlledRestClock implements RestClock {
   ClockSample value;
@@ -28,6 +29,149 @@ void main() {
     start.add(const Duration(seconds: 120)),
     elapsedUs: 1000000,
     continuityId: 'boot:1',
+  );
+
+  test(
+    'adjustment clamps the remaining time and can extend an expired timer',
+    () {
+      final sample = ClockSample(
+        start.add(const Duration(minutes: 5)),
+        elapsedUs: 301000000,
+        continuityId: 'boot:1',
+      );
+      final resumed = anchor().adjust(sample, const Duration(seconds: 15));
+      expect(resumed.project(sample).remainingSeconds, 15);
+      expect(
+        resumed
+            .adjust(sample, const Duration(seconds: -30))
+            .project(sample)
+            .remainingSeconds,
+        0,
+      );
+      expect(
+        resumed
+            .adjust(sample, const Duration(hours: 2))
+            .project(sample)
+            .remainingSeconds,
+        3600,
+      );
+    },
+  );
+
+  test('adjusted rest survives file reopen with clock uncertainty and exact outbox bytes', () async {
+    final directory = await Directory.systemTemp.createTemp('adjusted-rest-');
+    final file = File('${directory.path}/db.sqlite');
+    final clock = ControlledRestClock(
+      ClockSample(start, elapsedUs: 1000000, continuityId: 'boot:1'),
+    );
+    var db = TrainingDatabase.open(file);
+    var repo = WorkoutRepository(db, testOwner, restClock: clock);
+    try {
+      await repo.initialize();
+      final id = await repo.startFoundationWorkout();
+      await repo.commit(
+        id,
+        'record_set',
+        recordPayload((await repo.workout(id))!),
+      );
+      final before = await repo.workout(id);
+      final frozen = await repo.prepareHead(id);
+      final wall = start.add(const Duration(hours: 2));
+      clock.value = ClockSample(
+        wall,
+        elapsedUs: 46250000,
+        continuityId: 'boot:1',
+      );
+      final expected = (await repo.restDisplay(id))!.revision!;
+      final adjusted = (await repo.adjustTimer(
+        expected,
+        const Duration(seconds: 15),
+      ))!;
+      expect(adjusted.remainingSeconds, 90);
+      expect(adjusted.uncertain, isTrue);
+      expect(
+        await repo.timerDeadline(id),
+        wall.add(const Duration(milliseconds: 89750)),
+      );
+
+      repo.dispose();
+      await db.close();
+      db = TrainingDatabase.open(file);
+      repo = WorkoutRepository(db, testOwner, restClock: clock);
+      await repo.initialize();
+      clock.value = ClockSample(
+        wall.add(const Duration(milliseconds: 800)),
+        elapsedUs: 47050000,
+        continuityId: 'boot:1',
+      );
+      final reopened = (await repo.restDisplay(id))!;
+      expect(reopened.remainingSeconds, 89);
+      expect(reopened.uncertain, isTrue);
+      expect(await repo.workout(id), before);
+      expect(await repo.prepareHead(id), frozen);
+    } finally {
+      repo.dispose();
+      await db.close();
+      await deleteOwnedTemporaryDirectory(directory, 'adjusted-rest-');
+    }
+  });
+
+  test(
+    'failed and stale adjustments preserve a replacement or cancelled timer',
+    () async {
+      final directory = await Directory.systemTemp.createTemp(
+        'rest-adjustment-fault-',
+      );
+      final db = TrainingDatabase.open(File('${directory.path}/db.sqlite'));
+      final clock = ControlledRestClock(
+        ClockSample(start, elapsedUs: 1000000, continuityId: 'boot:1'),
+      );
+      final repo = WorkoutRepository(db, testOwner, restClock: clock);
+      try {
+        await repo.initialize();
+        final id = await repo.startFoundationWorkout();
+        await repo.commit(
+          id,
+          'record_set',
+          recordPayload((await repo.workout(id))!),
+        );
+        final deadline = await repo.timerDeadline(id);
+        final revision = (await repo.restDisplay(id))!.revision!;
+        const add = Duration(seconds: 15);
+        await db.customStatement(
+          "CREATE TRIGGER fail_rest_adjustment BEFORE UPDATE ON rest_timers BEGIN SELECT RAISE(ABORT,'synthetic rest fault'); END",
+        );
+        await expectLater(repo.adjustTimer(revision, add), throwsA(anything));
+        expect(await repo.timerDeadline(id), deadline);
+        await db.customStatement('DROP TRIGGER fail_rest_adjustment');
+        await repo.commit(
+          id,
+          'record_set',
+          recordPayload((await repo.workout(id))!, index: 1),
+        );
+        final fresh = (await repo.restDisplay(id))!.revision!;
+        expect(fresh, isNot(revision));
+        expect((await repo.adjustTimer(revision, add))!.remainingSeconds, 120);
+        expect(await repo.timerDeadline(id), deadline);
+        expect(await repo.cancelTimer(revision), isFalse);
+        expect(await repo.timerDeadline(id), deadline);
+        expect(await repo.cancelTimer(fresh), isTrue);
+        expect(await repo.adjustTimer(fresh, add), isNull);
+        expect(await repo.timerDeadline(id), isNull);
+        await repo.signOut();
+        await expectLater(
+          repo.adjustTimer(fresh, add),
+          throwsA(isA<WorkoutValidation>()),
+        );
+      } finally {
+        repo.dispose();
+        await db.close();
+        await deleteOwnedTemporaryDirectory(
+          directory,
+          'rest-adjustment-fault-',
+        );
+      }
+    },
   );
   test('SQLite FULL during a local write never acknowledges it or removes the durable draft', () async {
     final directory = await Directory.systemTemp.createTemp('sqlite-full-');

@@ -31,7 +31,7 @@ class RestAnchor {
     this.uncertain = false,
   });
 
-  RestDisplay project(ClockSample sample) {
+  ({int microseconds, bool uncertain}) _remaining(ClockSample sample) {
     final duration = deadline
         .difference(wall)
         .inMicroseconds
@@ -49,17 +49,50 @@ class RestAnchor {
     final elapsed = reliable ? sample.elapsedUs! - elapsedUs! : wallDelta;
     final remaining = (duration - elapsed).clamp(0, duration);
     final changed = reliable && (wallDelta - elapsed).abs() > 2000000;
+    return (
+      microseconds: remaining,
+      uncertain: uncertain || !reliable || changed,
+    );
+  }
+
+  RestDisplay project(ClockSample sample, {RestTimerRevision? revision}) {
+    final remaining = _remaining(sample);
     return RestDisplay(
-      (remaining / 1000000).ceil(),
-      uncertain || !reliable || changed,
+      (remaining.microseconds / 1000000).ceil(),
+      remaining.uncertain,
+      revision: revision,
+    );
+  }
+
+  RestAnchor adjust(ClockSample sample, Duration change) {
+    final remaining = _remaining(sample);
+    final adjusted = (remaining.microseconds + change.inMicroseconds).clamp(
+      0,
+      const Duration(hours: 1).inMicroseconds,
+    );
+    final wall = sample.wall.toUtc();
+    return RestAnchor(
+      wall,
+      wall.add(Duration(microseconds: adjusted)),
+      elapsedUs: sample.elapsedUs,
+      continuityId: sample.continuityId,
+      uncertain: remaining.uncertain,
     );
   }
 }
 
+typedef RestTimerRevision = ({
+  String sessionId,
+  int workoutSequence,
+  String anchor,
+  String deadline,
+});
+
 class RestDisplay {
   final int remainingSeconds;
   final bool uncertain;
-  const RestDisplay(this.remainingSeconds, this.uncertain);
+  final RestTimerRevision? revision;
+  const RestDisplay(this.remainingSeconds, this.uncertain, {this.revision});
   String get label => remainingSeconds == 0
       ? 'Rest timer complete${uncertain ? ' · approximate' : ''}'
       : 'Rest timer${uncertain ? ' · approximate' : ''} · '

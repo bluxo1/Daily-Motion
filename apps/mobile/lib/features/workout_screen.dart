@@ -28,22 +28,50 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   var readingTimer = false;
   var timerReadAgain = false;
   var timerRevision = 0;
+  var changingTimer = false;
   var suspended = false;
 
-  Future<void> cancelTimer() async {
+  Future<void> cancelTimer(RestTimerRevision expected) =>
+      changeTimer((repository) async {
+        if (await repository.cancelTimer(expected)) return null;
+        return repository.restDisplay(expected.sessionId);
+      }, 'Rest timer could not be cancelled. Retry.');
+
+  Future<void> adjustTimer(RestTimerRevision expected, int seconds) =>
+      changeTimer(
+        (repository) =>
+            repository.adjustTimer(expected, Duration(seconds: seconds)),
+        'Rest timer could not be adjusted. Retry.',
+      );
+
+  Future<void> changeTimer(
+    Future<RestDisplay?> Function(WorkoutRepository) action,
+    String failureMessage,
+  ) async {
+    if (!mounted ||
+        changingTimer ||
+        finishing ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final target = ref.read(repositoryProvider);
+    setState(() => changingTimer = true);
     try {
-      await ref.read(repositoryProvider).cancelTimer(widget.sessionId);
-      // Responses sampled before this successful cancellation cannot restore it.
+      final display = await action(target);
+      if (!mounted || !identical(ref.read(repositoryProvider), target)) return;
+      // Reads sampled before the change cannot restore obsolete timer state.
       timerRevision++;
-      if (mounted) setState(() => timerDisplay = null);
+      setState(() => timerDisplay = display);
+      if (display != null) unawaited(restoreTimer());
     } catch (_) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Rest timer could not be cancelled. Retry.'),
-          ),
-        );
+      if (mounted &&
+          identical(ref.read(repositoryProvider), target) &&
+          ModalRoute.of(context)?.isCurrent == true) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(failureMessage)));
       }
+    } finally {
+      if (mounted) setState(() => changingTimer = false);
     }
   }
 
@@ -78,7 +106,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
             setState(() => timerDisplay = value);
           }
         } catch (_) {
-          if (mounted && revision == timerRevision) {
+          if (mounted &&
+              revision == timerRevision &&
+              identical(ref.read(repositoryProvider), target)) {
             setState(() => timerDisplay = null);
           }
         }
@@ -312,6 +342,10 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
           );
         }
         final workout = matches.single;
+        final timer = timerDisplay;
+        final restRevision = timer?.revision;
+        final canChangeRest =
+            restRevision != null && !changingTimer && !finishing;
         return Scaffold(
           appBar: AppBar(
             title: const Text('Workout'),
@@ -347,22 +381,48 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       : ref.watch(syncStatusProvider).value?.label ??
                             'Saved on this device',
                 ),
-                if (timerDisplay != null && workout['status'] == 'active') ...[
+                if (timer != null && workout['status'] == 'active') ...[
                   const SizedBox(height: 16),
                   Card(
                     child: Padding(
                       padding: const EdgeInsets.all(16),
-                      child: Row(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Expanded(
-                            child: Text(
-                              timerDisplay!.label,
-                              style: Theme.of(context).textTheme.titleMedium,
-                            ),
+                          Text(
+                            timer.label,
+                            style: Theme.of(context).textTheme.titleMedium,
                           ),
-                          TextButton(
-                            onPressed: cancelTimer,
-                            child: const Text('Cancel'),
+                          Wrap(
+                            children: [
+                              TextButton(
+                                onPressed:
+                                    canChangeRest && timer.remainingSeconds > 0
+                                    ? () => adjustTimer(restRevision, -15)
+                                    : null,
+                                child: const Text(
+                                  'Subtract 15s',
+                                  semanticsLabel:
+                                      'Subtract 15 seconds from rest timer',
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: canChangeRest
+                                    ? () => adjustTimer(restRevision, 15)
+                                    : null,
+                                child: const Text(
+                                  'Add 15s',
+                                  semanticsLabel:
+                                      'Add 15 seconds to rest timer',
+                                ),
+                              ),
+                              TextButton(
+                                onPressed: canChangeRest
+                                    ? () => cancelTimer(restRevision)
+                                    : null,
+                                child: const Text('Cancel'),
+                              ),
+                            ],
                           ),
                         ],
                       ),

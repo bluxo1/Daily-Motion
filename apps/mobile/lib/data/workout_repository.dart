@@ -615,24 +615,36 @@ class WorkoutRepository {
     return row == null ? null : DateTime.parse(row.read<String>('deadline'));
   });
 
+  Future<QueryRow?> _restTimer(String sessionId) => db
+      .customSelect(
+        "SELECT rest_timers.*, sessions.local_seq FROM rest_timers JOIN sessions ON sessions.id=rest_timers.session_id WHERE session_id=? AND json_extract(sessions.metadata,'\$.status')='active'",
+        variables: [Variable(sessionId)],
+      )
+      .getSingleOrNull();
+
+  RestTimerRevision _restRevision(QueryRow row) => (
+    sessionId: row.read<String>('session_id'),
+    workoutSequence: row.read<int>('local_seq'),
+    anchor: row.read<String>('anchor'),
+    deadline: row.read<String>('deadline'),
+  );
+
+  RestAnchor _restAnchor(QueryRow row) => RestAnchor(
+    DateTime.parse(row.read<String>('anchor')),
+    DateTime.parse(row.read<String>('deadline')),
+    elapsedUs: row.readNullable<int>('monotonic_us'),
+    continuityId: row.readNullable<String>('continuity_id'),
+    uncertain: row.read<int>('uncertain') == 1,
+  );
+
   Future<RestDisplay?> restDisplay(String sessionId) async {
     final sample = await _restClock.sample();
     return db.transaction(() async {
       await _guard();
-      final row = await db
-          .customSelect(
-            'SELECT * FROM rest_timers WHERE session_id=?',
-            variables: [Variable(sessionId)],
-          )
-          .getSingleOrNull();
+      final row = await _restTimer(sessionId);
       if (row == null) return null;
-      final display = RestAnchor(
-        DateTime.parse(row.read<String>('anchor')),
-        DateTime.parse(row.read<String>('deadline')),
-        elapsedUs: row.readNullable<int>('monotonic_us'),
-        continuityId: row.readNullable<String>('continuity_id'),
-        uncertain: row.read<int>('uncertain') == 1,
-      ).project(sample);
+      final display = _restAnchor(row)
+          .project(sample, revision: _restRevision(row));
       if (display.uncertain && row.read<int>('uncertain') == 0) {
         await db.customStatement(
           'UPDATE rest_timers SET uncertain=1 WHERE session_id=?',
@@ -643,12 +655,53 @@ class WorkoutRepository {
     });
   }
 
-  Future<void> cancelTimer(String id) => db.transaction(() async {
-    await _guard();
-    await db.customStatement('DELETE FROM rest_timers WHERE session_id=?', [
-      id,
-    ]);
-  });
+  Future<RestDisplay?> adjustTimer(
+    RestTimerRevision expected,
+    Duration change,
+  ) async {
+    final sample = await _restClock.sample();
+    return db.transaction(() async {
+      await _guard();
+      final row = await _restTimer(expected.sessionId);
+      if (row == null) return null;
+      final current = _restRevision(row);
+      final anchor = _restAnchor(row);
+      // A stale adjustment can refresh the display but cannot change new rest.
+      if (current != expected) return anchor.project(sample, revision: current);
+
+      final adjusted = anchor.adjust(sample, change);
+      final revision = (
+        sessionId: current.sessionId,
+        workoutSequence: current.workoutSequence,
+        anchor: adjusted.wall.toIso8601String(),
+        deadline: adjusted.deadline.toIso8601String(),
+      );
+      await db.customStatement(
+        'UPDATE rest_timers SET anchor=?,deadline=?,monotonic_us=?,continuity_id=?,uncertain=? WHERE session_id=?',
+        [
+          revision.anchor,
+          revision.deadline,
+          adjusted.elapsedUs,
+          adjusted.continuityId,
+          adjusted.uncertain ? 1 : 0,
+          revision.sessionId,
+        ],
+      );
+      return adjusted.project(sample, revision: revision);
+    });
+  }
+
+  Future<bool> cancelTimer(RestTimerRevision expected) =>
+      db.transaction(() async {
+        await _guard();
+        final row = await _restTimer(expected.sessionId);
+        if (row == null) return true;
+        if (_restRevision(row) != expected) return false;
+        await db.customStatement('DELETE FROM rest_timers WHERE session_id=?', [
+          expected.sessionId,
+        ]);
+        return true;
+      });
 
   Future<int> pendingCount() => db.transaction(() async {
     await _guard();
