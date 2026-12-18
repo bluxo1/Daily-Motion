@@ -166,15 +166,18 @@ Checkmarks identify scoped code/local evidence, not public availability, formal
 phase entry or hardware acceptance. The matrix retains every PRD's remaining gate.
 
 - [x] Implement OTP/account lifecycle, secure-storage adapters and cached-owner continuity; provider/device acceptance remains open.
-- [ ] Add owner-selected units/focus onboarding and editable preferences; default kg is not onboarding.
+- [x] Add owner-selected, device-local units/focus and effort preferences (PR27).
+- [ ] Add account onboarding and account-wide preference policy.
 - [x] Implement internally gated curated/private variants and immutable routine authoring (PR15/20).
 - [x] Implement internally gated routine cloud feed/bootstrap, receipts, preserved branches and schema7 migration (PR21); no public admission/resolution implied.
 - [x] Implement routine start/resume/abandon/finish and warm-up/working/purpose semantics; creation remains internal (PR15/16/18).
 - [ ] Add true empty workouts and active exercise insertion/reordering/skipping/substitution without rewriting completed originals.
 - [x] Implement deliberate prefilled repetition/load entry, optional RIR/RPE, durable drafts, corrections and restored timer state.
-- [ ] Complete duplication/undo, notes, simple supersets and duration/distance with compatible contracts.
+- [x] Reuse earlier working-set values as editable drafts for an existing pending slot (PR23), with ordered autosaves within the editor (PR26).
+- [x] Reject a correction when its reviewed observation changed before the SQLite save.
+- [ ] Complete undo-to-unperformed, additional set insertion, notes, simple supersets and duration/distance with compatible contracts.
 - [x] Implement comparable source history and measured load/repetition charts with original-unit/assistance semantics (PR17/19).
-- [ ] Review/merge this candidate's measured records; they were not part of merged PR19/21.
+- [x] Show measured load and fixed-load repetition records with source observations (PR22).
 - [x] Demonstrate the internal offline routine-to-history journey with expired credentials and restart (PR18/21 desktop/connected evidence).
 - [ ] Add versioned production admission, all-device upgrade/rollback policy and a verified-user release first-start path.
 - [ ] Add explicit sync-conflict resolution; inspection is insufficient.
