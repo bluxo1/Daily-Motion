@@ -268,6 +268,9 @@ void main() {
     final thirdDb = TrainingDatabase(NativeDatabase.memory());
     final third = await device(thirdDb);
     final thirdSync = SyncCoordinator(third, transport);
+    final thirdScope = ProviderContainer(
+      overrides: [repositoryProvider.overrideWithValue(third)],
+    );
     try {
       await controllerScope.read(workoutsProvider.future);
       final controller = controllerScope.read(workoutsProvider.notifier);
@@ -292,13 +295,14 @@ void main() {
         });
       }
       await controller.finish(multiId);
-      final bodyweight = initial['exercises'][1] as Json;
+      final bodyweight = (await repo.workout(multiId))!['exercises'][1] as Json;
       // The query uses real HTTP/PostgreSQL-installed projections, both before
       // and after a correction. No alternative history store or report oracle.
       await sync.synchronize(force: true);
       expect(sync.status.phase, SyncPhase.synchronized);
       await thirdSync.synchronize(force: true);
       expect(thirdSync.status.phase, SyncPhase.synchronized);
+      final reviewed = (await third.workout(multiId))!['exercises'][1] as Json;
       final beforeCorrection = buildExerciseHistory(await third.workouts());
       final reference = beforeCorrection.byExercise[exerciseKey(bodyweight)]!
           .previous()!;
@@ -349,6 +353,26 @@ void main() {
         reason: thirdSync.status.code,
       );
       final restored = (await third.workout(multiId))!;
+      await thirdScope.read(workoutsProvider.future);
+      await expectLater(
+        thirdScope.read(workoutsProvider.notifier).record(
+          multiId,
+          reviewed,
+          reviewed['sets'][0] as Json,
+          {
+            'execution_status': 'completed',
+            'load': '',
+            'unit': 'kg',
+            'reps': '4',
+            'effort': '',
+            'effort_scale': 'rir',
+          },
+          reason: 'Earlier correction from the second installation.',
+        ),
+        throwsA(isA<ReviewedSetChanged>()),
+      );
+      expect(await third.pendingCount(), 0);
+      expect(await third.workout(multiId), restored);
       expect(restored['exercises'], completed['exercises']);
       expect(restored['status'], 'completed');
       expect(restored['name'], 'Connected multi-exercise snapshot');
@@ -388,6 +412,7 @@ void main() {
       }
     } finally {
       controllerScope.dispose();
+      thirdScope.dispose();
       await thirdSync.close();
       third.dispose();
       await thirdDb.close();
@@ -512,7 +537,7 @@ void main() {
           i == 0 ? curated.variantId : custom.variantId,
         );
       }
-      final e = source['exercises'][0] as Json;
+      final e = (await repo.workout(catalogId))!['exercises'][0] as Json;
       await controller.record(catalogId, e, e['sets'][0] as Json, {
         'execution_status': 'completed',
         'load': '12.5',

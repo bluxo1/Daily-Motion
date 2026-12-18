@@ -65,7 +65,8 @@ Future<(String, Json)> recordRoutine(
       .record(id, e, e['sets'][0] as Json, entry(load: load, reps: '7'));
   await c.read(workoutsProvider.notifier).finish(id);
   await h.tester.pumpAndSettle();
-  return (id, e);
+  final recorded = (await h.repo.workout(id))!['exercises'][0] as Json;
+  return (id, recorded);
 }
 
 Future<void> navigateChart(WidgetTester tester, ExerciseKey identity) async {
