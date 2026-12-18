@@ -50,6 +50,28 @@ void main() {
   Future<String> target(String id) async =>
       allSets((await repo.workout(id))!).elementAt(1)['set_id'] as String;
 
+  test('a failed draft write releases later saves and reads', () async {
+    final id = await recorded(repo);
+    final set = await target(id);
+    final count = await repo.pendingCount();
+    await db.customStatement(
+      r'''CREATE TRIGGER reject_first_draft BEFORE INSERT ON drafts
+      WHEN json_extract(NEW.values_json, '$.load') = '80'
+      BEGIN SELECT RAISE(ABORT, 'synthetic draft failure'); END''',
+    );
+
+    final failed = expectLater(
+      repo.saveDraft(set, {...entry, 'load': '80'}),
+      throwsA(isA<Exception>()),
+    );
+    final saved = repo.saveDraft(set, {...entry, 'load': '85'});
+    final restored = repo.draft(set);
+    await failed;
+    await saved;
+    expect(await restored, {...entry, 'load': '85'});
+    expect(await repo.pendingCount(), count);
+  });
+
   test('copy is draft only, exact units and decimals, effort blank; frozen bytes unchanged', () async {
     final id = await recorded(repo);
     final set = await target(id);
@@ -112,11 +134,12 @@ void main() {
       final id = await recorded(repo);
       final set = await target(id);
       final preview = await repo.previewSetDraftCopy(id, set, entry);
-      await repo.saveDraft(set, {...entry, 'load': '99'});
+      final saved = repo.saveDraft(set, {...entry, 'load': '99'});
       await expectLater(
         repo.applySetDraftCopy(preview),
         throwsA(isA<WorkoutValidation>()),
       );
+      await saved;
       expect((await repo.draft(set))!['load'], '99');
     },
   );

@@ -27,8 +27,7 @@ extension SetDraftCopyRepository on WorkoutRepository {
     String sessionId,
     String targetId,
     Json entry,
-  ) => db.transaction(() async {
-    await _guard();
+  ) => _draftTransaction(targetId, () async {
     final root = await _read(sessionId);
     require(
       root != null && root['status'] == 'active',
@@ -66,7 +65,7 @@ extension SetDraftCopyRepository on WorkoutRepository {
       found && source != null,
       'No preceding completed working set in this exercise.',
     );
-    final stored = await draft(targetId);
+    final stored = await _readDraft(targetId);
     const keys = {
       'load',
       'reps',
@@ -111,8 +110,7 @@ extension SetDraftCopyRepository on WorkoutRepository {
   });
 
   Future<Json> applySetDraftCopy(SetDraftCopyPreview preview) =>
-      db.transaction(() async {
-        await _guard();
+      _draftTransaction(preview._target, () async {
         final identity = await db
             .customSelect('SELECT installation_id FROM local_identity')
             .getSingle();
@@ -123,7 +121,8 @@ extension SetDraftCopyRepository on WorkoutRepository {
         );
         require(
           canonicalJson(await _read(preview._session)) == preview._root &&
-              canonicalJson(await draft(preview._target)) == preview._draft,
+              canonicalJson(await _readDraft(preview._target)) ==
+                  preview._draft,
           'The workout or draft changed. Review a fresh preview.',
         );
         await db.customStatement(
