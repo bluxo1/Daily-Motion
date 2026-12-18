@@ -11,6 +11,9 @@ instead of inventing times. Git times below are author timestamps.
 
 For future work, read this file alongside [README.md](../README.md), the
 [phase checklist](phases.md) and [implementation evidence](IMPLEMENTATION.md).
+For PRD-11, see the [draft ordering checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
+for the baseline regression and verification. This patch branches from PR27
+independently of the reviewed-correction change in PR28.
 Append dated entries after meaningful decisions, implementation, checks or user
 direction. Record outcomes, commands, limitations and next work. Preserve earlier
 entries; append corrections if a fact changes. Keep credentials, tokens, private

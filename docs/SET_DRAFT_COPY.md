@@ -85,3 +85,24 @@ Before the fix, 80 remained stored after both writes completed. With the queue,
 SQLite retains 85 and the workout observations stay intact. All 30 targeted
 Flutter tests pass, along with Flutter analysis, formatting, and documentation
 checks. Physical process interruption remains open.
+
+## Reopening a set editor, 2026-12-18
+
+On main `4aecbcd`, an edit still queued in an outgoing editor could reach
+SQLite after the replacement editor read the draft. The regression holds an
+actual SQLite draft write at 80, queues 85, and reopens the editor through
+navigation. The baseline restores 80. With this change the editor restores 85,
+then a new edit to 90 survives closing and reopening the SQLite file.
+
+The owner repository queues each set's draft writes, reads, copy previews and
+copy confirmations in request order. A failed write reports its error and
+releases later operations. Restore reads the latest committed draft after the
+queued writes complete. The owner guard and copy confirmation's comparison
+both run inside the SQLite transaction. Drafts remain unperformed and use the
+existing SQLite schema and outbox contracts.
+
+Flutter 3.47.7 on Windows passed 35 focused tests with zero skips, including
+the [reopen and owner-switch controls](../apps/mobile/test/draft_copy_widget_test.dart),
+[write failure and stale-copy controls](../apps/mobile/test/draft_copy_test.dart),
+preferences, and desktop process-kill coverage. Analysis and formatting passed.
+Physical-device and operator qualification remain open.

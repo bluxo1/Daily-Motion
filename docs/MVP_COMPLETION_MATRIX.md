@@ -35,6 +35,10 @@ action is counted as a verified-user feature.
 
 ## Conclusions
 
+PRD-11 includes editable reuse in an existing pending slot (PR23) and
+[autosave ordering across editor reopen](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18).
+Undo-to-unperformed still requires compatible command semantics.
+
 At the merged baseline, PRD03/07/08 have substantial complete supported-domain
 code and local evidence; PRD02/04/09 and routine parts of05/06 are internally
 implemented but unavailable as a complete release journey. PRD10/13 are absent;

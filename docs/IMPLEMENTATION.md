@@ -2,6 +2,9 @@
 
 Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 
+The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
+records the PRD-11 fix and desktop verification on the PR27 baseline.
+
 ## Session 2 recovery integration — 2026-10-21 IST
 
 Reviewed `77e5124` plus evidence `ddbd418` against protected main `5975999`, with

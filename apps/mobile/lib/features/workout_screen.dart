@@ -408,7 +408,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
   var ready = false;
   var saving = false;
   var copying = false;
-  Future<void> draftWrites = Future.value();
+  Future<void> latestDraftWrite = Future.value();
   var draftFailed = false;
   String? error;
   String? preferenceNotice;
@@ -485,26 +485,24 @@ class _SetEditorState extends ConsumerState<SetEditor>
     'unit': unit,
   };
 
-  Future<void> preserve() async {
-    if (widget.correction) return;
+  Future<void> preserve() {
+    if (widget.correction) return Future.value();
     final repository = ref.read(repositoryProvider);
     final setId = widget.item['set_id'] as String;
-    final values = entry();
-    // Persist each edit in input order, even when an older write is delayed.
-    draftWrites = draftWrites.then((_) async {
-      try {
-        await repository.saveDraft(setId, values);
-      } catch (_) {
-        draftFailed = true;
-        if (mounted && identical(repository, ref.read(repositoryProvider))) {
-          setState(
-            () => error =
-                'Draft could not be saved. Keep this screen open and retry.',
-          );
-        }
-      }
-    });
-    await draftWrites;
+    return latestDraftWrite = repository
+        .saveDraft(setId, entry())
+        .then<void>(
+          (_) {},
+          onError: (Object _, StackTrace _) {
+            draftFailed = true;
+            if (mounted &&
+                identical(repository, ref.read(repositoryProvider))) {
+              setState(
+                () => error = 'Draft could not be saved. Keep this screen open and retry.',
+              );
+            }
+          },
+        );
   }
 
   Future<void> copyPrevious() async {
@@ -518,9 +516,9 @@ class _SetEditorState extends ConsumerState<SetEditor>
     try {
       Future<void> pending;
       do {
-        pending = draftWrites;
+        pending = latestDraftWrite;
         await pending;
-      } while (pending != draftWrites);
+      } while (pending != latestDraftWrite);
       if (draftFailed) {
         draftFailed = false;
         throw WorkoutValidation(

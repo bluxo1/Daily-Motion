@@ -30,6 +30,7 @@ class WorkoutRepository {
   final String Function() newId;
   final RestClock _restClock;
   final _commits = StreamController<void>.broadcast();
+  final _draftOperations = <String, Future<void>>{};
   Stream<void> get commits => _commits.stream;
   void dispose() => unawaited(_commits.close());
   void Function(Duration duration)? onLocalCommit;
@@ -508,23 +509,51 @@ class WorkoutRepository {
     return result;
   }
 
-  Future<void> saveDraft(String setId, Json values) => db.transaction(() async {
-    await _guard();
-    final item = await db
-        .customSelect(
-          'SELECT observation FROM workout_sets WHERE id=?',
-          variables: [Variable(setId)],
-        )
-        .getSingle();
-    if (item.readNullable<String>('observation') != null) return;
-    await db.customStatement(
-      'INSERT INTO drafts(set_id,values_json) VALUES(?,?) ON CONFLICT(set_id) DO UPDATE SET values_json=excluded.values_json',
-      [setId, canonicalJson(values)],
+  // The same owner repository outlives the editors for this set. Queue before
+  // opening a transaction so a reopened editor reads after the previous edits.
+  Future<T> _draftTransaction<T>(String setId, Future<T> Function() action) {
+    final result = (_draftOperations[setId] ?? Future<void>.value()).then(
+      (_) => db.transaction(() async {
+        await _guard();
+        return action();
+      }),
     );
-  });
+    late final Future<void> tail;
+    void release() {
+      if (identical(_draftOperations[setId], tail)) {
+        _draftOperations.remove(setId);
+      }
+    }
 
-  Future<Json?> draft(String setId) => db.transaction(() async {
-    await _guard();
+    tail = result.then<void>(
+      (_) => release(),
+      onError: (Object _, StackTrace _) => release(),
+    );
+    _draftOperations[setId] = tail;
+    return result;
+  }
+
+  Future<void> saveDraft(String setId, Json values) async {
+    final encoded = canonicalJson(values);
+    return _draftTransaction(setId, () async {
+      final item = await db
+          .customSelect(
+            'SELECT observation FROM workout_sets WHERE id=?',
+            variables: [Variable(setId)],
+          )
+          .getSingle();
+      if (item.readNullable<String>('observation') != null) return;
+      await db.customStatement(
+        'INSERT INTO drafts(set_id,values_json) VALUES(?,?) ON CONFLICT(set_id) DO UPDATE SET values_json=excluded.values_json',
+        [setId, encoded],
+      );
+    });
+  }
+
+  Future<Json?> draft(String setId) =>
+      _draftTransaction(setId, () => _readDraft(setId));
+
+  Future<Json?> _readDraft(String setId) async {
     final row = await db
         .customSelect(
           'SELECT values_json FROM drafts WHERE set_id=?',
@@ -534,7 +563,7 @@ class WorkoutRepository {
     return row == null
         ? null
         : jsonDecode(row.read<String>('values_json')) as Json;
-  });
+  }
 
   Future<DateTime?> timerDeadline(String sessionId) => db.transaction(() async {
     await _guard();
