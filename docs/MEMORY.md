@@ -1393,3 +1393,10 @@ UTC date. The user asked when to commit and to continue. No Phase 1 work started
   Admission, conflict resolution, cloud profile and expanded command semantics
   need decisions. Provider, physical-device, signing, secure storage and
   operator gates remain open. Phase 1 is unstarted.
+
+## 2026-12-18 — Workout editor navigation
+
+- Main includes PR #28 (`08dfe4b`) and PR #29 (`479e466`). The next code slice
+  scopes draft-copy and correction callbacks to their owning routes. See the
+  [navigation checkpoint](IMPLEMENTATION.md#2026-12-18---workout-editor-navigation)
+  for regression results and qualification boundaries.

@@ -2,20 +2,19 @@
 
 ## 2026-12-18 implementation checkpoint
 
-Latest merged main is `4aecbcd` (PR #27). PR #22 delivered measured records;
+Merged baseline is `479e466` (PR #29). PR #22 delivered measured records;
 PR #23 delivered editable draft reuse. PR #25 fixed finish navigation, PR #26
 ordered set autosaves, and PR #27 delivered device-local entry preferences.
 The review group numbers below describe the original proposal and can differ
 from actual pull request numbers.
 
-The current PRD-11/16 slice prevents an open correction from overwriting a newer
-observation. [Implementation evidence](IMPLEMENTATION.md#2026-12-18---bind-workout-corrections-to-the-reviewed-observation)
-tracks the regression and verification. Account-wide onboarding/preferences,
-routine admission, conflict resolution, expanded session editing and erasure
-still require the decisions below. The next independent PRD-11 slice is to
-serialize draft autosaves across editor reopen so restored values include edits
-already queued by the previous editor. Undo-to-unperformed still needs command
-semantics and a compatible reader policy.
+PR #28 protects the reviewed correction and PR #29 orders draft saves across
+editor reopen. The current PRD-11/18 follow-up keeps draft-copy confirmations
+and correction completion on their owning routes.
+[Implementation evidence](IMPLEMENTATION.md#2026-12-18---workout-editor-navigation)
+records the regression and validation. Routine admission, account-wide
+onboarding, conflict resolution, expanded session editing, undo and erasure
+still require the decisions below.
 
 ## Original plan after PR21
 
