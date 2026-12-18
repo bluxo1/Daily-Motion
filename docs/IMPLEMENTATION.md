@@ -2548,3 +2548,19 @@ The Windows Flutter focused suite passed 54 cases with zero skips, including
 editor recovery, copy, navigation and desktop process kills. Flutter analysis,
 formatting, documentation checks and independent review passed. Physical-device
 and provider qualification remain open.
+
+## 2026-12-18 - Deliberate correction dismissal
+
+PR #31 merged as `74ba404`. The correction sheet now offers a visible close
+control. Back, tapping outside the sheet, and the close control ask for
+confirmation when the values or reason have changed, even before the next
+frame. Reverting the edits allows direct dismissal. The correction sheet
+disables swipe dismissal. The existing correction transaction still closes its
+own sheet after a successful save.
+
+[Widget regressions](../apps/mobile/test/workout_editor_navigation_test.dart)
+failed on the merged baseline and pass with the fix. They cover back, tapping
+outside the sheet, drag, repeated discard callbacks, reverted edits and a save
+in progress. The Windows focused suite passed 33 tests with zero skips.
+Analysis, formatting, documentation checks and independent review passed.
+Physical-device and provider qualification remain open.

@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show mapEquals;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
@@ -170,6 +171,8 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
         context: context,
         isScrollControlled: true,
         useSafeArea: true,
+        enableDrag: false,
+        showDragHandle: false,
         builder: (sheetContext) => Padding(
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
@@ -420,6 +423,8 @@ class _SetEditorState extends ConsumerState<SetEditor>
   var ready = false;
   var saving = false;
   var copying = false;
+  Json? restoredCorrection;
+  var discardPromptOpen = false;
   Future<void> latestDraftWrite = Future.value();
   var draftFailed = false;
   var retryingDraft = false;
@@ -479,6 +484,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
           draft?['execution_status'] as String? ??
           widget.item['observation']?['execution_status'] as String? ??
           'completed';
+      if (widget.correction) restoredCorrection = entry();
       setState(() => ready = true);
     } catch (_) {
       if (mounted && identical(ref.read(repositoryProvider), target)) {
@@ -501,6 +507,57 @@ class _SetEditorState extends ConsumerState<SetEditor>
     'execution_status': outcome,
     'unit': unit,
   };
+
+  bool get hasCorrectionEdits =>
+      restoredCorrection != null &&
+      (!mapEquals(restoredCorrection, entry()) || reason.text.isNotEmpty);
+
+  Future<void> closeCorrection() async {
+    if (!mounted || saving || discardPromptOpen) return;
+    final route = ModalRoute.of(context);
+    if (route == null || !route.isCurrent) return;
+    if (!hasCorrectionEdits) {
+      route.navigator!.pop();
+      return;
+    }
+
+    discardPromptOpen = true;
+    try {
+      var decided = false;
+      void decide(BuildContext dialogContext, bool discard) {
+        if (decided ||
+            !dialogContext.mounted ||
+            ModalRoute.of(dialogContext)?.isCurrent != true) {
+          return;
+        }
+        decided = true;
+        Navigator.of(dialogContext).pop(discard);
+      }
+
+      final discard = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: const Text('Discard correction edits?'),
+          content: const Text('Your recorded set will stay as it is.'),
+          actions: [
+            TextButton(
+              onPressed: () => decide(context, false),
+              child: const Text('Keep editing'),
+            ),
+            TextButton(
+              onPressed: () => decide(context, true),
+              child: const Text('Discard edits'),
+            ),
+          ],
+        ),
+      );
+      if (discard == true && mounted && route.isCurrent && !saving) {
+        route.navigator!.pop();
+      }
+    } finally {
+      discardPromptOpen = false;
+    }
+  }
 
   Future<void> preserve() {
     if (widget.correction) return Future.value();
@@ -641,6 +698,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
 
   Future<void> save() async {
     if (saving || copying || !ready || !widget.enabled) return;
+    if (widget.correction && ModalRoute.of(context)?.isCurrent != true) return;
     setState(() {
       saving = true;
       error = null;
@@ -681,13 +739,26 @@ class _SetEditorState extends ConsumerState<SetEditor>
   @override
   Widget build(BuildContext context) {
     super.build(context);
-    return Column(
+    final title = Text(
+      widget.correction ? 'Correct recorded set' : 'Record next set',
+      style: Theme.of(context).textTheme.titleLarge,
+    );
+    final editor = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        Text(
-          widget.correction ? 'Correct recorded set' : 'Record next set',
-          style: Theme.of(context).textTheme.titleLarge,
-        ),
+        if (widget.correction)
+          Row(
+            children: [
+              Expanded(child: title),
+              IconButton(
+                onPressed: saving ? null : closeCorrection,
+                tooltip: 'Close correction',
+                icon: const Icon(Icons.close),
+              ),
+            ],
+          )
+        else
+          title,
         const SizedBox(height: 8),
         if (!widget.correction)
           const Text('Template suggestion · edit to match your actual work'),
@@ -841,6 +912,15 @@ class _SetEditorState extends ConsumerState<SetEditor>
           ),
         ],
       ],
+    );
+    if (!widget.correction) return editor;
+    return PopScope<void>(
+      // Check the live form when dismissal arrives, even before a rebuild.
+      canPop: false,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) unawaited(closeCorrection());
+      },
+      child: editor,
     );
   }
 }

@@ -2,15 +2,16 @@
 
 ## 2026-12-18 implementation checkpoint
 
-Merged baseline is `08d5198` (PR #30). PR #22 delivered measured records;
+Merged baseline is `74ba404` (PR #31). PR #22 delivered measured records;
 PR #23 delivered editable draft reuse. PR #25 fixed finish navigation, PR #26
 ordered set autosaves, and PR #27 delivered device-local entry preferences.
 The review group numbers below describe the original proposal and can differ
 from actual pull request numbers.
 
 PR #28 protects reviewed corrections, PR #29 orders drafts across editor
-reopen, and PR #30 scopes editor actions to their routes. The current PRD-11
-follow-up adds [inline draft recovery](SET_DRAFT_COPY.md#recovering-from-draft-storage-errors).
+reopen, PR #30 scopes editor actions to their routes, and PR #31 adds inline
+draft recovery. The current PRD-11/18 slice adds
+[deliberate correction dismissal](IMPLEMENTATION.md#2026-12-18---deliberate-correction-dismissal).
 Routine admission, account-wide
 onboarding, conflict resolution, expanded session editing, undo and erasure
 still require the decisions below.
