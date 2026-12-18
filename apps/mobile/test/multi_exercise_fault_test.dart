@@ -75,6 +75,74 @@ void main() {
   );
 
   testWidgets(
+    'a stale correction keeps typed values and requires a fresh review',
+    (tester) async {
+      final h = Harness(tester);
+      await h.open();
+      addTearDown(h.close);
+      final id = await h.start(await h.saveRoutine());
+      final controller = await h
+          .mount(WorkoutScreen(sessionId: id))
+          .then((_) => h.container!.read(workoutsProvider.notifier));
+      Json exercise(Json workout) => workout['exercises'][0] as Json;
+      Json firstSet(Json exercise) => exercise['sets'][0] as Json;
+      final initial = exercise((await h.repo.workout(id))!);
+      await controller.record(id, initial, firstSet(initial), entry());
+      await controller.finish(id);
+      await tester.pumpAndSettle();
+      final displayed = exercise((await h.repo.workout(id))!);
+      final setId = firstSet(displayed)['set_id'] as String;
+      final correct = find.byTooltip('Correct set 1').first;
+      await h.reveal(correct);
+      await tester.tap(correct);
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      Finder field(String label) => find.descendant(
+        of: sheet,
+        matching: find.widgetWithText(TextField, label),
+      );
+      final reps = field('Actual reps');
+      final reason = field('Correction reason');
+      await tester.ensureVisible(reps);
+      await tester.enterText(reps, '9');
+      await tester.ensureVisible(reason);
+      await tester.enterText(reason, 'My earlier correction');
+
+      await controller.record(
+        id,
+        displayed,
+        firstSet(displayed),
+        entry(reps: '8'),
+        reason: 'Verified newer entry',
+      );
+      final newer = (await h.repo.workout(id))!;
+      final pending = await h.repo.pendingCount();
+      final save = find.text('Save correction');
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(sheet, findsOneWidget);
+      expect(find.textContaining('This set changed'), findsOneWidget);
+      expect(tester.widget<TextField>(reps).controller!.text, '9');
+      expect(
+        tester.widget<TextField>(reason).controller!.text,
+        'My earlier correction',
+      );
+      expect(await h.repo.workout(id), newer);
+      expect(await h.repo.pendingCount(), pending);
+
+      Navigator.of(tester.element(sheet)).pop();
+      await tester.pumpAndSettle();
+      await h.correct(setId, reps: '10', reason: 'Reviewed the newer entry');
+      expect(sheet, findsNothing);
+      final updated = (await h.repo.workout(id))!;
+      expect(updated['status'], 'completed');
+      expect(firstSet(exercise(updated))['observation']['actual']['reps'], 10);
+      expect(await h.repo.pendingCount(), pending + 1);
+    },
+  );
+
+  testWidgets(
     'a failed later-exercise correction retains its reason and original observation until retry',
     (tester) async {
       final h = Harness(tester);

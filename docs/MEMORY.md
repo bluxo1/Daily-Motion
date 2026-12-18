@@ -1376,3 +1376,20 @@ UTC date. The user asked when to commit and to continue. No Phase 1 work started
 - Requalify the Docker backend in new-head CI before recommending merge. No
   hosted/provider work, merge, history rewrite or Phase 0 gate closure.
   [Follow-up evidence](evidence/phase0-recovery-docker-ci-2026-10-21.json).
+
+## 2026-12-18 — Reviewed workout corrections
+
+- Latest merged baseline `4aecbcd` includes PR22 measured records, PR23 editable
+  draft reuse, PR25 finish navigation, PR26 draft ordering, and PR27 device-local
+  entry preferences. The original checkout was mid-rebase and a nested checkout
+  held a preferences navigation patch. Implementation uses a new worktree on
+  `fix/workout-logging-mvp-20261218`.
+- The mobile correction transaction rejects an observation that changed after
+  review. It preserves session status, logged order, prior observations and
+  frozen command compatibility. The old behavior failed the two-installation
+  regression. See [implementation evidence](IMPLEMENTATION.md#2026-12-18---bind-workout-corrections-to-the-reviewed-observation)
+  and the [PRD matrix](MVP_COMPLETION_MATRIX.md).
+- Next independent milestone is draft write ordering across editor reopen.
+  Admission, conflict resolution, cloud profile and expanded command semantics
+  need decisions. Provider, physical-device, signing, secure storage and
+  operator gates remain open. Phase 1 is unstarted.

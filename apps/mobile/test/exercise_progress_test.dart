@@ -320,12 +320,13 @@ void main() {
       await tester.pumpAndSettle();
       expect(find.text('Workouts 11–11 of 11'), findsOneWidget);
       final before = copyJson((await h.repo.workout(oldest))!);
+      final reviewed = before['exercises'][0] as Json;
       await h.container!
           .read(workoutsProvider.notifier)
           .record(
             oldest,
-            firstExercise,
-            firstExercise['sets'][0] as Json,
+            reviewed,
+            reviewed['sets'][0] as Json,
             entry(status: 'skipped'),
             reason: 'This historical set was not performed',
           );
@@ -907,7 +908,7 @@ void main() {
       await h.container!.read(workoutsProvider.notifier).record(
         id,
         e,
-        e['sets'][0] as Json,
+        allSets((await h.repo.workout(id))!).first,
         {...entry(load: '55'), 'unit': 'lb'},
         reason: 'Original note was in pounds',
       );

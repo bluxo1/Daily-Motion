@@ -354,7 +354,7 @@ void main() {
       await controller.record(
         id,
         e,
-        e['sets'][0] as Json,
+        allSets((await h.repo.workout(id))!).first,
         entry(status: 'skipped'),
         reason: 'Original notes show no attempted work for this set',
       );
@@ -368,7 +368,7 @@ void main() {
             .onPressed,
         isNull,
       );
-      final last = e['sets'][80] as Json;
+      final last = allSets((await h.repo.workout(id))!).last;
       await controller.record(id, e, last, {
         ...entry(load: '49.000000'),
         'unit': 'lb',
@@ -388,7 +388,7 @@ void main() {
       await controller.record(
         id,
         e,
-        last,
+        allSets((await h.repo.workout(id))!).last,
         entry(load: '22.500000'),
         reason: 'Verified original unit was kilograms',
       );
@@ -669,7 +669,7 @@ void main() {
             .original,
         '25',
       );
-      await controller.record(id, e, e['sets'][0] as Json, {
+      await controller.record(id, e, allSets(frozen).first, {
         ...entry(load: '27.500000', reps: '9'),
         'unit': 'lb',
       }, reason: 'Correct original measurement and unit');
@@ -710,7 +710,7 @@ void main() {
           .record(
             id,
             e,
-            e['sets'][0] as Json,
+            allSets(source).first,
             entry(status: 'skipped'),
             reason: 'This historical set was not performed',
           );
