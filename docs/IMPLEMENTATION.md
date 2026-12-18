@@ -2517,3 +2517,20 @@ onboarding and preferences, expanded session commands, and erasure-safe
 restoration still have the dependencies in the
 [MVP execution plan](MVP_EXECUTION_PLAN.md). The next independent implementation
 is draft autosave ordering across editor reopen.
+
+## 2026-12-18 - Workout editor navigation
+
+PR #28 merged as `08dfe4b`. PR #29 merged as `479e466` after required API,
+Linux mobile and macOS mobile checks passed on the combined tree.
+
+The draft-copy preview and its confirmation require the originating editor or
+dialog to be current at the corresponding action. Once a correction is
+accepted, it closes its own sheet while preserving a covering screen. A save
+already in progress retains its repository transaction and existing wire format.
+
+[Three navigation regressions](../apps/mobile/test/workout_editor_navigation_test.dart)
+failed on `479e466` and pass with the fix. They cover a late preview, a callback
+from a covered dialog, and a committed correction beneath another route. The
+Windows focused Flutter suite passed 44 cases with zero skips. Analysis,
+formatting and documentation validation passed. Physical-device and provider
+qualification remain open.

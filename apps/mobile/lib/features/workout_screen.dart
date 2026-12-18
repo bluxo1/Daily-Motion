@@ -159,7 +159,11 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 
   Future<void> correct(Json exercise, Json item) async {
-    if (correctionOpen || finishing) return;
+    if (correctionOpen ||
+        finishing ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
     correctionOpen = true;
     try {
       await showModalBottomSheet<void>(
@@ -179,7 +183,15 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
               item: item,
               correction: true,
               onSaved: () {
-                if (sheetContext.mounted) Navigator.of(sheetContext).pop();
+                if (!sheetContext.mounted) return;
+                final sheet = ModalRoute.of(sheetContext);
+                if (sheet == null || !sheet.isActive) return;
+                final navigator = sheet.navigator!;
+                if (sheet.isCurrent) {
+                  navigator.pop();
+                } else {
+                  navigator.removeRoute(sheet);
+                }
               },
             ),
           ),
@@ -507,7 +519,13 @@ class _SetEditorState extends ConsumerState<SetEditor>
 
   Future<void> copyPrevious() async {
     if (copying || saving || !ready || !widget.enabled) return;
+    final editorRoute = ModalRoute.of(context);
+    if (editorRoute == null || !editorRoute.isCurrent) return;
     final repository = ref.read(repositoryProvider);
+    bool editorIsCurrent() =>
+        editorRoute.isCurrent &&
+        identical(repository, ref.read(repositoryProvider));
+
     setState(() {
       copying = true;
       error = null;
@@ -519,6 +537,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
         pending = latestDraftWrite;
         await pending;
       } while (pending != latestDraftWrite);
+      if (!mounted || !editorIsCurrent()) return;
       if (draftFailed) {
         draftFailed = false;
         throw WorkoutValidation(
@@ -530,11 +549,19 @@ class _SetEditorState extends ConsumerState<SetEditor>
         widget.item['set_id'] as String,
         entry(),
       );
-      if (!mounted || !identical(repository, ref.read(repositoryProvider))) {
-        return;
-      }
+      if (!mounted || !editorIsCurrent()) return;
       final values = preview.values;
       var decisionMade = false;
+      void decide(BuildContext dialogContext, bool copy) {
+        if (decisionMade ||
+            !dialogContext.mounted ||
+            ModalRoute.of(dialogContext)?.isCurrent != true) {
+          return;
+        }
+        decisionMade = true;
+        Navigator.of(dialogContext).pop(copy);
+      }
+
       final confirmed = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
@@ -549,29 +576,17 @@ class _SetEditorState extends ConsumerState<SetEditor>
           ),
           actions: [
             TextButton(
-              onPressed: () {
-                if (decisionMade) return;
-                decisionMade = true;
-                Navigator.pop(context, false);
-              },
+              onPressed: () => decide(context, false),
               child: const Text('Cancel'),
             ),
             TextButton(
-              onPressed: () {
-                if (decisionMade) return;
-                decisionMade = true;
-                Navigator.pop(context, true);
-              },
+              onPressed: () => decide(context, true),
               child: const Text('Copy to draft'),
             ),
           ],
         ),
       );
-      if (confirmed != true ||
-          !mounted ||
-          !identical(repository, ref.read(repositoryProvider))) {
-        return;
-      }
+      if (confirmed != true || !mounted || !editorIsCurrent()) return;
       if (!preview.matchesEntry(entry())) {
         throw WorkoutValidation('Your entry changed. Review a fresh preview.');
       }
