@@ -2534,3 +2534,17 @@ from a covered dialog, and a committed correction beneath another route. The
 Windows focused Flutter suite passed 44 cases with zero skips. Analysis,
 formatting and documentation validation passed. Physical-device and provider
 qualification remain open.
+
+## 2026-12-18 - In-place draft recovery
+
+PR #30 merged as `08d5198`. This follow-up adds inline restore and autosave
+retries after local storage failures. It uses the existing SQLite draft queue,
+owner checks and set-recording transaction. See the
+[draft recovery behavior and regressions](SET_DRAFT_COPY.md#recovering-from-draft-storage-errors).
+
+The failed restore kept loading on the baseline. Autosave failures lacked a
+retry control and an older failure could remain visible after a newer save.
+The Windows Flutter focused suite passed 54 cases with zero skips, including
+editor recovery, copy, navigation and desktop process kills. Flutter analysis,
+formatting, documentation checks and independent review passed. Physical-device
+and provider qualification remain open.

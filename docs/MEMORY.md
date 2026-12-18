@@ -1400,3 +1400,10 @@ UTC date. The user asked when to commit and to continue. No Phase 1 work started
   scopes draft-copy and correction callbacks to their owning routes. See the
   [navigation checkpoint](IMPLEMENTATION.md#2026-12-18---workout-editor-navigation)
   for regression results and qualification boundaries.
+
+## 2026-12-18 — Draft recovery
+
+- PR #30 merged as `08d5198`. In-place draft recovery uses the existing owner
+  repository queue. The [checkpoint](IMPLEMENTATION.md#2026-12-18---in-place-draft-recovery)
+  records the desktop regressions and verification. Undo, admission and
+  account-wide profile semantics still need decisions.

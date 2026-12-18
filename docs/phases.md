@@ -187,6 +187,7 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 Launch free in India for English-speaking adults. Programs, historical import, health, predictions, AI and payments are excluded. An empty session is continued, abandoned or discarded rather than falsely completed.
 
 Draft restore evidence includes [edits queued across editor reopen](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18).
+Storage recovery covers [inline draft retries](SET_DRAFT_COPY.md#recovering-from-draft-storage-errors).
 Desktop navigation evidence covers [draft-copy and correction routes](IMPLEMENTATION.md#2026-12-18---workout-editor-navigation).
 
 ## Phase 2 — Expand planning and interpretation
