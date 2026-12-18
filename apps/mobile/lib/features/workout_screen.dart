@@ -537,6 +537,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
       final discard = await showDialog<bool>(
         context: context,
         builder: (context) => AlertDialog(
+          scrollable: true,
           title: const Text('Discard correction edits?'),
           content: const Text('Your recorded set will stay as it is.'),
           actions: [

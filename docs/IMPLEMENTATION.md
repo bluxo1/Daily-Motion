@@ -2563,4 +2563,8 @@ failed on the merged baseline and pass with the fix. They cover back, tapping
 outside the sheet, drag, repeated discard callbacks, reverted edits and a save
 in progress. The Windows focused suite passed 33 tests with zero skips.
 Analysis, formatting, documentation checks and independent review passed.
+Linux CI exposed a discard-dialog overflow at 320 logical pixels, 200% text
+and an open keyboard. The scrollable dialog and updated
+[qualification control](../apps/mobile/test/mobile_qualification_widget_test.dart)
+passed a 10-test Windows follow-up with zero skips.
 Physical-device and provider qualification remain open.
