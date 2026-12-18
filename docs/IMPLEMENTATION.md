@@ -2464,3 +2464,53 @@ The disposal control confirms that an accepted save can finish after leaving
 the workout. All 20 targeted Flutter tests pass, including the earlier
 confirmation, draft navigation, controller and multi-exercise controls. This
 is desktop Phase 0 evidence. Physical navigation and durability remain open.
+
+## 2026-12-18 - Bind workout corrections to the reviewed observation
+
+On merged main `4aecbcd`, the correction editor could save against a newer set
+after a pull. The controller had reread the current projection while keeping
+the user's older form values. A two-installation SQLite test reproduced the
+overwrite before the fix.
+
+The controller captures the reviewed observation. The repository compares it
+with the current observation inside the existing owner-guarded SQLite write
+transaction. A stale save keeps the correction open with the entered values and
+reason, refreshes the workout behind it, and asks the user to reopen the editor
+to review the newer observation. Changes to other sets can proceed independently.
+Comparison accounts for equivalent omitted transport defaults. Accepted
+corrections keep their original set identity and logged order and append a
+revision and outbox intent in the same transaction. SQLite reader 8 and the
+existing `correct_set` wire contract continue to apply.
+
+Focused Windows Flutter verification passed 40 tests across the
+[editor](../apps/mobile/test/multi_exercise_fault_test.dart),
+[two-installation restart and frozen retry](../apps/mobile/test/reviewed_correction_sync_test.dart),
+[history](../apps/mobile/test/exercise_progress_test.dart) and
+[progress](../apps/mobile/test/measured_progress_widget_test.dart) suites.
+The stale-save regression failed on main and passed after the fix. The tests
+also cover a subsequent valid correction, retention of completed status, and
+recovery after a lost acknowledgement using the same frozen request.
+
+The complete Windows Flutter run (3.47.7 / Dart 3.13.5) initially reported
+740 passes, 27 skips and two failures in account test fixtures that submitted
+the pre-recording projection. The fixtures now take the recorded observation;
+all eight tests in those two files passed on replay. Combined coverage is 742
+distinct passing cases and 27 explicit skips. Flutter analysis and repository
+formatting passed. Drift, OpenAPI and generated Dart transport reproduced the
+checked files.
+
+Python 3.13.14 and PostgreSQL 17.7 verification covered 731 distinct passing
+cases and zero skips across the full run and targeted recovery of failed cases.
+Initial database readiness errors cleared on retry. Windows held the SQLite
+DLL during overlapping Flutter runs, so the real HTTP harnesses used isolated
+build directories. The workout harness passed all 9 Flutter cases after
+fixing a pre-recording fixture, and the routine harness passed all 15. The
+workout harness checks that a stale correction after a real pull leaves the
+second installation's journal and workout unchanged. Ruff formatting and lint,
+strict mypy, and documentation validation passed.
+
+Phase 0 remains open. Public admission, conflict-resolution policy, account-wide
+onboarding and preferences, expanded session commands, and erasure-safe
+restoration still have the dependencies in the
+[MVP execution plan](MVP_EXECUTION_PLAN.md). The next independent implementation
+is draft autosave ordering across editor reopen.

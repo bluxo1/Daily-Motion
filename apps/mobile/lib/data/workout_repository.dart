@@ -23,6 +23,13 @@ part 'catalog_repository.dart';
 part 'draft_copy_repository.dart';
 part 'entry_preferences_repository.dart';
 
+class ReviewedSetChanged extends WorkoutValidation {
+  const ReviewedSetChanged()
+    : super(
+        'This set changed. Reopen the correction to review the latest entry.',
+      );
+}
+
 class WorkoutRepository {
   final TrainingDatabase db;
   final String ownerId;
@@ -299,11 +306,31 @@ class WorkoutRepository {
   Future<bool> commit(String id, String command, Json payload) =>
       _commit(id, command, payload);
 
+  Future<bool> correctReviewedSet(
+    String id,
+    Json payload,
+    Json reviewedObservation,
+  ) => _commit(
+    id,
+    'correct_set',
+    payload,
+    reviewedObservation: _observationForComparison(reviewedObservation),
+  );
+
+  String _observationForComparison(Json observation) => canonicalJson(
+    contractDefaults(
+      {...observation, 'correction_reason': observation['correction_reason']},
+      transportSchemas['Observation'] as Json,
+      transportSchemas,
+    ),
+  );
+
   Future<bool> _commit(
     String id,
     String command,
     Json payload, {
     bool notify = true,
+    String? reviewedObservation,
   }) async {
     final watch = Stopwatch()..start();
     final timing = command == 'record_set' ? await _restClock.sample() : null;
@@ -324,6 +351,18 @@ class WorkoutRepository {
         'This ID has been permanently retired.',
       );
       final previous = await _read(id);
+      if (reviewedObservation != null) {
+        final current = previous == null
+            ? null
+            : allSets(previous)
+                      .where((set) => set['set_id'] == payload['set_id'])
+                      .firstOrNull?['observation']
+                  as Json?;
+        if (current == null ||
+            _observationForComparison(current) != reviewedObservation) {
+          throw const ReviewedSetChanged();
+        }
+      }
       if (command == 'create_session') {
         final ids = <String>[id];
         for (final raw in payload['exercises'] as List) {

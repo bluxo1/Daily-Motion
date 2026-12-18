@@ -63,26 +63,39 @@ class WorkoutController extends AsyncNotifier<List<Json>> {
     final exerciseId = exercise['session_exercise_id'];
     final setId = item['set_id'];
     final values = copyJson(entry);
+    final observation = item['observation'] as Json?;
+    final reviewed = reason == null || observation == null
+        ? null
+        : copyJson(observation);
+    final reviewedBasis = exercise['loading_basis'];
+    final reviewedConvention = exercise['rep_convention'];
     return _enqueue(() async {
-      final workout = await target.workout(sessionId);
-      require(workout != null, 'Workout not found.');
-      final matches = (workout!['exercises'] as List)
-          .cast<Json>()
-          .where((e) => e['session_exercise_id'] == exerciseId)
-          .toList();
-      require(matches.length == 1, 'Exercise not found.');
-      final currentExercise = matches.single;
-      final sets = (currentExercise['sets'] as List)
-          .cast<Json>()
-          .where((s) => s['set_id'] == setId)
-          .toList();
-      require(sets.length == 1, 'Set not found.');
-      final current = sets.single;
-      if (reason != null) {
+      final int sequence;
+      var basis = reviewedBasis;
+      var convention = reviewedConvention;
+      if (reason == null) {
+        final workout = await target.workout(sessionId);
+        require(workout != null, 'Workout not found.');
+        final matches = (workout!['exercises'] as List)
+            .cast<Json>()
+            .where((e) => e['session_exercise_id'] == exerciseId)
+            .toList();
+        require(matches.length == 1, 'Exercise not found.');
+        final currentExercise = matches.single;
+        final sets = (currentExercise['sets'] as List)
+            .cast<Json>()
+            .where((s) => s['set_id'] == setId)
+            .toList();
+        require(sets.length == 1, 'Set not found.');
+        basis = currentExercise['loading_basis'];
+        convention = currentExercise['rep_convention'];
+        sequence = completionSequence(workout) + 1;
+      } else {
         require(
-          current['observation'] != null,
-          'Only recorded sets can be corrected.',
+          reviewed != null,
+          'Open a recorded set before saving a correction.',
         );
+        sequence = reviewed!['completion_seq'] as int;
       }
       final status = values['execution_status'] as String;
       final load = (values['load'] as String).trim().replaceAll(',', '.');
@@ -94,15 +107,11 @@ class WorkoutController extends AsyncNotifier<List<Json>> {
         'actual': status == 'skipped'
             ? null
             : {
-                'load': currentExercise['loading_basis'] == 'bodyweight_only'
+                'load': basis == 'bodyweight_only'
                     ? null
-                    : {
-                        'value': load,
-                        'unit': values['unit'],
-                        'basis': currentExercise['loading_basis'],
-                      },
+                    : {'value': load, 'unit': values['unit'], 'basis': basis},
                 'reps': int.tryParse((values['reps'] as String).trim()),
-                'rep_convention': currentExercise['rep_convention'],
+                'rep_convention': convention,
                 'effort': effort.isEmpty
                     ? null
                     : {
@@ -111,19 +120,20 @@ class WorkoutController extends AsyncNotifier<List<Json>> {
                         'source': 'self_reported',
                       },
               },
-        'completion_seq': reason == null
-            ? completionSequence(workout) + 1
-            : current['observation']['completion_seq'],
+        'completion_seq': sequence,
         'order_source': 'logged',
         'correction_reason': ?reason,
       };
-      final saved = await target.commit(
-        sessionId,
-        reason == null ? 'record_set' : 'correct_set',
-        payload,
-      );
-      await _refresh(target);
-      return saved;
+      try {
+        final saved = reviewed == null
+            ? await target.commit(sessionId, 'record_set', payload)
+            : await target.correctReviewedSet(sessionId, payload, reviewed);
+        await _refresh(target);
+        return saved;
+      } on ReviewedSetChanged {
+        await _refresh(target);
+        rethrow;
+      }
     });
   }
 
