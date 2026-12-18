@@ -202,6 +202,19 @@ void main() {
         expect(tester.takeException(), isNull);
         await tester.binding.handlePopRoute();
         await tester.pumpAndSettle();
+        expect(find.text('Discard correction edits?'), findsOneWidget);
+        await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+        expect(tester.takeException(), isNull);
+        await tester.tap(find.text('Keep editing'));
+        await tester.pumpAndSettle();
+        expect(
+          tester.widget<TextField>(reason).controller!.text,
+          'Unsaved correction',
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        await tester.tap(find.text('Discard edits'));
+        await tester.pumpAndSettle();
         expect(find.byType(BottomSheet), findsNothing);
         expect((await repository.workout(id))!['status'], 'active');
         expect(await repository.pendingCount(), 2);

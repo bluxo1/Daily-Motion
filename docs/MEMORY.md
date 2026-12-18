@@ -1407,3 +1407,9 @@ UTC date. The user asked when to commit and to continue. No Phase 1 work started
   repository queue. The [checkpoint](IMPLEMENTATION.md#2026-12-18---in-place-draft-recovery)
   records the desktop regressions and verification. Undo, admission and
   account-wide profile semantics still need decisions.
+
+## 2026-12-18 — Deliberate correction dismissal
+
+- PR #31 merged as `74ba404`. The [correction dismissal checkpoint](IMPLEMENTATION.md#2026-12-18---deliberate-correction-dismissal)
+  records confirmation before discarding unsaved changes, the accepted-save
+  route behavior and desktop results.

@@ -82,6 +82,83 @@ void openAnotherScreen(NavigatorState nav) => unawaited(
 );
 
 void main() {
+  testWidgets('back and close ask before discarding an edited correction', (
+    tester,
+  ) async {
+    final (:repo, :nav, :id) = await mountWorkout(tester);
+    final before = await repo.workout(id);
+    final count = await repo.pendingCount();
+    await tester.tap(find.byTooltip('Correct set 1'));
+    await tester.pumpAndSettle();
+    final reason = find.widgetWithText(TextField, 'Correction reason');
+    await tester.ensureVisible(reason);
+    await tester.enterText(reason, 'Checked the notebook');
+
+    // Back can arrive before a frame has rebuilt the sheet for this edit.
+    await nav.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.text('Discard correction edits?'), findsOneWidget);
+    await tester.tap(find.text('Keep editing'));
+    await tester.pumpAndSettle();
+    expect(
+      tester.widget<TextField>(reason).controller!.text,
+      'Checked the notebook',
+    );
+    await tester.tap(find.byTooltip('Close correction'));
+    await tester.pumpAndSettle();
+    final discard = tester
+        .widget<TextButton>(find.widgetWithText(TextButton, 'Discard edits'))
+        .onPressed!;
+    discard();
+    discard();
+    await tester.pumpAndSettle();
+
+    expect(find.byType(BottomSheet), findsNothing);
+    expect(find.byTooltip('Correct set 1'), findsOneWidget);
+    expect(await repo.workout(id), before);
+    expect(await repo.pendingCount(), count);
+  });
+
+  testWidgets(
+    'a dirty correction survives a drag and a reverted edit closes directly',
+    (tester) async {
+      final (:repo, nav: _, :id) = await mountWorkout(tester);
+      final before = await repo.workout(id);
+      await tester.tap(find.byTooltip('Correct set 1'));
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      final reps = find.descendant(
+        of: sheet,
+        matching: find.widgetWithText(TextField, 'Actual reps'),
+      );
+      await tester.ensureVisible(reps);
+      final original = tester.widget<TextField>(reps).controller!.text;
+      await tester.enterText(reps, '8');
+      await tester.pump();
+      await tester.drag(
+        find.text('Correct recorded set'),
+        const Offset(0, 500),
+      );
+      await tester.pumpAndSettle();
+      expect(sheet, findsOneWidget);
+
+      await tester.tapAt(const Offset(10, 20));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard correction edits?'), findsOneWidget);
+      await tester.tap(find.text('Keep editing'));
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(reps).controller!.text, '8');
+
+      await tester.enterText(reps, original);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Close correction'));
+      await tester.pumpAndSettle();
+      expect(find.text('Discard correction edits?'), findsNothing);
+      expect(sheet, findsNothing);
+      expect(await repo.workout(id), before);
+    },
+  );
+
   testWidgets('a late copy preview stays off the next screen', (tester) async {
     final (:repo, :nav, :id) = await mountWorkout(tester);
     final before = (await repo.workout(id))!;
@@ -149,6 +226,10 @@ void main() {
     await tester.tap(save);
     await tester.pumpAndSettle();
     expect(repo.entered.isCompleted, isTrue);
+    await nav.maybePop();
+    await tester.pumpAndSettle();
+    expect(find.byType(BottomSheet), findsOneWidget);
+    expect(find.text('Discard correction edits?'), findsNothing);
     openAnotherScreen(nav);
     await tester.pumpAndSettle();
     repo.release.complete();
