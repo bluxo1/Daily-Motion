@@ -106,3 +106,15 @@ the [reopen and owner-switch controls](../apps/mobile/test/draft_copy_widget_tes
 [write failure and stale-copy controls](../apps/mobile/test/draft_copy_test.dart),
 preferences, and desktop process-kill coverage. Analysis and formatting passed.
 Physical-device and operator qualification remain open.
+
+## Recovering from draft storage errors
+
+A failed restore stops loading and offers a retry before the set can be edited.
+A failed autosave keeps the entry visible and offers a retry through the existing
+owner-scoped draft queue. Copy becomes available again once the latest entry is
+durable. Results from superseded writes leave the latest status intact.
+
+[Widget regressions](../apps/mobile/test/draft_recovery_widget_test.dart) cover
+the persistent loading state, an explicit save retry with repeated activation,
+and a newer successful autosave following a failed older write. Tests verify
+that retrying a draft leaves recorded observations and the outbox intact.

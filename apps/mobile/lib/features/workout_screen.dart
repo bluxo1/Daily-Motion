@@ -422,6 +422,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
   var copying = false;
   Future<void> latestDraftWrite = Future.value();
   var draftFailed = false;
+  var retryingDraft = false;
   String? error;
   String? preferenceNotice;
 
@@ -432,8 +433,8 @@ class _SetEditorState extends ConsumerState<SetEditor>
   }
 
   Future<void> restore() async {
+    final target = ref.read(repositoryProvider);
     try {
-      final target = ref.read(repositoryProvider);
       final actual = widget.item['observation']?['actual'] as Json?;
       final plan = widget.item['planned'] as Json;
       final draft = widget.correction
@@ -480,12 +481,16 @@ class _SetEditorState extends ConsumerState<SetEditor>
           'completed';
       setState(() => ready = true);
     } catch (_) {
-      if (mounted) {
-        setState(
-          () => error = 'Draft could not be restored. Close and reopen this workout to retry.',
-        );
+      if (mounted && identical(ref.read(repositoryProvider), target)) {
+        setState(() => error = 'Draft could not be restored.');
       }
     }
+  }
+
+  void retryDraftRestore() {
+    if (!mounted || ready || error == null) return;
+    setState(() => error = null);
+    unawaited(restore());
   }
 
   Json entry() => {
@@ -501,24 +506,44 @@ class _SetEditorState extends ConsumerState<SetEditor>
     if (widget.correction) return Future.value();
     final repository = ref.read(repositoryProvider);
     final setId = widget.item['set_id'] as String;
-    return latestDraftWrite = repository
+    late final Future<void> write;
+    void report(bool failed) {
+      if (mounted &&
+          identical(repository, ref.read(repositoryProvider)) &&
+          identical(write, latestDraftWrite) &&
+          draftFailed != failed) {
+        setState(() => draftFailed = failed);
+      }
+    }
+
+    write = repository
         .saveDraft(setId, entry())
         .then<void>(
-          (_) {},
-          onError: (Object _, StackTrace _) {
-            draftFailed = true;
-            if (mounted &&
-                identical(repository, ref.read(repositoryProvider))) {
-              setState(
-                () => error = 'Draft could not be saved. Keep this screen open and retry.',
-              );
-            }
-          },
+          (_) => report(false),
+          onError: (Object _, StackTrace _) => report(true),
         );
+    return latestDraftWrite = write;
+  }
+
+  Future<void> retryDraftSave() async {
+    if (!mounted ||
+        !draftFailed ||
+        retryingDraft ||
+        copying ||
+        saving ||
+        !widget.enabled) {
+      return;
+    }
+    setState(() => retryingDraft = true);
+    try {
+      await preserve();
+    } finally {
+      if (mounted) setState(() => retryingDraft = false);
+    }
   }
 
   Future<void> copyPrevious() async {
-    if (copying || saving || !ready || !widget.enabled) return;
+    if (copying || saving || !ready || draftFailed || !widget.enabled) return;
     final editorRoute = ModalRoute.of(context);
     if (editorRoute == null || !editorRoute.isCurrent) return;
     final repository = ref.read(repositoryProvider);
@@ -537,13 +562,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
         pending = latestDraftWrite;
         await pending;
       } while (pending != latestDraftWrite);
-      if (!mounted || !editorIsCurrent()) return;
-      if (draftFailed) {
-        draftFailed = false;
-        throw WorkoutValidation(
-          'A draft save failed. Review your entry and retry.',
-        );
-      }
+      if (!mounted || !editorIsCurrent() || draftFailed) return;
       final preview = await repository.previewSetDraftCopy(
         widget.sessionId,
         widget.item['set_id'] as String,
@@ -684,12 +703,33 @@ class _SetEditorState extends ConsumerState<SetEditor>
           ),
           const SizedBox(height: 12),
         ],
-        if (!ready)
-          const LinearProgressIndicator()
-        else ...[
+        if (!ready) ...[
+          if (error == null)
+            const LinearProgressIndicator()
+          else
+            TextButton(
+              onPressed: retryDraftRestore,
+              child: const Text('Retry draft restore'),
+            ),
+        ] else ...[
+          if (draftFailed) ...[
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                'Draft could not be saved. Your entry is still here.',
+                style: TextStyle(color: Theme.of(context).colorScheme.error),
+              ),
+            ),
+            TextButton(
+              onPressed: retryingDraft || saving || copying || !widget.enabled
+                  ? null
+                  : retryDraftSave,
+              child: const Text('Retry draft save'),
+            ),
+          ],
           if (!widget.correction) ...[
             OutlinedButton.icon(
-              onPressed: saving || copying || !widget.enabled
+              onPressed: saving || copying || draftFailed || !widget.enabled
                   ? null
                   : copyPrevious,
               icon: const Icon(Icons.copy),
