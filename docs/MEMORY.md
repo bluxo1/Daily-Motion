@@ -1413,3 +1413,10 @@ UTC date. The user asked when to commit and to continue. No Phase 1 work started
 - PR #31 merged as `74ba404`. The [correction dismissal checkpoint](IMPLEMENTATION.md#2026-12-18---deliberate-correction-dismissal)
   records confirmation before discarding unsaved changes, the accepted-save
   route behavior and desktop results.
+
+## 2026-12-19 — Local rest adjustments
+
+- PR #32 merged as `d7be977`. The rest controls persist bounded timer changes
+  and validate the revision shown on screen. The
+  [checkpoint](IMPLEMENTATION.md#2026-12-19---local-rest-timer-adjustments)
+  records desktop evidence and qualification limits.
