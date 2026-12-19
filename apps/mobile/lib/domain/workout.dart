@@ -66,6 +66,33 @@ void require(bool valid, String message) {
 }
 
 final _decimal = RegExp(r'^(0|[1-9]\d{0,6})(\.\d{1,6})?$');
+final _loadScale = BigInt.from(1000000);
+const loadStepByUnit = {'kg': '2.5', 'lb': '5'};
+
+/// Exact value of a validated wire decimal, in millionths of its original unit.
+BigInt loadMicroUnits(String value) {
+  final parts = value.split('.');
+  return BigInt.parse(parts.first) * _loadScale +
+      BigInt.parse((parts.length == 1 ? '' : parts.last).padRight(6, '0'));
+}
+
+String? steppedLoad(String text, String unit, int direction) {
+  final step = loadStepByUnit[unit];
+  final input = text.trim().replaceAll(',', '.');
+  if (step == null || (input.isNotEmpty && !_decimal.hasMatch(input))) {
+    return null;
+  }
+  final current = input.isEmpty ? BigInt.zero : loadMicroUnits(input);
+  final next = current + loadMicroUnits(step) * BigInt.from(direction);
+  if (next.isNegative) return null;
+  final whole = next ~/ _loadScale;
+  final fraction = (next % _loadScale)
+      .toString()
+      .padLeft(6, '0')
+      .replaceFirst(RegExp(r'0+$'), '');
+  final result = fraction.isEmpty ? '$whole' : '$whole.$fraction';
+  return _decimal.hasMatch(result) ? result : null;
+}
 
 void _keys(
   Json value,

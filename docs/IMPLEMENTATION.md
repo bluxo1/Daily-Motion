@@ -20,6 +20,21 @@ with SQLite. The Windows focused suite passed 47 cases with zero skips.
 Analysis, formatting, documentation validation and independent review passed.
 Physical-device and performance qualification remain open.
 
+## 2026-12-19 - Quick load entry
+
+PR #33 merged as `4732ff3` and PR #34 as `955f07e`. The set editor now offers
+2.5 kg and 5 lb shortcuts in the field's original unit and exercise convention.
+Arithmetic uses integer millionths and the existing decimal bounds. Pending
+changes use the draft queue, and correction edits remain in the open sheet
+until a deliberate save. The controls stay with the unit shown when rendered.
+
+[Focused tests](../apps/mobile/test/quick_load_entry_test.dart) cover exact
+precision, bounds, copy changing the displayed unit, correction discard, and
+320-logical-pixel layouts at 200% text. The Windows focused suite passed 97
+Flutter cases with zero skips, including existing measured-record, timer and
+draft controls. Analysis, formatting and documentation checks passed.
+Physical-device and performance qualification remain open.
+
 ## Session 2 recovery integration — 2026-10-21 IST
 
 Reviewed `77e5124` plus evidence `ddbd418` against protected main `5975999`, with

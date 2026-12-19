@@ -2,7 +2,7 @@
 
 ## Current implementation checkpoint
 
-Merged baseline is `d7be977` (PR #32). PR #22 delivered measured records;
+Merged baseline is `955f07e` (PR #34). PR #22 delivered measured records;
 PR #23 delivered editable draft reuse. PR #25 fixed finish navigation, PR #26
 ordered set autosaves, and PR #27 delivered device-local entry preferences.
 The review group numbers below describe the original proposal and can differ
@@ -10,8 +10,9 @@ from actual pull request numbers.
 
 PR #28 protects reviewed corrections, PR #29 orders drafts across editor
 reopen, PR #30 scopes editor actions to their routes, and PR #31 adds inline
-draft recovery. PR #32 confirms before discarding correction edits. The current
-PRD-12 slice adds [local rest timer adjustments](IMPLEMENTATION.md#2026-12-19---local-rest-timer-adjustments).
+draft recovery. PR #32 confirms before discarding correction edits, PR #33
+adds local rest adjustments, and PR #34 adds quick rep entry. This PRD-07/08
+slice adds [quick load entry](IMPLEMENTATION.md#2026-12-19---quick-load-entry).
 Routine admission, account-wide onboarding, conflict resolution, expanded
 session editing, undo, supersets and erasure still require the decisions below.
 
