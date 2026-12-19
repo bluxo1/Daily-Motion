@@ -2583,3 +2583,22 @@ and an open keyboard. The scrollable dialog and updated
 [qualification control](../apps/mobile/test/mobile_qualification_widget_test.dart)
 passed a 10-test Windows follow-up with zero skips.
 Physical-device and provider qualification remain open.
+
+## 2026-12-19 - Local rest timer adjustments
+
+PR #32 merged as `d7be977`. Active workouts offer 15-second rest timer
+adjustments, bounded from zero to one hour. SQLite stores the adjusted
+deadline and the new wall and monotonic anchors. An approximate countdown
+keeps that status through adjustment and reopen. Planned rests, observations
+and outbox requests retain their original values.
+
+Adjust and Cancel validate the timer revision rendered with the button in the
+same owner-guarded transaction as the write. A stale button refreshes the
+replacement timer. [Repository tests](../apps/mobile/test/rest_timer_test.dart)
+cover exact timing, reopen, write failure and stale operations.
+[Widget tests](../apps/mobile/test/multi_exercise_test.dart) cover a held timer
+read and stale cancellation. The focus suite passed 51 Windows Flutter cases,
+and the subsequent qualification run passed six cases including one new
+320-pixel, 200% text control. Both runs had zero skips. Analysis, formatting,
+docs checks and independent review passed. Physical timer and notification
+qualification remain open.

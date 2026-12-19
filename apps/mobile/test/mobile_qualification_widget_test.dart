@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:daily_motion/data/database.dart';
 import 'package:daily_motion/data/workout_repository.dart';
+import 'package:daily_motion/domain/rest_timer.dart';
 import 'package:daily_motion/domain/workout.dart';
 import 'package:daily_motion/features/workout_controller.dart';
 import 'package:daily_motion/features/workout_screen.dart';
@@ -18,7 +19,7 @@ class FailingTimerRepository extends WorkoutRepository {
   FailingTimerRepository(super.db, super.ownerId);
 
   @override
-  Future<void> cancelTimer(String id) async {
+  Future<bool> cancelTimer(RestTimerRevision expected) async {
     throw const FileSystemException('synthetic private path');
   }
 }
@@ -163,6 +164,43 @@ void main() {
     await open(tester, unit: 'lb');
     expect(find.textContaining('Planned 60 lb'), findsNWidgets(2));
     expect(find.textContaining('Planned 60 kg'), findsNothing);
+  });
+
+  testWidgets('rest adjustments fit a narrow large-text workout', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 900);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final semantics = tester.ensureSemantics();
+    try {
+      await open(tester);
+      final add = find.text('Add 15s');
+      await tester.scrollUntilVisible(
+        add,
+        150,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.bySemanticsLabel('Add 15 seconds to rest timer'),
+        findsOneWidget,
+      );
+      final before = (await repository.timerDeadline(id))!;
+      await tester.tap(add);
+      await tester.pumpAndSettle();
+      expect(
+        await repository.timerDeadline(id),
+        before.add(const Duration(seconds: 15)),
+      );
+      await expectLater(tester, meetsGuideline(labeledTapTargetGuideline));
+      expect(tester.takeException(), isNull);
+    } finally {
+      semantics.dispose();
+    }
   });
 
   testWidgets(

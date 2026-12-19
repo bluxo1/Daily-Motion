@@ -88,7 +88,7 @@ class HeldReadRepository extends WorkoutRepository {
 }
 
 class HeldTimerRepository extends WorkoutRepository {
-  HeldTimerRepository(super.db, super.ownerId);
+  HeldTimerRepository(super.db, super.ownerId, {super.restClock});
   final entered = Completer<void>();
   final release = Completer<void>();
   bool first = true;
@@ -107,11 +107,11 @@ class HeldTimerRepository extends WorkoutRepository {
   }
 
   @override
-  Future<void> cancelTimer(String id) async {
+  Future<bool> cancelTimer(RestTimerRevision expected) async {
     if (failCancellation) {
       throw const FileSystemException('synthetic private cancellation detail');
     }
-    await super.cancelTimer(id);
+    return super.cancelTimer(expected);
   }
 }
 
@@ -297,14 +297,16 @@ class Harness {
 
 void main() {
   Future<(Harness, HeldTimerRepository, String, Json)> persistedRest(
-    WidgetTester tester,
-  ) async {
+    WidgetTester tester, {
+    RestClock? clock,
+  }) async {
     final h = Harness(tester);
     await h.open();
     addTearDown(h.close);
     final id = await h.start(await h.saveRoutine());
     h.repo.dispose();
-    final held = HeldTimerRepository(h.db, ownerA)..first = false;
+    final held = HeldTimerRepository(h.db, ownerA, restClock: clock)
+      ..first = false;
     h.repo = held;
     addTearDown(() {
       if (!held.release.isCompleted) held.release.complete();
@@ -360,6 +362,57 @@ void main() {
     );
     expect(await held.timerDeadline(id), isNotNull);
     await h.reveal(find.text('Cancel'));
+    expect(find.text('Cancel'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('timer adjustments persist and a held read cannot undo them', (
+    tester,
+  ) async {
+    final (h, held, id, _) = await persistedRest(
+      tester,
+      clock: WallRestClock(() => DateTime.utc(2026)),
+    );
+    final original = (await held.timerDeadline(id))!;
+    final before = await held.workout(id);
+    final frozen = await held.prepareHead(id);
+    final add = find.text('Add 15s');
+    await h.reveal(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    final extended = original.add(const Duration(seconds: 15));
+    expect(await held.timerDeadline(id), extended);
+    final label = find.textContaining('Rest timer');
+    final adjustedLabel = tester.widget<Text>(label).data;
+
+    held.release.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<Text>(label).data, adjustedLabel);
+    final shorten = find.text('Subtract 15s');
+    await h.reveal(shorten);
+    await tester.tap(shorten);
+    await tester.pumpAndSettle();
+    expect(await held.timerDeadline(id), original);
+    expect(await held.workout(id), before);
+    expect(await held.prepareHead(id), frozen);
+  });
+
+  testWidgets('Cancel on an old display preserves a replacement timer', (
+    tester,
+  ) async {
+    final (h, held, id, workout) = await persistedRest(tester);
+    await h.record(
+      workout['exercises'][1]['sets'][0]['set_id'] as String,
+      load: '',
+    );
+    final replacement = (await held.timerDeadline(id))!;
+    await h.reveal(find.text('Cancel'));
+    await tester.tap(find.text('Cancel'));
+    await tester.pumpAndSettle();
+
+    expect(await held.timerDeadline(id), replacement);
+    held.release.complete();
+    await tester.pumpAndSettle();
     expect(find.text('Cancel'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
