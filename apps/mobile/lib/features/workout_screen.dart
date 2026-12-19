@@ -568,17 +568,26 @@ class _SetEditorState extends ConsumerState<SetEditor>
     'unit': unit,
   };
 
-  bool get canStepReps =>
+  bool get canStepEntry =>
       ready && !saving && !copying && widget.enabled && outcome != 'skipped';
 
-  void stepReps(int step) {
-    if (!mounted || !canStepReps || ModalRoute.of(context)?.isCurrent != true) {
+  void stepReps(int direction) =>
+      stepEntry(reps, (text) => steppedReps(text, direction)?.toString());
+
+  void stepLoad(String expectedUnit, int direction) {
+    if (unit != expectedUnit) return;
+    stepEntry(load, (text) => steppedLoad(text, expectedUnit, direction));
+  }
+
+  void stepEntry(TextEditingController field, String? Function(String) change) {
+    if (!mounted ||
+        !canStepEntry ||
+        ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
-    final next = steppedReps(reps.text, step);
-    if (next == null) return;
-    final text = next.toString();
-    reps.value = TextEditingValue(
+    final text = change(field.text);
+    if (text == null) return;
+    field.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
@@ -821,6 +830,8 @@ class _SetEditorState extends ConsumerState<SetEditor>
       widget.correction ? 'Correct recorded set' : 'Record next set',
       style: Theme.of(context).textTheme.titleLarge,
     );
+    final loadUnit = unit;
+    final loadStep = loadStepByUnit[loadUnit];
     final editor = Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -901,6 +912,37 @@ class _SetEditorState extends ConsumerState<SetEditor>
               textInputAction: TextInputAction.next,
               onChanged: (_) => unawaited(preserve()),
             ),
+            if (loadStep != null)
+              ValueListenableBuilder<TextEditingValue>(
+                valueListenable: load,
+                builder: (context, value, _) => Wrap(
+                  alignment: WrapAlignment.end,
+                  children: [
+                    TextButton(
+                      onPressed:
+                          canStepEntry &&
+                              steppedLoad(value.text, loadUnit, -1) != null
+                          ? () => stepLoad(loadUnit, -1)
+                          : null,
+                      child: Text(
+                        '−$loadStep $loadUnit',
+                        semanticsLabel: 'Decrease load by $loadStep $loadUnit',
+                      ),
+                    ),
+                    TextButton(
+                      onPressed:
+                          canStepEntry &&
+                              steppedLoad(value.text, loadUnit, 1) != null
+                          ? () => stepLoad(loadUnit, 1)
+                          : null,
+                      child: Text(
+                        '+$loadStep $loadUnit',
+                        semanticsLabel: 'Increase load by $loadStep $loadUnit',
+                      ),
+                    ),
+                  ],
+                ),
+              ),
             const SizedBox(height: 12),
           ],
           TextField(
@@ -919,14 +961,14 @@ class _SetEditorState extends ConsumerState<SetEditor>
                 IconButton(
                   tooltip: 'Decrease reps by one',
                   icon: const Icon(Icons.remove),
-                  onPressed: canStepReps && steppedReps(value.text, -1) != null
+                  onPressed: canStepEntry && steppedReps(value.text, -1) != null
                       ? () => stepReps(-1)
                       : null,
                 ),
                 IconButton(
                   tooltip: 'Increase reps by one',
                   icon: const Icon(Icons.add),
-                  onPressed: canStepReps && steppedReps(value.text, 1) != null
+                  onPressed: canStepEntry && steppedReps(value.text, 1) != null
                       ? () => stepReps(1)
                       : null,
                 ),

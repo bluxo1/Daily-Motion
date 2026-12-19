@@ -141,14 +141,6 @@ class MeasuredRecords {
       });
 }
 
-// Wire decimals have at most six fractional places. BigInt makes both grouping
-// and maxima exact, independently of the double coordinate used only for paint.
-BigInt _recordLoad(String value) {
-  final parts = value.split('.');
-  return BigInt.parse(parts.first) * BigInt.from(1000000) +
-      BigInt.parse((parts.length == 1 ? '' : parts.last).padRight(6, '0'));
-}
-
 MeasuredRecords _buildMeasuredRecords(
   ExerciseKey identity,
   List<MeasuredPoint> points,
@@ -178,14 +170,14 @@ MeasuredRecords _buildMeasuredRecords(
     }
     final load = point.load;
     if (load == null || !['kg', 'lb'].contains(load.unit)) continue;
-    final value = _recordLoad(load.original);
+    final value = loadMicroUnits(load.original);
     final unitGroups = groups.putIfAbsent(load.unit, () => {});
     unitGroups[value] = bestReps(unitGroups[value], point);
     if (!external || value <= BigInt.zero) continue;
     final previous = loads[load.unit];
     final comparison = previous == null
         ? 1
-        : value.compareTo(_recordLoad(previous.source.load!.original));
+        : value.compareTo(loadMicroUnits(previous.source.load!.original));
     if (comparison > 0) {
       loads[load.unit] = MeasuredRecord(point);
     } else if (comparison == 0) {

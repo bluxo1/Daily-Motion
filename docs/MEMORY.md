@@ -15,6 +15,8 @@ For PRD-11, see the [draft ordering checkpoint](SET_DRAFT_COPY.md#reopening-a-se
 for the baseline regression and verification. This patch branches from PR27
 independently of the reviewed-correction change in PR28.
 For PRD-07, see the [quick repetition entry checkpoint](IMPLEMENTATION.md#2026-12-19---quick-repetition-entry).
+The [quick load checkpoint](IMPLEMENTATION.md#2026-12-19---quick-load-entry)
+records the PR #33 and #34 merges and the original-unit shortcuts.
 Append dated entries after meaningful decisions, implementation, checks or user
 direction. Record outcomes, commands, limitations and next work. Preserve earlier
 entries; append corrections if a fact changes. Keep credentials, tokens, private
