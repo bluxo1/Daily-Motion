@@ -7,6 +7,15 @@ import '../sync/transport_limits.dart';
 typedef Json = Map<String, dynamic>;
 
 const commandByteLimit = transportCommandLimit;
+const _maxReps = 999;
+
+int? steppedReps(String text, int step) {
+  final input = text.trim();
+  final current = input.isEmpty ? 0 : int.tryParse(input, radix: 10);
+  if (current == null || current < 0 || current > _maxReps) return null;
+  final next = current + step;
+  return next >= 0 && next <= _maxReps ? next : null;
+}
 
 String canonicalJson(Object? value) {
   Object? sort(Object? item) {
@@ -178,7 +187,7 @@ void validateObservation(Json payload, Json exercise) {
   _keys(actual!, {'load', 'reps', 'rep_convention'}, {'effort'});
   final reps = actual['reps'];
   require(
-    reps is int && reps >= 0 && reps <= 999,
+    reps is int && reps >= 0 && reps <= _maxReps,
     'Enter whole reps from 0 to 999.',
   );
   require(
@@ -331,7 +340,7 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
         }
         final reps = planned['reps'];
         require(
-          reps == null || (reps is int && reps > 0 && reps <= 999),
+          reps == null || (reps is int && reps > 0 && reps <= _maxReps),
           'Planned reps must be positive.',
         );
         final rest = planned['rest_seconds'];

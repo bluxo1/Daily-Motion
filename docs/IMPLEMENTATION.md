@@ -5,6 +5,21 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## 2026-12-19 - Quick repetition entry
+
+On merged main `d7be977`, entering repetitions required the keyboard. The set
+editor now offers one-rep steps with labeled touch targets. Pending-set steps
+use the existing owner-local draft queue. Correction steps stay in the open
+sheet until a deliberate save or confirmed discard. The controls use the
+existing zero-to-999 bound. Increasing an empty field starts at one.
+
+[Widget tests](../apps/mobile/test/quick_rep_entry_test.dart) cover rapid taps,
+boundaries, invalid input, correction discard and 320-logical-pixel layouts
+at 200% text. Draft, workout, frozen outbox and timer behavior were checked
+with SQLite. The Windows focused suite passed 47 cases with zero skips.
+Analysis, formatting, documentation validation and independent review passed.
+Physical-device and performance qualification remain open.
+
 ## Session 2 recovery integration — 2026-10-21 IST
 
 Reviewed `77e5124` plus evidence `ddbd418` against protected main `5975999`, with
