@@ -568,6 +568,23 @@ class _SetEditorState extends ConsumerState<SetEditor>
     'unit': unit,
   };
 
+  bool get canStepReps =>
+      ready && !saving && !copying && widget.enabled && outcome != 'skipped';
+
+  void stepReps(int step) {
+    if (!mounted || !canStepReps || ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final next = steppedReps(reps.text, step);
+    if (next == null) return;
+    final text = next.toString();
+    reps.value = TextEditingValue(
+      text: text,
+      selection: TextSelection.collapsed(offset: text.length),
+    );
+    unawaited(preserve());
+  }
+
   bool get hasCorrectionEdits =>
       restoredCorrection != null &&
       (!mapEquals(restoredCorrection, entry()) || reason.text.isNotEmpty);
@@ -893,6 +910,28 @@ class _SetEditorState extends ConsumerState<SetEditor>
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.next,
             onChanged: (_) => unawaited(preserve()),
+          ),
+          ValueListenableBuilder<TextEditingValue>(
+            valueListenable: reps,
+            builder: (context, value, _) => Row(
+              mainAxisAlignment: MainAxisAlignment.end,
+              children: [
+                IconButton(
+                  tooltip: 'Decrease reps by one',
+                  icon: const Icon(Icons.remove),
+                  onPressed: canStepReps && steppedReps(value.text, -1) != null
+                      ? () => stepReps(-1)
+                      : null,
+                ),
+                IconButton(
+                  tooltip: 'Increase reps by one',
+                  icon: const Icon(Icons.add),
+                  onPressed: canStepReps && steppedReps(value.text, 1) != null
+                      ? () => stepReps(1)
+                      : null,
+                ),
+              ],
+            ),
           ),
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
