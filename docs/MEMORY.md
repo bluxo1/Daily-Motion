@@ -1430,3 +1430,10 @@ UTC date. The user asked when to commit and to continue. No Phase 1 work started
   records the PRD-07/18 focus regression, Next and Done verification, and
   outstanding device qualification. Routine admission and compatible session
   editing still require the decisions in the [execution plan](MVP_EXECUTION_PLAN.md).
+
+## 2026-12-20 - Reachable correction save
+
+- PR #36 merged as `17afb2c`. The [correction save checkpoint](IMPLEMENTATION.md#2026-12-20---correction-save-with-the-keyboard-open)
+  records the keyboard layout regression, narrow and short viewport coverage,
+  and remaining device prerequisites. Submission feedback visibility is the
+  next independent desktop check.

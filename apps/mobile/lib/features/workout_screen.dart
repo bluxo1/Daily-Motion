@@ -207,8 +207,8 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
           padding: EdgeInsets.only(
             bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
           ),
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(16),
+          child: SafeArea(
+            top: false,
             child: SetEditor(
               key: ValueKey('correct-${item['set_id']}'),
               sessionId: widget.sessionId,
@@ -851,7 +851,18 @@ class _SetEditorState extends ConsumerState<SetEditor>
     );
     final loadUnit = unit;
     final loadStep = loadStepByUnit[loadUnit];
-    final editor = Column(
+    final saveAction = FilledButton.icon(
+      onPressed: saving || copying || !widget.enabled ? null : save,
+      icon: const Icon(Icons.check),
+      label: Text(
+        saving
+            ? 'Saving on device…'
+            : widget.correction
+            ? 'Save correction'
+            : 'Record set',
+      ),
+    );
+    Widget editor({required bool inlineSave}) => Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (widget.correction)
@@ -1067,29 +1078,42 @@ class _SetEditorState extends ConsumerState<SetEditor>
               onSubmitted: (_) => save(),
             ),
           ],
-          const SizedBox(height: 20),
-          FilledButton.icon(
-            onPressed: saving || copying || !widget.enabled ? null : save,
-            icon: const Icon(Icons.check),
-            label: Text(
-              saving
-                  ? 'Saving on device…'
-                  : widget.correction
-                  ? 'Save correction'
-                  : 'Record set',
-            ),
-          ),
+          if (inlineSave) ...[const SizedBox(height: 20), saveAction],
         ],
       ],
     );
-    if (!widget.correction) return editor;
+    if (!widget.correction) return editor(inlineSave: true);
     return PopScope<void>(
       // Check the live form when dismissal arrives, even before a rebuild.
       canPop: false,
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) unawaited(closeCorrection());
       },
-      child: editor,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          // Give fields and a wrapping action room when the keyboard is open.
+          final minimumHeight =
+              120 + MediaQuery.textScalerOf(context).scale(56);
+          final pinSave = ready && constraints.maxHeight >= minimumHeight;
+          return Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              Flexible(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(16),
+                  child: editor(inlineSave: !pinSave),
+                ),
+              ),
+              if (pinSave)
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                  child: saveAction,
+                ),
+            ],
+          );
+        },
+      ),
     );
   }
 }
