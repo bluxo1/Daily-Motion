@@ -5,6 +5,25 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## 2026-12-20 - Explicit set keyboard navigation
+
+PR #35 merged as `d1bef59`. In pending set entry and reviewed corrections,
+keyboard Next now takes focus from load to repetitions to effort. In a
+correction it then focuses the reason field. Quick entry buttons retain their
+own focus targets. Keyboard Done uses the existing deliberate save action.
+
+Two [keyboard regressions](../apps/mobile/test/mobile_qualification_widget_test.dart)
+failed on the merged baseline at the focus assertion. The fixed Windows
+focused suite passed 39 Flutter tests with zero skips, including draft reopen,
+copy, recovery and SQLite fault tests. Pending entry checks that the outbox
+changes only on Done and that SQLite records the entered values. Flutter
+analysis, formatting and independent code review passed. The documentation
+checker validated 62 Markdown files, 764 local links and 5 JSON examples.
+
+Physical-device keyboard, screen-reader and one-handed logging qualification
+remains open. The next qualification step is to exercise load through Done
+with the native keyboard and screen reader on both supported platforms.
+
 ## 2026-12-19 - Quick repetition entry
 
 On merged main `d7be977`, entering repetitions required the keyboard. The set

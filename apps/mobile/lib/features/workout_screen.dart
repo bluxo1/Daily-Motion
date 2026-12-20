@@ -477,6 +477,9 @@ class _SetEditorState extends ConsumerState<SetEditor>
   final reps = TextEditingController();
   final effort = TextEditingController();
   final reason = TextEditingController();
+  final repsFocus = FocusNode(debugLabel: 'Actual reps');
+  final effortFocus = FocusNode(debugLabel: 'Actual effort');
+  final reasonFocus = FocusNode(debugLabel: 'Correction reason');
   var scale = 'rir';
   var outcome = 'completed';
   var unit = 'kg';
@@ -592,6 +595,19 @@ class _SetEditorState extends ConsumerState<SetEditor>
       selection: TextSelection.collapsed(offset: text.length),
     );
     unawaited(preserve());
+  }
+
+  void advanceField(TextEditingController field, FocusNode next) {
+    if (!mounted ||
+        !ready ||
+        saving ||
+        copying ||
+        !widget.enabled ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    field.clearComposing();
+    next.requestFocus();
   }
 
   bool get hasCorrectionEdits =>
@@ -816,6 +832,9 @@ class _SetEditorState extends ConsumerState<SetEditor>
 
   @override
   void dispose() {
+    repsFocus.dispose();
+    effortFocus.dispose();
+    reasonFocus.dispose();
     load.dispose();
     reps.dispose();
     effort.dispose();
@@ -910,6 +929,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
                 decimal: true,
               ),
               textInputAction: TextInputAction.next,
+              onEditingComplete: () => advanceField(load, repsFocus),
               onChanged: (_) => unawaited(preserve()),
             ),
             if (loadStep != null)
@@ -947,10 +967,12 @@ class _SetEditorState extends ConsumerState<SetEditor>
           ],
           TextField(
             controller: reps,
+            focusNode: repsFocus,
             enabled: !saving && !copying && widget.enabled,
             decoration: const InputDecoration(labelText: 'Actual reps'),
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.next,
+            onEditingComplete: () => advanceField(reps, effortFocus),
             onChanged: (_) => unawaited(preserve()),
           ),
           ValueListenableBuilder<TextEditingValue>(
@@ -1018,6 +1040,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
           const SizedBox(height: 12),
           TextField(
             controller: effort,
+            focusNode: effortFocus,
             enabled: !saving && !copying && widget.enabled,
             decoration: const InputDecoration(
               labelText: 'Actual effort (optional)',
@@ -1026,6 +1049,9 @@ class _SetEditorState extends ConsumerState<SetEditor>
             textInputAction: widget.correction
                 ? TextInputAction.next
                 : TextInputAction.done,
+            onEditingComplete: widget.correction
+                ? () => advanceField(effort, reasonFocus)
+                : null,
             onChanged: (_) => unawaited(preserve()),
             onSubmitted: widget.correction ? null : (_) => save(),
           ),
@@ -1033,6 +1059,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
             const SizedBox(height: 12),
             TextField(
               controller: reason,
+              focusNode: reasonFocus,
               enabled: !saving && !copying && widget.enabled,
               maxLength: 240,
               decoration: const InputDecoration(labelText: 'Correction reason'),

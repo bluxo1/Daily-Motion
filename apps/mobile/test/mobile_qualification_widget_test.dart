@@ -30,6 +30,15 @@ void main() {
   late ProviderContainer container;
   late String id;
 
+  Future<void> keyboardNext(WidgetTester tester, Finder field) async {
+    await tester.testTextInput.receiveAction(TextInputAction.next);
+    await tester.pumpAndSettle();
+    final editor = tester.widget<EditableText>(
+      find.descendant(of: field, matching: find.byType(EditableText)),
+    );
+    expect(editor.focusNode.hasFocus, isTrue);
+  }
+
   Future<void> open(
     WidgetTester tester, {
     bool failCancel = false,
@@ -101,6 +110,33 @@ void main() {
     },
   );
 
+  testWidgets(
+    'pending set keyboard advances through the fields before recording',
+    (tester) async {
+      await open(tester);
+      final count = await repository.pendingCount();
+      final load = find.widgetWithText(TextField, 'Load (kg, total external)');
+      final reps = find.widgetWithText(TextField, 'Actual reps');
+      final effort = find.widgetWithText(TextField, 'Actual effort (optional)');
+      await tester.ensureVisible(load);
+      await tester.enterText(load, '61');
+      await keyboardNext(tester, reps);
+      await tester.enterText(reps, '7');
+      await keyboardNext(tester, effort);
+      await tester.enterText(effort, '3');
+      expect(await repository.pendingCount(), count);
+
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      final observation = allSets((await repository.workout(id))!)
+          .elementAt(1)['observation'];
+      expect(observation['actual']['load']['value'], '61');
+      expect(observation['actual']['reps'], 7);
+      expect(observation['actual']['effort']['value'], '3');
+      expect(await repository.pendingCount(), count + 1);
+    },
+  );
+
   testWidgets('correction keyboard advances to reason before submitting', (
     tester,
   ) async {
@@ -108,6 +144,14 @@ void main() {
     await tester.tap(find.byTooltip('Correct set 1'));
     await tester.pumpAndSettle();
     final sheet = find.byType(BottomSheet);
+    final load = find.descendant(
+      of: sheet,
+      matching: find.widgetWithText(TextField, 'Load (kg, total external)'),
+    );
+    final reps = find.descendant(
+      of: sheet,
+      matching: find.widgetWithText(TextField, 'Actual reps'),
+    );
     final effort = find.descendant(
       of: sheet,
       matching: find.widgetWithText(TextField, 'Actual effort (optional)'),
@@ -116,21 +160,14 @@ void main() {
       of: sheet,
       matching: find.widgetWithText(TextField, 'Correction reason'),
     );
-    await tester.ensureVisible(effort);
-    await tester.tap(effort);
+    await tester.ensureVisible(load);
+    await tester.enterText(load, '61');
+    await keyboardNext(tester, reps);
+    await tester.enterText(reps, '7');
+    await keyboardNext(tester, effort);
     await tester.enterText(effort, '3');
-    await tester.testTextInput.receiveAction(TextInputAction.next);
-    await tester.pumpAndSettle();
+    await keyboardNext(tester, reason);
     expect(find.text('Save correction'), findsOneWidget);
-    expect(
-      tester
-          .widget<EditableText>(
-            find.descendant(of: reason, matching: find.byType(EditableText)),
-          )
-          .focusNode
-          .hasFocus,
-      isTrue,
-    );
     await tester.enterText(reason, 'Corrected effort');
     await tester.testTextInput.receiveAction(TextInputAction.done);
     await tester.pumpAndSettle();
