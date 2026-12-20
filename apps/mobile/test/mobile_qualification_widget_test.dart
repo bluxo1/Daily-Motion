@@ -241,6 +241,78 @@ void main() {
   });
 
   testWidgets(
+    'correction keyboard Done reveals validation in a short viewport',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester);
+      final correct = find.byTooltip('Correct set 1');
+      await tester.scrollUntilVisible(
+        correct,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(correct);
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      Finder field(String label) => find.descendant(
+        of: sheet,
+        matching: find.widgetWithText(TextField, label),
+      );
+      final reps = field('Actual reps');
+      await tester.ensureVisible(reps);
+      await tester.enterText(reps, '9');
+      final reason = field('Correction reason');
+      await tester.ensureVisible(reason);
+      await tester.showKeyboard(reason);
+      tester.view.viewInsets = const FakeViewPadding(bottom: 540);
+      await tester.pumpAndSettle();
+      await tester.ensureVisible(reason);
+      final before = await repository.workout(id);
+      final count = await repository.pendingCount();
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      final message = find.text(
+        'This edit does not match the supported workout contract. Your draft is retained.',
+      );
+      expect(message, findsOneWidget);
+      expect(message.hitTestable(at: const Alignment(0, -0.9)), findsOneWidget);
+      expect(tester.getTopLeft(message).dy, inInclusiveRange(0, 180));
+      expect(
+        tester
+            .getSemantics(message)
+            .getSemanticsData()
+            .flagsCollection
+            .isLiveRegion,
+        isTrue,
+      );
+      expect(tester.widget<TextField>(reps).controller!.text, '9');
+      expect(await repository.workout(id), before);
+      expect(await repository.pendingCount(), count);
+      await tester.dragFrom(const Offset(160, 120), const Offset(0, -260));
+      await tester.pumpAndSettle();
+      expect(message.hitTestable(at: const Alignment(0, 0.9)), findsOneWidget);
+
+      await tester.ensureVisible(reason);
+      await tester.enterText(reason, 'Reviewed the count');
+      await tester.testTextInput.receiveAction(TextInputAction.done);
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      final observation = allSets((await repository.workout(id))!)
+          .first['observation'];
+      expect(observation['actual']['reps'], 9);
+      expect(observation['correction_reason'], 'Reviewed the count');
+      expect(await repository.pendingCount(), count + 1);
+    },
+  );
+
+  testWidgets(
     'correction save stays reachable while editing load above the keyboard',
     (tester) async {
       tester.view.physicalSize = const Size(320, 720);

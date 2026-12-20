@@ -1437,3 +1437,10 @@ UTC date. The user asked when to commit and to continue. No Phase 1 work started
   records the keyboard layout regression, narrow and short viewport coverage,
   and remaining device prerequisites. Submission feedback visibility is the
   next independent desktop check.
+
+## 2026-12-20 - Visible correction failure feedback
+
+- PR #37 merged as `6f52ed2`. The [feedback checkpoint](IMPLEMENTATION.md#2026-12-20---visible-correction-failure-feedback)
+  records the three hidden-message regressions, retry evidence and device
+  qualification gap. Field-specific correction validation is the next
+  desktop candidate.

@@ -5,6 +5,26 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## 2026-12-20 - Visible correction failure feedback
+
+PR #37 merged as `6f52ed2`. Correction submission failures now appear by
+the reason field. After layout, the active sheet scrolls to the start of the
+message. Long messages remain scrollable in short viewports and use live
+region semantics. The existing save transaction and retry behavior apply.
+
+[Keyboard validation](../apps/mobile/test/mobile_qualification_widget_test.dart),
+[stale review and SQLite failure](../apps/mobile/test/multi_exercise_fault_test.dart)
+regressions reproduced hidden feedback on `6f52ed2`. They verify visibility,
+retained entries, unchanged observations and outbox on failure, and one
+mutation on successful recovery. The keyboard test uses a 320-logical-pixel
+viewport, 200% text and a 180-logical-pixel space above the keyboard. The
+Windows focused suite passed 34 Flutter tests with zero skips. Analysis,
+formatting and independent review passed.
+
+Physical keyboard and screen-reader qualification remain open. The next
+desktop candidate is field-specific feedback for invalid corrections such
+as a missing reason. That case currently shows the generic contract message.
+
 ## 2026-12-20 - Correction save with the keyboard open
 
 PR #36 merged as `17afb2c`. The correction sheet keeps Save correction
