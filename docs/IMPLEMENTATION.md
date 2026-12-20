@@ -5,6 +5,27 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## 2026-12-20 - Correction save with the keyboard open
+
+PR #36 merged as `17afb2c`. The correction sheet keeps Save correction
+above the keyboard and scrolls the fields independently. When the available
+height is too short for both a pinned action and a useful form viewport, the
+same action scrolls with the form. The editor retains the entered values
+when resizing and uses the existing reviewed-correction transaction.
+
+The [desktop regression](../apps/mobile/test/mobile_qualification_widget_test.dart)
+reproduced an unreachable button on the merged baseline at 320 logical pixels
+and 200% text. It checks both layouts, retains the typed reason on resize,
+and verifies the corrected SQLite value and one outbox mutation. The Windows
+focused suite passed 33 Flutter tests with zero skips, including stale
+correction, write rollback and retry, draft recovery and route dismissal.
+Analysis, formatting and independent review passed.
+
+Physical keyboard and screen-reader qualification remains open. Android
+device discovery returned no devices, and signed iOS hardware is unavailable.
+The next independent desktop check is submission feedback visibility when a
+correction fails after the user scrolls away from the message.
+
 ## 2026-12-20 - Explicit set keyboard navigation
 
 PR #35 merged as `d1bef59`. In pending set entry and reviewed corrections,

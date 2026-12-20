@@ -176,6 +176,7 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [x] Provide [quick repetition steps](IMPLEMENTATION.md#2026-12-19---quick-repetition-entry) in the set editor and correction sheet.
 - [x] Provide [quick load steps](IMPLEMENTATION.md#2026-12-19---quick-load-entry) in the recorded unit and convention.
 - [x] Verify [set keyboard Next and Done](IMPLEMENTATION.md#2026-12-20---explicit-set-keyboard-navigation) in desktop widget tests.
+- [x] Verify the [correction save action](IMPLEMENTATION.md#2026-12-20---correction-save-with-the-keyboard-open) with desktop keyboard insets and large text.
 - [x] Reuse earlier working-set values as editable drafts for an existing pending slot (PR23), with ordered autosaves within the editor (PR26).
 - [x] Reject a correction when its reviewed observation changed before the SQLite save.
 - [ ] Complete undo-to-unperformed, additional set insertion, notes, simple supersets and duration/distance with compatible contracts.

@@ -241,6 +241,71 @@ void main() {
   });
 
   testWidgets(
+    'correction save stays reachable while editing load above the keyboard',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 720);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetViewInsets);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester);
+      final correct = find.byTooltip('Correct set 1');
+      await tester.scrollUntilVisible(
+        correct,
+        200,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(correct);
+      await tester.pumpAndSettle();
+      final sheet = find.byType(BottomSheet);
+      final reason = find.descendant(
+        of: sheet,
+        matching: find.widgetWithText(TextField, 'Correction reason'),
+      );
+      await tester.ensureVisible(reason);
+      await tester.enterText(reason, 'Adjusted load');
+      final load = find.descendant(
+        of: sheet,
+        matching: find.widgetWithText(TextField, 'Load (kg, total external)'),
+      );
+      await tester.ensureVisible(load);
+      await tester.enterText(load, '61');
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pumpAndSettle();
+      final save = find.widgetWithText(FilledButton, 'Save correction');
+      expect(save.hitTestable(), findsOneWidget);
+      expect(tester.getRect(save).bottom, lessThanOrEqualTo(400));
+
+      tester.view.viewInsets = const FakeViewPadding(bottom: 540);
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull);
+      await tester.ensureVisible(save);
+      await tester.pumpAndSettle();
+      expect(save.hitTestable(), findsOneWidget);
+      expect(tester.getRect(save).bottom, lessThanOrEqualTo(180));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 320);
+      await tester.pumpAndSettle();
+      expect(save.hitTestable(), findsOneWidget);
+      expect(
+        tester.widget<TextField>(reason).controller!.text,
+        'Adjusted load',
+      );
+
+      final count = await repository.pendingCount();
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      expect(sheet, findsNothing);
+      final observation = allSets((await repository.workout(id))!)
+          .first['observation'];
+      expect(observation['actual']['load']['value'], '61');
+      expect(await repository.pendingCount(), count + 1);
+    },
+  );
+
+  testWidgets(
     'large-text correction sheet remains usable with keyboard and back',
     (tester) async {
       tester.view.physicalSize = const Size(320, 900);
