@@ -1423,3 +1423,10 @@ UTC date. The user asked when to commit and to continue. No Phase 1 work started
   and validate the revision shown on screen. The
   [checkpoint](IMPLEMENTATION.md#2026-12-19---local-rest-timer-adjustments)
   records desktop evidence and qualification limits.
+
+## 2026-12-20 - Set keyboard navigation
+
+- PR #35 merged as `d1bef59`. The [keyboard checkpoint](IMPLEMENTATION.md#2026-12-20---explicit-set-keyboard-navigation)
+  records the PRD-07/18 focus regression, Next and Done verification, and
+  outstanding device qualification. Routine admission and compatible session
+  editing still require the decisions in the [execution plan](MVP_EXECUTION_PLAN.md).
