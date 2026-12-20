@@ -480,6 +480,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
   final repsFocus = FocusNode(debugLabel: 'Actual reps');
   final effortFocus = FocusNode(debugLabel: 'Actual effort');
   final reasonFocus = FocusNode(debugLabel: 'Correction reason');
+  final correctionErrorKey = GlobalKey();
   var scale = 'rir';
   var outcome = 'completed';
   var unit = 'kg';
@@ -801,7 +802,8 @@ class _SetEditorState extends ConsumerState<SetEditor>
 
   Future<void> save() async {
     if (saving || copying || !ready || !widget.enabled) return;
-    if (widget.correction && ModalRoute.of(context)?.isCurrent != true) return;
+    final route = widget.correction ? ModalRoute.of(context) : null;
+    if (widget.correction && route?.isCurrent != true) return;
     setState(() {
       saving = true;
       error = null;
@@ -824,6 +826,14 @@ class _SetEditorState extends ConsumerState<SetEditor>
               ? exception.message
               : 'Local save failed. Your entry is still here; retry.',
         );
+        if (route != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            final target = correctionErrorKey.currentContext;
+            if (mounted && route.isCurrent && error != null && target != null) {
+              unawaited(Scrollable.ensureVisible(target));
+            }
+          });
+        }
       }
     } finally {
       if (mounted) setState(() => saving = false);
@@ -851,6 +861,16 @@ class _SetEditorState extends ConsumerState<SetEditor>
     );
     final loadUnit = unit;
     final loadStep = loadStepByUnit[loadUnit];
+    final feedback = error == null
+        ? null
+        : Semantics(
+            key: widget.correction && ready ? correctionErrorKey : null,
+            liveRegion: true,
+            child: Text(
+              error!,
+              style: TextStyle(color: Theme.of(context).colorScheme.error),
+            ),
+          );
     final saveAction = FilledButton.icon(
       onPressed: saving || copying || !widget.enabled ? null : save,
       icon: const Icon(Icons.check),
@@ -883,14 +903,8 @@ class _SetEditorState extends ConsumerState<SetEditor>
           const Text('Template suggestion · edit to match your actual work'),
         const SizedBox(height: 16),
         if (preferenceNotice != null) Text(preferenceNotice!),
-        if (error != null) ...[
-          Semantics(
-            liveRegion: true,
-            child: Text(
-              error!,
-              style: TextStyle(color: Theme.of(context).colorScheme.error),
-            ),
-          ),
+        if (feedback != null && (!widget.correction || !ready)) ...[
+          feedback,
           const SizedBox(height: 12),
         ],
         if (!ready) ...[
@@ -1077,6 +1091,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
               textInputAction: TextInputAction.done,
               onSubmitted: (_) => save(),
             ),
+            if (feedback != null) ...[const SizedBox(height: 12), feedback],
           ],
           if (inlineSave) ...[const SizedBox(height: 20), saveAction],
         ],

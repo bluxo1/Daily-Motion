@@ -122,7 +122,10 @@ void main() {
       await tester.tap(save);
       await tester.pumpAndSettle();
       expect(sheet, findsOneWidget);
-      expect(find.textContaining('This set changed'), findsOneWidget);
+      expect(
+        find.textContaining('This set changed').hitTestable(),
+        findsOneWidget,
+      );
       expect(tester.widget<TextField>(reps).controller!.text, '9');
       expect(
         tester.widget<TextField>(reason).controller!.text,
@@ -161,7 +164,9 @@ void main() {
       await h.correct(setId, reps: '8', reason: 'Corrected third exercise');
       expect(find.byType(BottomSheet), findsOneWidget);
       expect(
-        find.text('Local save failed. Your entry is still here; retry.'),
+        find
+            .text('Local save failed. Your entry is still here; retry.')
+            .hitTestable(),
         findsOneWidget,
       );
       expect(find.text('Corrected third exercise'), findsOneWidget);
