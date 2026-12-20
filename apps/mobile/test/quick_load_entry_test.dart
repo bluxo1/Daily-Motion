@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:daily_motion/data/database.dart';
 import 'package:daily_motion/data/workout_repository.dart';
@@ -138,5 +139,59 @@ void main() {
     expect(sheet, findsNothing);
     expect(await repo.workout(id), before);
     expect(await repo.pendingCount(), count);
+  });
+
+  testWidgets('saving a stepped correction retains the original observation', (
+    tester,
+  ) async {
+    final (:repo, nav: _, :id) = await mountWorkout(tester);
+    final before = (await repo.workout(id))!;
+    final count = await repo.pendingCount();
+    await tester.tap(find.byTooltip('Correct set 1'));
+    await tester.pumpAndSettle();
+
+    final sheet = find.byType(BottomSheet);
+    final add = find.descendant(
+      of: sheet,
+      matching: find.widgetWithText(TextButton, '+2.5 kg'),
+    );
+    await tester.ensureVisible(add);
+    await tester.tap(add);
+    await tester.pumpAndSettle();
+    expect(await repo.workout(id), before);
+    expect(await repo.pendingCount(), count);
+
+    final reason = find.widgetWithText(TextField, 'Correction reason');
+    await tester.ensureVisible(reason);
+    await tester.enterText(reason, 'Checked my training notes');
+    final save = find.widgetWithText(FilledButton, 'Save correction');
+    await tester.ensureVisible(save);
+    repo.release.complete();
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+
+    expect(sheet, findsNothing);
+    expect(await repo.pendingCount(), count + 1);
+    final corrected = allSets((await repo.workout(id))!).first['observation'];
+    expect(corrected['actual']['load'], {
+      'value': '62.500001',
+      'unit': 'kg',
+      'basis': 'total_external',
+    });
+    expect(corrected['correction_reason'], 'Checked my training notes');
+
+    final revisions = await repo.db
+        .customSelect(
+          'SELECT payload FROM local_observations ORDER BY local_seq',
+        )
+        .get();
+    expect(revisions, hasLength(2));
+    final original =
+        jsonDecode(revisions.first.read<String>('payload')) as Json;
+    expect(original['actual']['load'], {
+      'value': '60.000001',
+      'unit': 'kg',
+      'basis': 'total_external',
+    });
   });
 }

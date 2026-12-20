@@ -35,6 +35,17 @@ Flutter cases with zero skips, including existing measured-record, timer and
 draft controls. Analysis, formatting and documentation checks passed.
 Physical-device and performance qualification remain open.
 
+The PR and push workflows for `b2e21fd` passed, including unsigned iOS debug,
+release and native-storage test builds. The push workflow's macOS job passed
+on its second attempt. [PR CI](https://github.com/bluxo1/Daily-Motion/actions/runs/50437594831),
+[push CI](https://github.com/bluxo1/Daily-Motion/actions/runs/50437590740/attempts/2).
+
+The December 20 Windows rerun passed 46 focused cases with zero skips. The
+[stepped correction test](../apps/mobile/test/quick_load_entry_test.dart)
+confirms that a deliberate save preserves the original observation, records
+the new load at full precision, and queues one correction. Flutter analysis,
+formatting and documentation validation passed.
+
 ## Session 2 recovery integration — 2026-10-21 IST
 
 Reviewed `77e5124` plus evidence `ddbd418` against protected main `5975999`, with
