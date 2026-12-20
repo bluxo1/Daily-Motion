@@ -174,6 +174,7 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [ ] Add true empty workouts and active exercise insertion/reordering/skipping/substitution without rewriting completed originals.
 - [x] Implement deliberate prefilled repetition/load entry, optional RIR/RPE, durable drafts, corrections and restored timer state.
 - [x] Provide [quick repetition steps](IMPLEMENTATION.md#2026-12-19---quick-repetition-entry) in the set editor and correction sheet.
+- [x] Provide [quick load steps](IMPLEMENTATION.md#2026-12-19---quick-load-entry) in the recorded unit and convention.
 - [x] Reuse earlier working-set values as editable drafts for an existing pending slot (PR23), with ordered autosaves within the editor (PR26).
 - [x] Reject a correction when its reviewed observation changed before the SQLite save.
 - [ ] Complete undo-to-unperformed, additional set insertion, notes, simple supersets and duration/distance with compatible contracts.
