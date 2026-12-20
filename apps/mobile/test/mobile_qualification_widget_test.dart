@@ -278,9 +278,7 @@ void main() {
       final count = await repository.pendingCount();
       await tester.testTextInput.receiveAction(TextInputAction.done);
       await tester.pumpAndSettle();
-      final message = find.text(
-        'This edit does not match the supported workout contract. Your draft is retained.',
-      );
+      final message = find.text('Give a correction reason.');
       expect(message, findsOneWidget);
       expect(message.hitTestable(at: const Alignment(0, -0.9)), findsOneWidget);
       expect(tester.getTopLeft(message).dy, inInclusiveRange(0, 180));
@@ -295,10 +293,6 @@ void main() {
       expect(tester.widget<TextField>(reps).controller!.text, '9');
       expect(await repository.workout(id), before);
       expect(await repository.pendingCount(), count);
-      await tester.dragFrom(const Offset(160, 120), const Offset(0, -260));
-      await tester.pumpAndSettle();
-      expect(message.hitTestable(at: const Alignment(0, 0.9)), findsOneWidget);
-
       await tester.ensureVisible(reason);
       await tester.enterText(reason, 'Reviewed the count');
       await tester.testTextInput.receiveAction(TextInputAction.done);
@@ -311,6 +305,74 @@ void main() {
       expect(await repository.pendingCount(), count + 1);
     },
   );
+
+  testWidgets('correction errors identify invalid load, reps and effort', (
+    tester,
+  ) async {
+    await open(tester);
+    await tester.tap(find.byTooltip('Correct set 1'));
+    await tester.pumpAndSettle();
+    final sheet = find.byType(BottomSheet);
+    Finder field(String label) => find.descendant(
+      of: sheet,
+      matching: find.widgetWithText(TextField, label),
+    );
+    final reason = field('Correction reason');
+    await tester.ensureVisible(reason);
+    await tester.enterText(reason, 'Reviewed the result');
+    final before = await repository.workout(id);
+    final count = await repository.pendingCount();
+    final save = find.widgetWithText(FilledButton, 'Save correction');
+    for (final (label, invalid, message, corrected) in [
+      (
+        'Load (kg, total external)',
+        '-1',
+        'Enter a non-negative decimal load.',
+        '61,25',
+      ),
+      ('Actual reps', '1000', 'Enter whole reps from 0 to 999.', '9'),
+      (
+        'Actual effort (optional)',
+        '3.5',
+        'RIR uses whole values 0–10; RPE uses half steps 1–10.',
+        '',
+      ),
+    ]) {
+      final input = field(label);
+      await tester.ensureVisible(input);
+      await tester.enterText(input, invalid);
+      await tester.ensureVisible(save);
+      await tester.tap(save);
+      await tester.pumpAndSettle();
+      final feedback = find.text(message);
+      expect(feedback.hitTestable(), findsOneWidget);
+      expect(
+        tester.getTopLeft(feedback).dy - tester.getBottomLeft(input).dy,
+        8,
+      );
+      expect(tester.widget<TextField>(input).controller!.text, invalid);
+      expect(
+        tester.widget<TextField>(reason).controller!.text,
+        'Reviewed the result',
+      );
+      expect(await repository.workout(id), before);
+      expect(await repository.pendingCount(), count);
+      await tester.ensureVisible(input);
+      await tester.enterText(input, corrected);
+      await tester.pumpAndSettle();
+      expect(feedback, findsNothing);
+    }
+
+    await tester.tap(save);
+    await tester.pumpAndSettle();
+    expect(sheet, findsNothing);
+    final observation = allSets((await repository.workout(id))!)
+        .first['observation'];
+    expect(observation['actual']['load']['value'], '61.25');
+    expect(observation['actual']['reps'], 9);
+    expect(observation['actual']['effort'], isNull);
+    expect(await repository.pendingCount(), count + 1);
+  });
 
   testWidgets(
     'correction save stays reachable while editing load above the keyboard',
