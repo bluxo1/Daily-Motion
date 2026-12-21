@@ -25,6 +25,24 @@ Physical keyboard and screen-reader qualification remain open. The next
 desktop candidate is field-specific feedback for invalid corrections such
 as a missing reason. That case currently shows the generic contract message.
 
+## 2026-12-21 - Reduced motion for workout dialogs and correction sheets
+
+The correction sheet and confirmations for discarding a correction, copying a
+draft, finishing a workout, and abandoning a workout now open and close without
+animation when Android Remove animations or iOS Reduce Motion is enabled.
+With the setting off, they use Flutter's default transitions.
+
+The [desktop regression](../apps/mobile/test/workout_editor_navigation_test.dart)
+found a 250 ms correction-sheet entrance on merged main `47bc719` with either
+simulated setting enabled. Tests cover both transition directions for each
+dialog and the sheet, and verify that cancelling or discarding leaves the
+workout and SQLite outbox unchanged. The focused Windows suite passed 47
+Flutter tests with zero skips. Analysis and formatting passed.
+
+Physical Android and iOS accessibility qualification remains open. Exercise
+these dialogs using the platform setting along with TalkBack or VoiceOver as
+part of the existing [device procedure](DEVICE_QUALIFICATION.md).
+
 ## 2026-12-20 - Correction save with the keyboard open
 
 PR #36 merged as `17afb2c`. The correction sheet keeps Save correction

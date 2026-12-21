@@ -35,6 +35,10 @@ action is counted as a verified-user feature.
 
 ## Conclusions
 
+PRD-18 desktop coverage also verifies reduced motion for correction sheets and
+workout confirmations. Native settings and screen-reader qualification still
+require physical devices. See the [reduced-motion evidence](IMPLEMENTATION.md#2026-12-21---reduced-motion-for-workout-dialogs-and-correction-sheets).
+
 PRD-11 includes editable reuse in an existing pending slot (PR23) and
 [autosave ordering across editor reopen](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18).
 Undo-to-unperformed still requires compatible command semantics.

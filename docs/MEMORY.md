@@ -14,6 +14,8 @@ For future work, read this file alongside [README.md](../README.md), the
 For PRD-11, see the [draft ordering checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 for the baseline regression and verification. This patch branches from PR27
 independently of the reviewed-correction change in PR28.
+For PRD-18, the [reduced-motion checkpoint](IMPLEMENTATION.md#2026-12-21---reduced-motion-for-workout-dialogs-and-correction-sheets)
+records modal behavior on PR #38 main. PR #39 remained open when this work began.
 For PRD-07, see the [quick repetition entry checkpoint](IMPLEMENTATION.md#2026-12-19---quick-repetition-entry).
 The [quick load checkpoint](IMPLEMENTATION.md#2026-12-19---quick-load-entry)
 records the PR #33 and #34 merges and the original-unit shortcuts.
