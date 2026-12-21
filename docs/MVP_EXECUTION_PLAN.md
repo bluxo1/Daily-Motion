@@ -2,7 +2,7 @@
 
 ## Current implementation checkpoint
 
-Merged baseline is `6f52ed2` (PR #37). PR #22 delivered measured records;
+Merged baseline is `47bc719` (PR #38). PR #22 delivered measured records;
 PR #23 delivered editable draft reuse. PR #25 fixed finish navigation, PR #26
 ordered set autosaves, and PR #27 delivered device-local entry preferences.
 The review group numbers below describe the original proposal and can differ
@@ -15,10 +15,14 @@ adds local rest adjustments, PR #34 adds quick rep entry, and PR #35 adds
 [quick load entry](IMPLEMENTATION.md#2026-12-19---quick-load-entry). PR #36
 adds [set keyboard navigation](IMPLEMENTATION.md#2026-12-20---explicit-set-keyboard-navigation),
 and PR #37 keeps [correction save reachable](IMPLEMENTATION.md#2026-12-20---correction-save-with-the-keyboard-open)
-with the keyboard open. This PRD-07/18 slice reveals
+with the keyboard open. PR #38 reveals
 [correction failure feedback](IMPLEMENTATION.md#2026-12-20---visible-correction-failure-feedback).
 Routine admission, account-wide onboarding, conflict resolution, expanded
 session editing, undo, supersets and erasure still require the decisions below.
+
+The PRD-16 [sync checkpoint](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up)
+covers retry coalescing, authorization changes and ordered catch-up. It builds
+on PR #38 while PRs #39 and #40 are open.
 
 ## Original plan after PR21
 

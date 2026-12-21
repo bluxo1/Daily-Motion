@@ -246,7 +246,8 @@ class SyncCoordinator {
         }
       }
       if (!_canTransfer) return;
-      await _pull(); // Account erasure/remote state is processed before queued uploads.
+      // Install all available remote state before preparing queued uploads.
+      if (!await _pull()) return;
       for (var round = 0; round < 50 && _canTransfer; round++) {
         final roots = await repository.pendingRoots();
         final heads = <String>[];
@@ -290,27 +291,24 @@ class SyncCoordinator {
           );
         }
         await _notifyInstalled();
-        await _pull();
+        if (!await _pull()) return;
         if (round == 49) _again = true;
       }
-      await _pull();
-      if (!_canTransfer) return;
+      if (!await _pull()) return;
       await repository.clearSyncFailure();
-      _status(
-        !_authorized
-            ? SyncPhase.authenticationRequired
-            : _again || !_foreground
-            ? SyncPhase.pending
-            : await repository.attentionCount() > 0 ||
-                  routineChannel != null &&
-                      await repository.routineAttentionCount() > 0
-            ? SyncPhase.attention
-            : await repository.pendingCount() > 0 ||
-                  routineChannel != null &&
-                      await repository.routinePendingCount() > 0
-            ? SyncPhase.pending
-            : SyncPhase.synchronized,
-      );
+      if (!_canTransfer) return;
+      final phase = _again
+          ? SyncPhase.pending
+          : await repository.attentionCount() > 0 ||
+                routineChannel != null &&
+                    await repository.routineAttentionCount() > 0
+          ? SyncPhase.attention
+          : await repository.pendingCount() > 0 ||
+                routineChannel != null &&
+                    await repository.routinePendingCount() > 0
+          ? SyncPhase.pending
+          : SyncPhase.synchronized;
+      if (_canTransfer) _status(_again ? SyncPhase.pending : phase);
     } catch (error) {
       final code = error is SyncFailure
           ? error.code
@@ -328,10 +326,13 @@ class SyncCoordinator {
       if (!_canTransfer) return;
       if (code == 'account_inactive') {
         await repository.recordSyncFailure('wrong_owner');
-        _status(SyncPhase.attention, 'wrong_owner');
+        if (_canTransfer) _status(SyncPhase.attention, 'wrong_owner');
         return;
       }
-      if (code == 'snapshot_checksum') await repository.discardBootstrap();
+      if (code == 'snapshot_checksum') {
+        await repository.discardBootstrap();
+        if (!_canTransfer) return;
+      }
       if ([
         'bootstrap_required',
         'snapshot_expired',
@@ -339,23 +340,27 @@ class SyncCoordinator {
         'stale_page',
       ].contains(code)) {
         await repository.discardBootstrap();
+        if (!_canTransfer) return;
         await repository.recordSyncFailure(code, nextAttempt: now());
+        if (!_canTransfer) return;
         // Recovery occurs on the next bounded turn; malformed data never resets usable state.
         _status(SyncPhase.pending, code);
         _schedule(const Duration(milliseconds: 250));
         return;
       }
       if (error is WorkoutValidation) {
-        _status(
-          SyncPhase.attention,
-          await repository.remoteDisabled()
-              ? 'account_inactive'
-              : 'local_or_domain_validation',
-        );
+        final disabled = await repository.remoteDisabled();
+        if (_canTransfer) {
+          _status(
+            SyncPhase.attention,
+            disabled ? 'account_inactive' : 'local_or_domain_validation',
+          );
+        }
         return;
       }
       final transient = error is SyncFailure && error.retryable;
       final meta = await repository.syncMetadata();
+      if (!_canTransfer) return;
       final attempt = (meta['retry_attempt'] as int).clamp(0, 6);
       final seconds = min(60, pow(2, attempt).toInt());
       final delay = Duration(
@@ -365,6 +370,7 @@ class SyncCoordinator {
         code,
         nextAttempt: transient ? now().add(delay) : null,
       );
+      if (!_canTransfer) return;
       _status(
         ['authentication_required', 'invalid_credentials'].contains(code)
             ? SyncPhase.authenticationRequired
@@ -383,25 +389,34 @@ class SyncCoordinator {
     }
   }
 
-  Future<void> _pull() async {
-    for (var page = 0; page < 100 && _canTransfer; page++) {
+  Future<bool> _pull() async {
+    for (var page = 0; page < 100; page++) {
+      if (!_canTransfer) return false;
       final meta = await repository.syncMetadata();
       final cursor = meta['cursor'] as String?;
-      if (!_canTransfer) return;
+      if (!_canTransfer) return false;
       final routineChannel = routineConnection;
       if (routineChannel == null) {
         final result = await connection.pull(cursor);
         await repository.installPull(result, requestedCursor: cursor);
         if (result.changes.isNotEmpty) await _notifyInstalled();
-        if (!result.hasMore) return;
+        if (!result.hasMore) return _canTransfer;
       } else {
         final result = await routineChannel.pullRoutines(cursor);
         await repository.installRoutinePull(result, requestedCursor: cursor);
         if (result.changes.isNotEmpty) await _notifyInstalled();
-        if (!result.hasMore) return;
+        if (!result.hasMore) return _canTransfer;
       }
     }
-    _again = true;
+    if (_canTransfer) {
+      // A successful slice supersedes the error that prompted this retry.
+      await repository.clearSyncFailure();
+      if (_canTransfer) {
+        _again = true;
+        _status(SyncPhase.pending);
+      }
+    }
+    return false;
   }
 
   Future<void> _bootstrap() async {

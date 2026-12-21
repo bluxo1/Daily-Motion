@@ -38,6 +38,22 @@ class HeldCycleServer extends SyncServer {
   }
 }
 
+class HeldPendingCount extends WorkoutRepository {
+  HeldPendingCount(super.db, super.ownerId);
+
+  final entered = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<int> pendingCount() async {
+    if (!entered.isCompleted) {
+      entered.complete();
+      await release.future;
+    }
+    return super.pendingCount();
+  }
+}
+
 void main() {
   late TrainingDatabase db;
   late WorkoutRepository repo;
@@ -123,6 +139,31 @@ void main() {
       expect(held.identityCycles, [2]);
       expect(held.roots[id]!['revision'], 2);
       expect(await repo.pendingCount(), 0);
+    },
+  );
+
+  test(
+    'authorization loss during final status cannot publish synchronized',
+    () async {
+      await sync.close();
+      repo.dispose();
+      final held = HeldPendingCount(db, testOwner);
+      repo = held;
+      sync = SyncCoordinator(held, server);
+      final turn = sync.synchronize();
+      await Future.any([
+        held.entered.future,
+        turn.then(
+          (_) => throw StateError('Final outbox count was never read.'),
+        ),
+      ]);
+      sync.cloudAuthorization(false);
+      held.release.complete();
+      await turn;
+      expect(sync.status.phase, SyncPhase.authenticationRequired);
+      sync.cloudAuthorization(true);
+      await sync.synchronize();
+      expect(sync.status.phase, SyncPhase.synchronized);
     },
   );
 

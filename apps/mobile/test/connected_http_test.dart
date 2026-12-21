@@ -641,7 +641,14 @@ void main() {
     sync = SyncCoordinator(repo, dropped);
     final initial = sync.synchronize(force: true);
     try {
-      await committed.future;
+      await Future.any([
+        committed.future,
+        initial.then(
+          (_) => throw StateError(
+            'First push did not commit: ${sync.status.phase} ${sync.status.code}',
+          ),
+        ),
+      ]);
       expect((await cloudRoot(id))['revision'], 1);
       expect(await repo.pendingCount(), 2);
       final frozen = await repo.prepareHead(id);

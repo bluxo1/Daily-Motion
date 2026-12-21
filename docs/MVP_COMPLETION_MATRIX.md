@@ -35,6 +35,9 @@ action is counted as a verified-user feature.
 
 ## Conclusions
 
+PRD-16 now has automated [foreground retry and ordered catch-up evidence](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up),
+including restart with frozen pending work on workout and mixed feeds.
+
 PRD-11 includes editable reuse in an existing pending slot (PR23) and
 [autosave ordering across editor reopen](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18).
 Undo-to-unperformed still requires compatible command semantics.

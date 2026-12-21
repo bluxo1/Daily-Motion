@@ -101,6 +101,10 @@ forced follow-up with the current credentials. Authorization changes stop new
 requests from the superseded turn. Already-started requests can settle under
 their existing owner and frozen mutation identity.
 
+When a turn reaches its pull page budget and the feed has more pages, it
+continues from the installed cursor in the next turn. It waits for the
+last page before preparing or sending any queued uploads.
+
 ## Conflicts and recovery
 
 A conflict returns the latest authorized root revision and a bounded description or reference to current state. Preserve local state, its base and pending branch. Pause uploads for that root, continue local logging, and display a recoverable sync issue outside the primary completion control.
