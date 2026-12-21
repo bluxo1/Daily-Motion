@@ -9,6 +9,7 @@ import '../domain/rest_timer.dart';
 import '../data/workout_repository.dart';
 import 'workout_controller.dart';
 import 'sync_provider.dart';
+import 'workout_conflict_review.dart';
 import 'workout_presentation.dart';
 import 'exercise_progress.dart';
 
@@ -307,6 +308,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(workoutsProvider);
+    final repository = ref.watch(repositoryProvider);
     ref.listen(workoutsProvider, (_, next) {
       if (next.hasValue) unawaited(restoreTimer());
     });
@@ -381,6 +383,28 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       : ref.watch(syncStatusProvider).value?.label ??
                             'Saved on this device',
                 ),
+                if (workout['conflict'] == true)
+                  Align(
+                    alignment: AlignmentDirectional.centerStart,
+                    child: TextButton(
+                      onPressed: () {
+                        if (!identical(
+                          ref.read(repositoryProvider),
+                          repository,
+                        )) {
+                          return;
+                        }
+                        final review = WorkoutConflictReviewScreen(
+                          sessionId: widget.sessionId,
+                          repository: repository,
+                        );
+                        Navigator.of(
+                          context,
+                        ).push<void>(MaterialPageRoute(builder: (_) => review));
+                      },
+                      child: const Text('Review sync conflict'),
+                    ),
+                  ),
                 if (timer != null && workout['status'] == 'active') ...[
                   const SizedBox(height: 16),
                   Card(
