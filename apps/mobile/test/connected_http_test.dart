@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -25,18 +26,30 @@ import 'support/auth_fakes.dart';
 import 'repository_test.dart' show recordPayload, fixture;
 
 class DroppedResponseTransport extends HttpSyncTransport {
+  final Future<void> Function() onCommitted;
+  int cycles = 0;
+
   @override
-  Future<SyncTransport> beginCycle() async => this;
+  Future<SyncTransport> beginCycle() async {
+    cycles++;
+    return this;
+  }
+
   bool drop = true;
   final requests = <String>[];
-  DroppedResponseTransport(super.base, super.accessToken)
-    : super(allowLoopbackHttp: true);
+  DroppedResponseTransport(
+    super.base,
+    super.accessToken, {
+    required this.onCommitted,
+  }) : super(allowLoopbackHttp: true);
+
   @override
   Future<PushResponseDto> push(String body) async {
     requests.add(body);
     final response = await super.push(body);
     if (drop) {
       drop = false;
+      await onCommitted();
       throw const SyncFailure('response_lost', retryable: true);
     }
     return response;
@@ -615,17 +628,27 @@ void main() {
   test('real receipt after dropped committed response is exact and replay-safe', () async {
     final id = await recorded();
     await sync.close();
+    final committed = Completer<void>();
+    final release = Completer<void>();
     final dropped = DroppedResponseTransport(
       Uri.parse(endpoint!),
       () async => Platform.environment['DM_SYNC_TOKEN'],
+      onCommitted: () {
+        committed.complete();
+        return release.future;
+      },
     );
     sync = SyncCoordinator(repo, dropped);
+    final initial = sync.synchronize(force: true);
     try {
-      await sync.synchronize(force: true);
+      await committed.future;
       expect((await cloudRoot(id))['revision'], 1);
       expect(await repo.pendingCount(), 2);
       final frozen = await repo.prepareHead(id);
-      await sync.synchronize(force: true);
+      final retries = List.generate(6, (_) => sync.synchronize(force: true));
+      release.complete();
+      await Future.wait([initial, ...retries]);
+      expect(dropped.cycles, 2);
       expect((await cloudRoot(id))['revision'], 2);
       final delivered = dropped.requests
           .expand((s) => (jsonDecode(s)['operations'] as List).cast<Json>())
@@ -635,7 +658,16 @@ void main() {
       // Recovery can acknowledge through its own pulled echo before resending.
       expect(delivered, {frozen});
       expect(await repo.pendingCount(), 0);
+      expect(sync.status.phase, SyncPhase.synchronized);
+      final replay = await transport.push(
+        '{"schema_version":1,"operations":[$frozen]}',
+      );
+      expect(replay.results.single['status'], 'duplicate');
+      expect(replay.results.single['accepted_revision'], 1);
+      expect((await cloudRoot(id))['revision'], 2);
     } finally {
+      if (!release.isCompleted) release.complete();
+      await initial;
       dropped.close();
     }
   }, skip: !enabled);

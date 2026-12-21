@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -13,6 +14,29 @@ import 'package:flutter_test/flutter_test.dart';
 
 import 'repository_test.dart' show recordPayload;
 import 'support/sync_server.dart';
+
+class HeldCycleServer extends SyncServer {
+  final entered = Completer<void>();
+  final release = Completer<void>();
+  int cycles = 0;
+  final identityCycles = <int>[];
+
+  @override
+  Future<SyncTransport> beginCycle() async {
+    cycles++;
+    if (cycles == 1) {
+      entered.complete();
+      await release.future;
+    }
+    return this;
+  }
+
+  @override
+  Future<MeResponseDto> me() {
+    identityCycles.add(cycles);
+    return super.me();
+  }
+}
 
 void main() {
   late TrainingDatabase db;
@@ -61,6 +85,46 @@ void main() {
       }),
     );
   }
+
+  test(
+    'concurrent retry requests share one follow-up and commit writes once',
+    () async {
+      final id = await recorded();
+      final held = HeldCycleServer()..failAfter = 'timeout';
+      await sync.close();
+      sync = SyncCoordinator(repo, held, jitter: () => 0.5);
+      final first = sync.synchronize();
+      await held.entered.future;
+      final retries = List.generate(8, (_) => sync.synchronize(force: true));
+      held.release.complete();
+      await Future.wait([first, ...retries]);
+      expect(held.cycles, 2);
+      expect(held.roots[id]!['revision'], 2);
+      expect(held.receipts, hasLength(2));
+      expect(await repo.pendingCount(), 0);
+      expect(sync.status.phase, SyncPhase.synchronized);
+    },
+  );
+
+  test(
+    'refreshed authorization skips the superseded credential cycle',
+    () async {
+      final id = await recorded();
+      final held = HeldCycleServer();
+      await sync.close();
+      sync = SyncCoordinator(repo, held);
+      final first = sync.synchronize();
+      await held.entered.future;
+      sync.cloudAuthorization(false);
+      expect(sync.status.phase, SyncPhase.authenticationRequired);
+      sync.cloudAuthorization(true);
+      held.release.complete();
+      await first;
+      expect(held.identityCycles, [2]);
+      expect(held.roots[id]!['revision'], 2);
+      expect(await repo.pendingCount(), 0);
+    },
+  );
 
   test(
     'first upload orders predecessor commands and installs own echoes',

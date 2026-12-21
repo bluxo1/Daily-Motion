@@ -96,6 +96,11 @@ Example: device A's command is accepted at revision 12; device B subsequently cr
 
 Sync after local commits, foreground/resume, successful login/refresh, and user retry. A network interface indication is only a hint; actual HTTP success determines connectivity. Drain bounded work while foregrounded, without blocking controls.
 
+The client shares one in-flight drain. Manual retries during a turn request one
+forced follow-up with the current credentials. Authorization changes stop new
+requests from the superseded turn. Already-started requests can settle under
+their existing owner and frozen mutation identity.
+
 ## Conflicts and recovery
 
 A conflict returns the latest authorized root revision and a bounded description or reference to current state. Preserve local state, its base and pending branch. Pause uploads for that root, continue local logging, and display a recoverable sync issue outside the primary completion control.

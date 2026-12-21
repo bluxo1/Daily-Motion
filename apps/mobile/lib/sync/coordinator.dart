@@ -90,6 +90,11 @@ class SyncCoordinator {
   bool _again = false;
   bool _authorized = true;
   bool _forceNext = false;
+  int _authorizationEpoch = 0;
+  int _cycleAuthorizationEpoch = 0;
+  bool get _canRun => !_closed && _foreground && _authorized;
+  bool get _canTransfer =>
+      _canRun && _authorizationEpoch == _cycleAuthorizationEpoch;
   SyncTransport? _cycle;
   SyncTransport get connection => _cycle ?? transport;
   RoutineSyncTransport? get routineConnection {
@@ -128,49 +133,47 @@ class SyncCoordinator {
   }
 
   void foreground(bool enabled) {
+    final resumed = enabled && !_foreground;
     _foreground = enabled;
     if (enabled) {
+      if (resumed) _again = true;
       unawaited(synchronize());
     } else {
       _retry?.cancel();
+      if (status.phase == SyncPhase.syncing) _status(SyncPhase.pending);
     }
   }
 
   void cloudAuthorization(bool available) {
+    if (_closed) return;
+    _authorizationEpoch++;
     _authorized = available;
     if (available) _forceNext = true;
     if (!available) {
       _retry?.cancel();
       _status(SyncPhase.authenticationRequired, 'authentication_required');
-    } else if (!_closed && _foreground) {
-      unawaited(synchronize(force: true));
+    } else if (_foreground) {
+      unawaited(synchronize());
     }
   }
 
   Future<void> synchronize({bool force = false}) {
-    if (_closed || !_foreground) return Future.value();
-    if (!_authorized) return Future.value();
-    if (_running != null) {
-      final current = _running!;
-      // A fresh credential must not be swallowed by a running paused/old-token
-      // cycle. Its bounded follow-up uses the original frozen pending requests.
-      return force ? current.then((_) => synchronize(force: true)) : current;
-    }
-    force = force || _forceNext;
-    _forceNext = false;
-    _again = false;
-    final work = _run(force);
-    _running = work;
-    return work.whenComplete(() {
-      _running = null;
-      if (_again && !_closed && _foreground) {
-        _again = false;
-        unawaited(synchronize());
-      }
-    });
+    if (!_canRun) return Future.value();
+    if (force) _forceNext = true;
+    return _running ??= _drain().whenComplete(() => _running = null);
+  }
+
+  Future<void> _drain() async {
+    do {
+      final force = _forceNext;
+      _forceNext = false;
+      _again = false;
+      await _run(force);
+    } while (_canRun && (_again || _forceNext));
   }
 
   Future<void> _run(bool force) async {
+    _cycleAuthorizationEpoch = _authorizationEpoch;
     _retry?.cancel();
     try {
       if (await repository.remoteDisabled()) {
@@ -178,6 +181,7 @@ class SyncCoordinator {
         return;
       }
       var meta = await repository.syncMetadata();
+      if (!_canTransfer) return;
       if (!force && meta['next_attempt'] != null) {
         final delay = DateTime.parse(meta['next_attempt'] as String)
             .difference(now());
@@ -211,6 +215,7 @@ class SyncCoordinator {
       }
       _status(SyncPhase.syncing);
       _cycle = await transport.beginCycle();
+      if (!_canTransfer) return;
       final routineChannel = routineConnection;
       // A validated context-only view for common lifecycle fields. Requests,
       // receipts and staged snapshots retain their original contract and bytes.
@@ -223,12 +228,7 @@ class SyncCoordinator {
       if (identity.ownerId != repository.ownerId) {
         throw const ContractViolation('wrong_owner');
       }
-      if (_closed || !_foreground || !_authorized) {
-        _status(
-          !_authorized ? SyncPhase.authenticationRequired : SyncPhase.pending,
-        );
-        return;
-      }
+      if (!_canTransfer) return;
       if ([
             'bootstrap_required',
             'snapshot_expired',
@@ -245,14 +245,9 @@ class SyncCoordinator {
           await _bootstrapRoutines(routineChannel);
         }
       }
-      if (!_foreground || _closed || !_authorized) {
-        _status(
-          !_authorized ? SyncPhase.authenticationRequired : SyncPhase.pending,
-        );
-        return;
-      }
+      if (!_canTransfer) return;
       await _pull(); // Account erasure/remote state is processed before queued uploads.
-      for (var round = 0; round < 50 && _foreground && _authorized; round++) {
+      for (var round = 0; round < 50 && _canTransfer; round++) {
         final roots = await repository.pendingRoots();
         final heads = <String>[];
         for (final root in roots) {
@@ -277,13 +272,13 @@ class SyncCoordinator {
           }
         }
         if (batch.operations.isEmpty) break;
-        if (_closed || !_foreground || !_authorized) return;
+        if (!_canTransfer) return;
         if (routineChannel == null) {
           await repository.markAttempts(batch.mutations);
         } else {
           await repository.markMixedAttempts(batch.mutations);
         }
-        if (_closed || !_foreground || !_authorized) return;
+        if (!_canTransfer) return;
         if (routineChannel == null) {
           final response = await connection.push(batch.body);
           await repository.installAcknowledgements(response, batch.mutations);
@@ -299,6 +294,7 @@ class SyncCoordinator {
         if (round == 49) _again = true;
       }
       await _pull();
+      if (!_canTransfer) return;
       await repository.clearSyncFailure();
       _status(
         !_authorized
@@ -329,6 +325,7 @@ class SyncCoordinator {
         await _notifyInstalled();
         return;
       }
+      if (!_canTransfer) return;
       if (code == 'account_inactive') {
         await repository.recordSyncFailure('wrong_owner');
         _status(SyncPhase.attention, 'wrong_owner');
@@ -381,16 +378,16 @@ class SyncCoordinator {
   }
 
   void _schedule(Duration delay) {
-    if (!_closed && _foreground) {
+    if (_canRun) {
       _retry = Timer(delay, () => unawaited(synchronize()));
     }
   }
 
   Future<void> _pull() async {
-    for (var page = 0; page < 100 && _foreground && _authorized; page++) {
+    for (var page = 0; page < 100 && _canTransfer; page++) {
       final meta = await repository.syncMetadata();
       final cursor = meta['cursor'] as String?;
-      if (_closed || !_foreground || !_authorized) return;
+      if (!_canTransfer) return;
       final routineChannel = routineConnection;
       if (routineChannel == null) {
         final result = await connection.pull(cursor);
@@ -416,12 +413,13 @@ class SyncCoordinator {
     }
     if (manifest == null) {
       final meta = await repository.syncMetadata();
+      if (!_canTransfer) return;
       manifest = await connection.bootstrap(meta['installation_id'] as String);
       await repository.stageBootstrap(manifest);
     }
     final downloaded = await repository.stagedPageIndices();
     for (var index = 0; index < manifest.pageCount; index++) {
-      if (!_foreground || _closed || !_authorized) return;
+      if (!_canTransfer) return;
       if (!downloaded.contains(index)) {
         await repository.stageBootstrapPage(
           index,
@@ -429,7 +427,7 @@ class SyncCoordinator {
         );
       }
     }
-    if (!_foreground || _closed || !_authorized) return;
+    if (!_canTransfer) return;
     final current = await connection.validateSnapshot(manifest.token);
     await repository.activateBootstrap(current);
     await _notifyInstalled();
@@ -444,6 +442,7 @@ class SyncCoordinator {
     }
     if (manifest == null) {
       final meta = await repository.syncMetadata();
+      if (!_canTransfer) return;
       manifest = await channel.bootstrapRoutines(
         meta['installation_id'] as String,
       );
@@ -451,7 +450,7 @@ class SyncCoordinator {
     }
     final downloaded = await repository.stagedPageIndices();
     for (var index = 0; index < manifest.pageCount; index++) {
-      if (!_foreground || _closed || !_authorized) return;
+      if (!_canTransfer) return;
       if (!downloaded.contains(index)) {
         await repository.stageRoutineBootstrapPage(
           index,
@@ -459,7 +458,7 @@ class SyncCoordinator {
         );
       }
     }
-    if (!_foreground || _closed || !_authorized) return;
+    if (!_canTransfer) return;
     await repository.activateRoutineBootstrap(
       await channel.validateRoutineSnapshot(manifest.token),
     );
