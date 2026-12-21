@@ -100,6 +100,11 @@ Sync after local commits, foreground/resume, successful login/refresh, and user 
 
 A conflict returns the latest authorized root revision and a bounded description or reference to current state. Preserve local state, its base and pending branch. Pause uploads for that root, continue local logging, and display a recoverable sync issue outside the primary completion control.
 
+If an already-conflicted workout has a newer downloaded revision than its
+unfrozen head's original base or predecessor receipt, the client marks the
+command conflicted locally. A frozen head remains eligible for exact replay so
+the server can provide its prior disposition.
+
 The conflict screen shows server and local differences. Supported explicit resolutions are:
 
 - Use server state after confirming what happens to local pending work.

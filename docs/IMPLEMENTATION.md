@@ -80,6 +80,27 @@ with SQLite. The Windows focused suite passed 47 cases with zero skips.
 Analysis, formatting, documentation validation and independent review passed.
 Physical-device and performance qualification remain open.
 
+## 2026-12-21 - Keep known-stale workout commands off the wire
+
+On main `47bc719`, an unfrozen correction was still uploaded after a pull
+had installed a newer cloud version of its conflicted workout. The repository
+now marks that head conflicted before freezing it. It compares the original
+base or the accepted predecessor revision to the current downloaded shadow.
+Already frozen commands retain their exact replay path, including older
+pending data with missing attempt history.
+
+[Two-device SQLite regressions](../apps/mobile/test/reviewed_correction_sync_test.dart)
+check the unfrozen and frozen paths, unrelated uploads, the retained device
+and cloud values, and a file-backed restart. The late-receipt cases verify
+that a stale unfrozen successor retains its original bytes and predecessor
+even when the shadow is newer. The five-file Windows suite passed 153 tests
+with zero skips. Analysis, formatting and independent review passed.
+The connected two-device test also requires zero attempts for an unfrozen
+head that has a known stale base.
+
+Explicit conflict resolution still depends on the branch review and selection
+policy in the [execution plan](MVP_EXECUTION_PLAN.md).
+
 ## 2026-12-19 - Quick load entry
 
 PR #33 merged as `4732ff3` and PR #34 as `955f07e`. The set editor now offers

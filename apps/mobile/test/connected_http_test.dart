@@ -681,6 +681,14 @@ void main() {
       await otherSync.synchronize(force: true);
       await sync.synchronize(force: true);
       expect(sync.status.phase, SyncPhase.attention);
+      final pending = await db
+          .customSelect(
+            "SELECT state,frozen_body,attempt_count FROM outbox WHERE state!='acknowledged'",
+          )
+          .getSingle();
+      expect(pending.read<String>('state'), 'conflict');
+      expect(pending.readNullable<String>('frozen_body'), isNull);
+      expect(pending.read<int>('attempt_count'), 0);
       expect(
         allSets((await repo.workout(id))!)
             .elementAt(1)['observation']['actual']['reps'],

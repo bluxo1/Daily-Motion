@@ -134,6 +134,7 @@ gates remain open. [Provider audit](evidence/phase0-provider-qualification-2026-
 - [x] Provide executable onboarding, routine-editing, active-logging and history interaction prototypes. The isolated routine study edits planned values and freezes previews without adding personal routine storage or Phase 1 feature breadth.
 - [x] Prove Drift transactions, owner isolation, recoverable drafts, outbox and timer restoration with real file-backed databases, controlled clocks and hard Windows process kills. Phone acceptance remains separate.
 - [x] Prove aggregate CAS, exact retry receipts, commit-ordered pull and consistent bootstrap against real restricted-role PostgreSQL and live Flutter HTTP.
+- [x] Verify [known-stale unfrozen workout conflict handling](IMPLEMENTATION.md#2026-12-21---keep-known-stale-workout-commands-off-the-wire) and exact frozen replay across SQLite reopen.
 - [x] Exercise account-disable races, erased feed/snapshot copies and additive local schema migration against real PostgreSQL/SQLite.
 - [ ] Measure durable set-save p95 against the 100 ms target on representative physical devices.
 - [x] Record checked OpenAPI/Dart contracts, shared fixtures, four-output reproduction and implementation/fault evidence; no transport version changed.

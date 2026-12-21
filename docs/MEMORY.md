@@ -9,6 +9,9 @@ transcript or a substitute for the specifications. Earlier session actions did
 not have individual timestamps; their recorded date range and sequence are used
 instead of inventing times. Git times below are author timestamps.
 
+The [known-stale workout checkpoint](IMPLEMENTATION.md#2026-12-21---keep-known-stale-workout-commands-off-the-wire)
+records PRD-16 handling of unfrozen conflicts and durable frozen replay.
+
 For future work, read this file alongside [README.md](../README.md), the
 [phase checklist](phases.md) and [implementation evidence](IMPLEMENTATION.md).
 For PRD-11, see the [draft ordering checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
