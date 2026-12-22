@@ -64,6 +64,36 @@ This is a fixed-input smoke workload. It gives evidence of native
 executable interoperability on Linux. A comparable Rattle throughput
 benchmark and a whole-program verified build remain open.
 
+## Whole-program verification feasibility
+
+The workstation has 15.9 GiB of physical memory. Its WSL guest exposes
+7.7 GiB of RAM and 2 GiB of swap. Upstream documents a 32 GiB requirement
+and an estimate of four to six hours on 12 cores for bootstrapping the
+verifier. Stage0 name resolution for `std` alone needs about 17 GB
+regardless of its per-job memory setting. No upstream GitHub release or
+Actions artifact was available when checked on 22 December 2026. The
+documented bootstrap is blocked on this host, so the experiment did not
+produce executable contracts, a verifier verdict or a memory-safety
+proof. The independent rechecker requires the claim, specifications and
+proof artifacts from a proved build. The stage0 smoke executable cannot
+supply them.
+[Pinned bootstrap instructions](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/README.md#building-from-source) ·
+[Stage0 limits](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/reference/stage0/README.md) ·
+[Verdict recheck inputs](https://github.com/anthropics/rattle/blob/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/bootstrap/recheck/README.md)
+
+On a dedicated x86-64 Linux AVX2 host that meets the bootstrap
+requirements, use the pinned compiler and its
+[external Bazel example](https://github.com/anthropics/rattle/tree/3237c1496bb7566637d2bacf51c67d8c984d4e56/rattle/tests/outside)
+to build the generated reference program in proved mode. The first
+contract should establish that its total entry point returns zero for the
+45 oracle cases. Then prove the receipt classification and cursor and
+rep-step arithmetic properties over the kernels' machine input ranges.
+Record the verifier output and require rejection of a deliberately
+changed expected result. A positive build for the fixed corpus would
+establish those cases, while the kernel contracts would address inputs
+outside the corpus. Database and distributed synchronization invariants
+still need separate evidence.
+
 ## Portable benchmark
 
 Intel Core i5-10400F. One warm-up and five measured subprocesses for
