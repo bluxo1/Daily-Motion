@@ -179,6 +179,7 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [x] Verify [set keyboard Next and Done](IMPLEMENTATION.md#2026-12-20---explicit-set-keyboard-navigation) in desktop widget tests.
 - [x] Verify the [correction save action](IMPLEMENTATION.md#2026-12-20---correction-save-with-the-keyboard-open) with desktop keyboard insets and large text.
 - [x] Verify [visible correction failure feedback](IMPLEMENTATION.md#2026-12-20---visible-correction-failure-feedback) for validation, stale reviews and local write failures in desktop tests.
+- [x] Verify [field-specific correction validation](IMPLEMENTATION.md#2026-12-20---field-specific-correction-validation) and recovery with the existing reviewed save.
 - [x] Reuse earlier working-set values as editable drafts for an existing pending slot (PR23), with ordered autosaves within the editor (PR26).
 - [x] Reject a correction when its reviewed observation changed before the SQLite save.
 - [ ] Complete undo-to-unperformed, additional set insertion, notes, simple supersets and duration/distance with compatible contracts.

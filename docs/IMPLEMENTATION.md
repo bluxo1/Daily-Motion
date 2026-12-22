@@ -5,6 +5,26 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## 2026-12-20 - Field-specific correction validation
+
+PR #38 merged as `47bc719`. Before submitting a correction, the controller
+uses the reducer's validation of normalized performance and the correction
+reason. The sheet reveals the error beside load, reps, effort or reason and
+clears it when the affected value is edited. Valid submissions still use
+the repository's reviewed-observation check and existing command validation.
+
+Two [widget regressions](../apps/mobile/test/mobile_qualification_widget_test.dart)
+failed on the merged baseline. Tests cover a missing reason on keyboard Done
+at 320 logical pixels and 200% text, invalid loads and reps, invalid RIR,
+decimal commas, optional effort and one persisted retry after failure.
+[Domain tests](../apps/mobile/test/domain_test.dart) verify Unicode whitespace
+and reason length, and zero reps for failed attempts. The Windows focused
+suite passed 54 tests with zero skips. Analysis, formatting and independent
+review passed.
+
+The next qualification milestone is to run correction validation and retry
+with native keyboards and TalkBack or VoiceOver on physical devices.
+
 ## 2026-12-20 - Visible correction failure feedback
 
 PR #37 merged as `6f52ed2`. Correction submission failures now appear by
