@@ -173,6 +173,7 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [x] Implement routine start/resume/abandon/finish and warm-up/working/purpose semantics; creation remains internal (PR15/16/18).
 - [ ] Add true empty workouts and active exercise insertion/reordering/skipping/substitution without rewriting completed originals.
 - [x] Implement deliberate prefilled repetition/load entry, optional RIR/RPE, durable drafts, corrections and restored timer state.
+- [x] Verify [reduced motion for workout dialogs and correction sheets](IMPLEMENTATION.md#2026-12-21---reduced-motion-for-workout-dialogs-and-correction-sheets) with simulated platform settings.
 - [x] Provide [quick repetition steps](IMPLEMENTATION.md#2026-12-19---quick-repetition-entry) in the set editor and correction sheet.
 - [x] Provide [quick load steps](IMPLEMENTATION.md#2026-12-19---quick-load-entry) in the recorded unit and convention.
 - [x] Verify [set keyboard Next and Done](IMPLEMENTATION.md#2026-12-20---explicit-set-keyboard-navigation) in desktop widget tests.

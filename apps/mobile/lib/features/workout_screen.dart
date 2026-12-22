@@ -12,6 +12,16 @@ import 'sync_provider.dart';
 import 'workout_presentation.dart';
 import 'exercise_progress.dart';
 
+AnimationStyle? _workoutModalAnimationStyle(BuildContext context) {
+  // iOS reports Reduce Motion separately from Android's Remove animations.
+  final accessibility = View.of(context)
+      .platformDispatcher
+      .accessibilityFeatures;
+  return MediaQuery.disableAnimationsOf(context) || accessibility.reduceMotion
+      ? AnimationStyle.noAnimation
+      : null;
+}
+
 class WorkoutScreen extends ConsumerStatefulWidget {
   final String sessionId;
   const WorkoutScreen({super.key, required this.sessionId});
@@ -151,6 +161,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
 
       final confirmed = await showDialog<bool>(
         context: context,
+        animationStyle: _workoutModalAnimationStyle(context),
         builder: (context) => AlertDialog(
           title: Text(abandon ? 'Abandon workout?' : 'Finish workout?'),
           content: Text(
@@ -199,6 +210,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
     try {
       await showModalBottomSheet<void>(
         context: context,
+        sheetAnimationStyle: _workoutModalAnimationStyle(context),
         isScrollControlled: true,
         useSafeArea: true,
         enableDrag: false,
@@ -664,6 +676,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
 
       final discard = await showDialog<bool>(
         context: context,
+        animationStyle: _workoutModalAnimationStyle(context),
         builder: (context) => AlertDialog(
           scrollable: true,
           title: const Text('Discard correction edits?'),
@@ -769,6 +782,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
 
       final confirmed = await showDialog<bool>(
         context: context,
+        animationStyle: _workoutModalAnimationStyle(context),
         builder: (context) => AlertDialog(
           title: const Text('Copy values into this draft?'),
           content: SingleChildScrollView(
