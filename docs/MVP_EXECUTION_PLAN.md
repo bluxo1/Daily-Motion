@@ -17,6 +17,7 @@ adds [set keyboard navigation](IMPLEMENTATION.md#2026-12-20---explicit-set-keybo
 and PR #37 keeps [correction save reachable](IMPLEMENTATION.md#2026-12-20---correction-save-with-the-keyboard-open)
 with the keyboard open. PR #38 reveals
 [correction failure feedback](IMPLEMENTATION.md#2026-12-20---visible-correction-failure-feedback).
+This PRD-07/18 slice adds [field-specific correction validation](IMPLEMENTATION.md#2026-12-20---field-specific-correction-validation).
 Routine admission, account-wide onboarding, conflict resolution, expanded
 session editing, undo, supersets and erasure still require the decisions below.
 
