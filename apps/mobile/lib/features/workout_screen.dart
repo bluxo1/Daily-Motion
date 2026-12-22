@@ -493,6 +493,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
   var draftFailed = false;
   var retryingDraft = false;
   String? error;
+  SetEntryField? errorField;
   String? preferenceNotice;
 
   @override
@@ -575,27 +576,51 @@ class _SetEditorState extends ConsumerState<SetEditor>
   bool get canStepEntry =>
       ready && !saving && !copying && widget.enabled && outcome != 'skipped';
 
-  void stepReps(int direction) =>
-      stepEntry(reps, (text) => steppedReps(text, direction)?.toString());
+  void stepReps(int direction) => stepEntry(
+    reps,
+    SetEntryField.reps,
+    (text) => steppedReps(text, direction)?.toString(),
+  );
 
   void stepLoad(String expectedUnit, int direction) {
     if (unit != expectedUnit) return;
-    stepEntry(load, (text) => steppedLoad(text, expectedUnit, direction));
+    stepEntry(
+      load,
+      SetEntryField.load,
+      (text) => steppedLoad(text, expectedUnit, direction),
+    );
   }
 
-  void stepEntry(TextEditingController field, String? Function(String) change) {
+  void stepEntry(
+    TextEditingController controller,
+    SetEntryField field,
+    String? Function(String) change,
+  ) {
     if (!mounted ||
         !canStepEntry ||
         ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
-    final text = change(field.text);
+    final text = change(controller.text);
     if (text == null) return;
-    field.value = TextEditingValue(
+    controller.value = TextEditingValue(
       text: text,
       selection: TextSelection.collapsed(offset: text.length),
     );
-    unawaited(preserve());
+    entryEdited(field);
+  }
+
+  void entryEdited(SetEntryField field) {
+    if (!widget.correction) {
+      unawaited(preserve());
+    } else if (errorField != null &&
+        (errorField == field ||
+            outcome == 'skipped' && errorField != SetEntryField.reason)) {
+      setState(() {
+        error = null;
+        errorField = null;
+      });
+    }
   }
 
   void advanceField(TextEditingController field, FocusNode next) {
@@ -807,6 +832,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
     setState(() {
       saving = true;
       error = null;
+      errorField = null;
     });
     try {
       final saved = await ref
@@ -821,11 +847,14 @@ class _SetEditorState extends ConsumerState<SetEditor>
       if (mounted && saved) widget.onSaved();
     } catch (exception) {
       if (mounted) {
-        setState(
-          () => error = exception is WorkoutValidation
+        setState(() {
+          error = exception is WorkoutValidation
               ? exception.message
-              : 'Local save failed. Your entry is still here; retry.',
-        );
+              : 'Local save failed. Your entry is still here; retry.';
+          if (widget.correction && exception is WorkoutValidation) {
+            errorField = exception.field;
+          }
+        });
         if (route != null) {
           WidgetsBinding.instance.addPostFrameCallback((_) {
             final target = correctionErrorKey.currentContext;
@@ -871,6 +900,12 @@ class _SetEditorState extends ConsumerState<SetEditor>
               style: TextStyle(color: Theme.of(context).colorScheme.error),
             ),
           );
+    List<Widget> fieldFeedback(SetEntryField field) => [
+      if (feedback != null && errorField == field) ...[
+        const SizedBox(height: 8),
+        feedback,
+      ],
+    ];
     final saveAction = FilledButton.icon(
       onPressed: saving || copying || !widget.enabled ? null : save,
       icon: const Icon(Icons.check),
@@ -955,8 +990,9 @@ class _SetEditorState extends ConsumerState<SetEditor>
               ),
               textInputAction: TextInputAction.next,
               onEditingComplete: () => advanceField(load, repsFocus),
-              onChanged: (_) => unawaited(preserve()),
+              onChanged: (_) => entryEdited(SetEntryField.load),
             ),
+            ...fieldFeedback(SetEntryField.load),
             if (loadStep != null)
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: load,
@@ -998,8 +1034,9 @@ class _SetEditorState extends ConsumerState<SetEditor>
             keyboardType: TextInputType.number,
             textInputAction: TextInputAction.next,
             onEditingComplete: () => advanceField(reps, effortFocus),
-            onChanged: (_) => unawaited(preserve()),
+            onChanged: (_) => entryEdited(SetEntryField.reps),
           ),
+          ...fieldFeedback(SetEntryField.reps),
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: reps,
             builder: (context, value, _) => Row(
@@ -1037,7 +1074,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
                 ? null
                 : (value) {
                     setState(() => outcome = value!);
-                    unawaited(preserve());
+                    entryEdited(SetEntryField.reps);
                   },
           ),
           const SizedBox(height: 12),
@@ -1059,7 +1096,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
                 ? null
                 : (value) {
                     setState(() => scale = value!);
-                    unawaited(preserve());
+                    entryEdited(SetEntryField.effort);
                   },
           ),
           const SizedBox(height: 12),
@@ -1077,21 +1114,27 @@ class _SetEditorState extends ConsumerState<SetEditor>
             onEditingComplete: widget.correction
                 ? () => advanceField(effort, reasonFocus)
                 : null,
-            onChanged: (_) => unawaited(preserve()),
+            onChanged: (_) => entryEdited(SetEntryField.effort),
             onSubmitted: widget.correction ? null : (_) => save(),
           ),
+          ...fieldFeedback(SetEntryField.effort),
           if (widget.correction) ...[
             const SizedBox(height: 12),
             TextField(
               controller: reason,
               focusNode: reasonFocus,
               enabled: !saving && !copying && widget.enabled,
-              maxLength: 240,
+              maxLength: correctionReasonLimit,
               decoration: const InputDecoration(labelText: 'Correction reason'),
               textInputAction: TextInputAction.done,
+              onChanged: (_) => entryEdited(SetEntryField.reason),
               onSubmitted: (_) => save(),
             ),
-            if (feedback != null) ...[const SizedBox(height: 12), feedback],
+            ...fieldFeedback(SetEntryField.reason),
+            if (feedback != null && errorField == null) ...[
+              const SizedBox(height: 12),
+              feedback,
+            ],
           ],
           if (inlineSave) ...[const SizedBox(height: 20), saveAction],
         ],

@@ -52,12 +52,42 @@ void main() {
     observation['execution_status'] = 'completed';
     expect(
       () => validateObservation(observation, exercise),
-      throwsA(isA<WorkoutValidation>()),
+      throwsA(
+        isA<WorkoutValidation>().having(
+          (error) => error.field,
+          'field',
+          SetEntryField.reps,
+        ),
+      ),
     );
     observation['execution_status'] = 'skipped';
     expect(
       () => validateObservation(observation, exercise),
       throwsA(isA<WorkoutValidation>()),
     );
+    validateObservation({
+      'execution_status': 'skipped',
+      'actual': null,
+    }, exercise);
   });
+
+  test(
+    'correction reasons use the shared whitespace and code point limits',
+    () {
+      final invalidReason = throwsA(
+        isA<WorkoutValidation>().having(
+          (error) => error.field,
+          'field',
+          SetEntryField.reason,
+        ),
+      );
+      expect(
+        () => validateCorrectionReason(' \u0085\u00a0\u2007'),
+        invalidReason,
+      );
+      final atLimit = '🤸' * correctionReasonLimit;
+      validateCorrectionReason(atLimit);
+      expect(() => validateCorrectionReason('${atLimit}x'), invalidReason);
+    },
+  );
 }
