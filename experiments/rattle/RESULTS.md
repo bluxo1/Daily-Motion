@@ -94,6 +94,13 @@ establish those cases, while the kernel contracts would address inputs
 outside the corpus. Database and distributed synchronization invariants
 still need separate evidence.
 
+The [whole-program runner](verify_program.py) now prepares this build
+without modifying the kernels. Local checks covered both workspace
+modes, an inconsistent oracle fixture, a missing compiler, and
+propagation of a simulated Bazel build error. Pinned Bazel 9.3.1 analyzed
+the zero-exit target with `--nobuild` and executed zero build actions.
+Neither workspace has produced a proved executable on this host.
+
 ## Portable benchmark
 
 Intel Core i5-10400F. One warm-up and five measured subprocesses for

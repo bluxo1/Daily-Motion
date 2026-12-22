@@ -92,6 +92,31 @@ the checker to reject a false receipt claim. Executable contracts, parser
 behavior, database atomicity, authentication and distributed idempotency
 require separate evidence.
 
+## Whole-program verification
+
+On a qualified x86-64 Linux host with AVX2 and 32 GiB of memory, follow
+the pinned bootstrap instructions above to produce `rattle/build/rattle`.
+Install Bazelisk as `bazel` and copy the trusted directory produced by
+`generate-reference` to that host. The runner uses the Bazel version
+from the pinned checkout.
+
+```sh
+python3 experiments/rattle/verify_program.py --checkout /path/to/rattle \
+  --reference /path/to/generated-reference --out experiments/rattle/build/verified
+```
+
+The script prepares a fresh Bazel workspace, adds `#![total]` to the
+generated program, requests a proved executable and checks that the
+published ELF matches the verifier verdict before running the 45 assertions.
+It leaves the workspace, compiler log, Bazel build events and verdict
+available for inspection. The runtime assertions check the oracle results.
+Use `--zero-exit-contract` to additionally ask Rattle to prove that all
+assertions succeed. That contract is a candidate and may need explicit
+kernel contracts or proof terms. An open goal fails the build.
+Use `--prepare-only` to inspect either generated workspace without
+running the verifier. The runner was exercised in preparation mode
+on this workstation. A qualified host is still needed for either proved build.
+
 ## Performance
 
 ```sh
