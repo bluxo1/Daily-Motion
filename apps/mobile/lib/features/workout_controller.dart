@@ -124,6 +124,11 @@ class WorkoutController extends AsyncNotifier<List<Json>> {
         'order_source': 'logged',
         'correction_reason': ?reason,
       };
+      if (reviewed != null) {
+        // Use the reducer's rules to report entry errors before wire validation.
+        validateObservation(payload, exercise);
+        validateCorrectionReason(reason);
+      }
       try {
         final saved = reviewed == null
             ? await target.commit(sessionId, 'record_set', payload)

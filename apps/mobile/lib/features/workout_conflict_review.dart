@@ -1,0 +1,158 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import '../data/workout_repository.dart';
+import '../domain/workout.dart';
+import '../sync/coordinator.dart';
+import 'sync_provider.dart';
+import 'workout_controller.dart';
+import 'workout_presentation.dart';
+
+final _reviewProvider = FutureProvider.autoDispose
+    .family<({Json local, Json? cloud, int? cloudRevision})?, String>((
+      ref,
+      sessionId,
+    ) {
+      ref.watch(workoutsProvider);
+      return ref.watch(repositoryProvider).workoutConflictReview(sessionId);
+    });
+
+class WorkoutConflictReviewScreen extends ConsumerWidget {
+  final String sessionId;
+  final WorkoutRepository repository;
+
+  const WorkoutConflictReviewScreen({
+    super.key,
+    required this.sessionId,
+    required this.repository,
+  });
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final status =
+        ref.watch(syncStatusProvider).value ??
+        ref.watch(syncCoordinatorProvider)?.status;
+    final available =
+        identical(ref.watch(repositoryProvider), repository) &&
+        status?.phase != SyncPhase.accountDisabled;
+    final body = available
+        ? ref
+              .watch(_reviewProvider(sessionId))
+              .when(
+                skipLoadingOnRefresh: false,
+                loading: () => const Center(child: CircularProgressIndicator()),
+                error: (_, _) => _message(
+                  'The conflict could not be loaded.',
+                  action: TextButton(
+                    onPressed: () => ref.invalidate(_reviewProvider(sessionId)),
+                    child: const Text('Retry'),
+                  ),
+                ),
+                data: (review) => review == null
+                    ? _message('This workout conflict is no longer available.')
+                    : _comparison(context, review.local, review.cloud),
+              )
+        : _message('This account is unavailable.');
+    return Scaffold(
+      appBar: AppBar(title: const Text('Workout sync conflict')),
+      body: SafeArea(child: body),
+    );
+  }
+
+  Widget _message(String text, {Widget? action}) => ListView(
+    padding: const EdgeInsets.all(16),
+    children: [Text(text), ?action],
+  );
+
+  Widget _comparison(BuildContext context, Json local, Json? cloud) {
+    final localSets = _sets(local);
+    final cloudSets = cloud == null ? <String, _SetEntry>{} : _sets(cloud);
+    final changedIds = cloud == null
+        ? const <String>[]
+        : [
+            for (final id in {...localSets.keys, ...cloudSets.keys})
+              if (_setDetails(localSets[id]) != _setDetails(cloudSets[id])) id,
+          ];
+    final heading = Theme.of(context).textTheme.titleMedium;
+    return ListView.builder(
+      padding: const EdgeInsets.all(16),
+      itemCount: changedIds.length + 1,
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(local['name'] as String, style: heading),
+              Text(workoutDate(local)),
+              const SizedBox(height: 16),
+              Text('On this device · ${local['status']}'),
+              Text(recordedCounts(local)),
+              const SizedBox(height: 12),
+              if (cloud == null)
+                const Text('A cloud version is unavailable on this device.')
+              else ...[
+                Text('Last downloaded cloud version · ${cloud['status']}'),
+                Text(recordedCounts(cloud)),
+                const SizedBox(height: 12),
+                if (changedIds.isEmpty)
+                  const Text('The displayed set values match.')
+                else
+                  Text('Set differences', style: heading),
+              ],
+            ],
+          );
+        }
+        final id = changedIds[index - 1];
+        final onDevice = localSets[id];
+        final downloaded = cloudSets[id];
+        final row = (onDevice ?? downloaded)!;
+        return Padding(
+          padding: const EdgeInsets.only(top: 16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Semantics(
+                header: true,
+                child: Text(
+                  '${row.exercise['name']} · Exercise ${row.exerciseOrdinal} · Set ${row.setOrdinal}',
+                  style: heading,
+                ),
+              ),
+              const SizedBox(height: 8),
+              const Text('On this device'),
+              Text(_setDetails(onDevice)),
+              const SizedBox(height: 8),
+              const Text('Last downloaded cloud version'),
+              Text(_setDetails(downloaded)),
+            ],
+          ),
+        );
+      },
+    );
+  }
+}
+
+typedef _SetEntry = ({
+  Json exercise,
+  Json set,
+  int exerciseOrdinal,
+  int setOrdinal,
+});
+
+Map<String, _SetEntry> _sets(Json workout) => {
+  for (final (exerciseIndex, exercise)
+      in (workout['exercises'] as List).cast<Json>().indexed)
+    for (final (setIndex, set)
+        in (exercise['sets'] as List).cast<Json>().indexed)
+      set['set_id'] as String: (
+        exercise: exercise,
+        set: set,
+        exerciseOrdinal: exerciseIndex + 1,
+        setOrdinal: setIndex + 1,
+      ),
+};
+
+String _setDetails(_SetEntry? entry) => entry == null
+    ? 'Set unavailable in this version.'
+    : '${entry.set['set_class']} · ${entry.set['set_purpose']}\n'
+          '${exerciseConvention(entry.exercise)}\n${setSummary(entry.set)}';
