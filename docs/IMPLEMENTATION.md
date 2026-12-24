@@ -5,6 +5,26 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## 2026-12-20 - Field-specific correction validation
+
+PR #38 merged as `47bc719`. Before submitting a correction, the controller
+uses the reducer's validation of normalized performance and the correction
+reason. The sheet reveals the error beside load, reps, effort or reason and
+clears it when the affected value is edited. Valid submissions still use
+the repository's reviewed-observation check and existing command validation.
+
+Two [widget regressions](../apps/mobile/test/mobile_qualification_widget_test.dart)
+failed on the merged baseline. Tests cover a missing reason on keyboard Done
+at 320 logical pixels and 200% text, invalid loads and reps, invalid RIR,
+decimal commas, optional effort and one persisted retry after failure.
+[Domain tests](../apps/mobile/test/domain_test.dart) verify Unicode whitespace
+and reason length, and zero reps for failed attempts. The Windows focused
+suite passed 54 tests with zero skips. Analysis, formatting and independent
+review passed.
+
+The next qualification milestone is to run correction validation and retry
+with native keyboards and TalkBack or VoiceOver on physical devices.
+
 ## 2026-12-20 - Visible correction failure feedback
 
 PR #37 merged as `6f52ed2`. Correction submission failures now appear by
@@ -24,6 +44,24 @@ formatting and independent review passed.
 Physical keyboard and screen-reader qualification remain open. The next
 desktop candidate is field-specific feedback for invalid corrections such
 as a missing reason. That case currently shows the generic contract message.
+
+## 2026-12-21 - Reduced motion for workout dialogs and correction sheets
+
+The correction sheet and confirmations for discarding a correction, copying a
+draft, finishing a workout, and abandoning a workout now open and close without
+animation when Android Remove animations or iOS Reduce Motion is enabled.
+With the setting off, they use Flutter's default transitions.
+
+The [desktop regression](../apps/mobile/test/workout_editor_navigation_test.dart)
+found a 250 ms correction-sheet entrance on merged main `47bc719` with either
+simulated setting enabled. Tests cover both transition directions for each
+dialog and the sheet, and verify that cancelling or discarding leaves the
+workout and SQLite outbox unchanged. The focused Windows suite passed 47
+Flutter tests with zero skips. Analysis and formatting passed.
+
+Physical Android and iOS accessibility qualification remains open. Exercise
+these dialogs using the platform setting along with TalkBack or VoiceOver as
+part of the existing [device procedure](DEVICE_QUALIFICATION.md).
 
 ## 2026-12-20 - Correction save with the keyboard open
 
@@ -85,6 +123,30 @@ checker validated 62 Markdown files, 764 local links and 5 JSON examples.
 Physical-device keyboard, screen-reader and one-handed logging qualification
 remains open. The next qualification step is to exercise load through Done
 with the native keyboard and screen reader on both supported platforms.
+
+## 2026-12-21 - Foreground sync retry and ordered catch-up
+
+On merged main `47bc719`, eight overlapping forced retries started eight
+extra cycles and a superseded credential cycle still requested identity.
+The coordinator now shares a drain, coalesces retries into one follow-up,
+and checks authorization before more requests or publishing final status.
+An already submitted write can settle with its original receipt.
+
+The client now waits for the last remote page before sending queued changes.
+In [file-backed regressions](../apps/mobile/test/sync_pull_order_test.dart),
+both workout and mixed feeds uploaded at cursor 103 with page 104 still
+unread on the baseline. The fix preserves the cursor and frozen correction
+across an offline restart, retains the conflicting versions, and eventually
+sends independent work. The connected lost-response regression also checks
+manual retry coalescing and the original PostgreSQL receipt.
+
+The Windows sync, recovery, auth and routine suite passed 171 tests before
+the final async status guards. A 50-test focused rerun passed with the guards.
+Five final boundary checks passed, including the stale authentication error
+that previously stopped the second pull turn. Windows runs had zero skips.
+Independent review passed. The next independent slice adds read-only workout
+conflict comparison. Explicit resolution still requires the policy in the
+[execution plan](MVP_EXECUTION_PLAN.md).
 
 ## 2026-12-19 - Quick repetition entry
 

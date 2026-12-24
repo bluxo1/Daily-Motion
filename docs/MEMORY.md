@@ -14,11 +14,15 @@ For future work, read this file alongside [README.md](../README.md), the
 For PRD-11, see the [draft ordering checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 for the baseline regression and verification. This patch branches from PR27
 independently of the reviewed-correction change in PR28.
+For PRD-18, the [reduced-motion checkpoint](IMPLEMENTATION.md#2026-12-21---reduced-motion-for-workout-dialogs-and-correction-sheets)
+records modal behavior on PR #38 main. PR #39 remained open when this work began.
 For PRD-07, see the [quick repetition entry checkpoint](IMPLEMENTATION.md#2026-12-19---quick-repetition-entry).
 For workout synchronization conflicts, see the [read-only review checkpoint](IMPLEMENTATION.md#2026-12-21---read-only-workout-conflict-review)
 for owner and retirement behavior and offline comparison evidence.
 The [quick load checkpoint](IMPLEMENTATION.md#2026-12-19---quick-load-entry)
 records the PR #33 and #34 merges and the original-unit shortcuts.
+For PRD-16, see the [ordered catch-up checkpoint](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up)
+for retry, credential changes and cursor recovery on the PR #38 baseline.
 Append dated entries after meaningful decisions, implementation, checks or user
 direction. Record outcomes, commands, limitations and next work. Preserve earlier
 entries; append corrections if a fact changes. Keep credentials, tokens, private
@@ -1446,3 +1450,9 @@ UTC date. The user asked when to commit and to continue. No Phase 1 work started
   records the three hidden-message regressions, retry evidence and device
   qualification gap. Field-specific correction validation is the next
   desktop candidate.
+
+## 2026-12-20 - Field-specific correction validation
+
+- PR #38 merged as `47bc719`. The [field validation checkpoint](IMPLEMENTATION.md#2026-12-20---field-specific-correction-validation)
+  records the shared rules, corrected field feedback and SQLite retry
+  evidence. Native keyboards and accessibility qualification remain open.

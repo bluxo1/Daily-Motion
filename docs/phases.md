@@ -173,11 +173,13 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [x] Implement routine start/resume/abandon/finish and warm-up/working/purpose semantics; creation remains internal (PR15/16/18).
 - [ ] Add true empty workouts and active exercise insertion/reordering/skipping/substitution without rewriting completed originals.
 - [x] Implement deliberate prefilled repetition/load entry, optional RIR/RPE, durable drafts, corrections and restored timer state.
+- [x] Verify [reduced motion for workout dialogs and correction sheets](IMPLEMENTATION.md#2026-12-21---reduced-motion-for-workout-dialogs-and-correction-sheets) with simulated platform settings.
 - [x] Provide [quick repetition steps](IMPLEMENTATION.md#2026-12-19---quick-repetition-entry) in the set editor and correction sheet.
 - [x] Provide [quick load steps](IMPLEMENTATION.md#2026-12-19---quick-load-entry) in the recorded unit and convention.
 - [x] Verify [set keyboard Next and Done](IMPLEMENTATION.md#2026-12-20---explicit-set-keyboard-navigation) in desktop widget tests.
 - [x] Verify the [correction save action](IMPLEMENTATION.md#2026-12-20---correction-save-with-the-keyboard-open) with desktop keyboard insets and large text.
 - [x] Verify [visible correction failure feedback](IMPLEMENTATION.md#2026-12-20---visible-correction-failure-feedback) for validation, stale reviews and local write failures in desktop tests.
+- [x] Verify [field-specific correction validation](IMPLEMENTATION.md#2026-12-20---field-specific-correction-validation) and recovery with the existing reviewed save.
 - [x] Reuse earlier working-set values as editable drafts for an existing pending slot (PR23), with ordered autosaves within the editor (PR26).
 - [x] Reject a correction when its reviewed observation changed before the SQLite save.
 - [ ] Complete undo-to-unperformed, additional set insertion, notes, simple supersets and duration/distance with compatible contracts.
@@ -187,6 +189,7 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [ ] Add versioned production admission, all-device upgrade/rollback policy and a verified-user release first-start path.
 - [x] Show the two retained workout versions in [read-only conflict review](IMPLEMENTATION.md#2026-12-21---read-only-workout-conflict-review).
 - [ ] Add explicit sync-conflict resolution; inspection is insufficient.
+- [x] Verify [foreground sync retries and ordered catch-up](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up) across interruption and restart.
 - [ ] Deliver account export/deletion and permanent workout deletion with qualified erasure-safe restoration.
 - [ ] Complete physical security/accessibility/performance, provider/operator, store/privacy, restore and controlled beta qualification.
 
