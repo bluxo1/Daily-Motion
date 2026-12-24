@@ -35,6 +35,9 @@ action is counted as a verified-user feature.
 
 ## Conclusions
 
+PRD-16 now has automated [foreground retry and ordered catch-up evidence](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up),
+including restart with frozen pending work on workout and mixed feeds.
+
 PRD-18 desktop coverage also verifies reduced motion for correction sheets and
 workout confirmations. Native settings and screen-reader qualification still
 require physical devices. See the [reduced-motion evidence](IMPLEMENTATION.md#2026-12-21---reduced-motion-for-workout-dialogs-and-correction-sheets).

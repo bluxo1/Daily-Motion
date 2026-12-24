@@ -103,6 +103,30 @@ Physical-device keyboard, screen-reader and one-handed logging qualification
 remains open. The next qualification step is to exercise load through Done
 with the native keyboard and screen reader on both supported platforms.
 
+## 2026-12-21 - Foreground sync retry and ordered catch-up
+
+On merged main `47bc719`, eight overlapping forced retries started eight
+extra cycles and a superseded credential cycle still requested identity.
+The coordinator now shares a drain, coalesces retries into one follow-up,
+and checks authorization before more requests or publishing final status.
+An already submitted write can settle with its original receipt.
+
+The client now waits for the last remote page before sending queued changes.
+In [file-backed regressions](../apps/mobile/test/sync_pull_order_test.dart),
+both workout and mixed feeds uploaded at cursor 103 with page 104 still
+unread on the baseline. The fix preserves the cursor and frozen correction
+across an offline restart, retains the conflicting versions, and eventually
+sends independent work. The connected lost-response regression also checks
+manual retry coalescing and the original PostgreSQL receipt.
+
+The Windows sync, recovery, auth and routine suite passed 171 tests before
+the final async status guards. A 50-test focused rerun passed with the guards.
+Five final boundary checks passed, including the stale authentication error
+that previously stopped the second pull turn. Windows runs had zero skips.
+Independent review passed. The next independent slice adds read-only workout
+conflict comparison. Explicit resolution still requires the policy in the
+[execution plan](MVP_EXECUTION_PLAN.md).
+
 ## 2026-12-19 - Quick repetition entry
 
 On merged main `d7be977`, entering repetitions required the keyboard. The set

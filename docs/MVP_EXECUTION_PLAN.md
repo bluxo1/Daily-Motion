@@ -21,6 +21,10 @@ This PRD-07/18 slice adds [field-specific correction validation](IMPLEMENTATION.
 Routine admission, account-wide onboarding, conflict resolution, expanded
 session editing, undo, supersets and erasure still require the decisions below.
 
+The PRD-16 [sync checkpoint](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up)
+covers retry coalescing, authorization changes and ordered catch-up. It builds
+on PR #38 while PRs #39 and #40 are open.
+
 ## Original plan after PR21
 
 Baseline, evidence and mode distinctions: [project state](PROJECT_STATE_AFTER_PR21.md)
