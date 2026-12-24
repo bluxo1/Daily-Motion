@@ -377,6 +377,13 @@ void main() {
       'record_set',
       recordPayload((await repo.workout(id))!, index: 1, reps: 6),
     );
+    final queued =
+        (await db
+                .customSelect(
+                  'SELECT operation FROM outbox ORDER BY local_seq DESC LIMIT 1',
+                )
+                .getSingle())
+            .read<String>('operation');
     final remote = {
       ...op,
       'mutation_id': repo.newId(),
@@ -395,7 +402,19 @@ void main() {
       requestedCursor: meta['cursor'] as String?,
     );
     await repo.installAcknowledgements(response, [op['mutation_id'] as String]);
-    expect(jsonDecode((await repo.prepareHead(id))!)['expected_revision'], 2);
+    expect(await repo.prepareHead(id), isNull);
+    final successor = await db
+        .customSelect(
+          'SELECT s.operation,s.state,s.frozen_body,s.predecessor_id,p.accepted_revision '
+          'FROM outbox s JOIN outbox p ON p.mutation_id=s.predecessor_id '
+          'ORDER BY s.local_seq DESC LIMIT 1',
+        )
+        .getSingle();
+    expect(successor.read<String>('operation'), queued);
+    expect(successor.read<String>('predecessor_id'), op['mutation_id']);
+    expect(successor.read<String>('state'), 'conflict');
+    expect(successor.readNullable<String>('frozen_body'), isNull);
+    expect(successor.read<int>('accepted_revision'), 2);
     expect(
       (await db.customSelect('SELECT revision FROM shadows').getSingle())
           .read<int>('revision'),
