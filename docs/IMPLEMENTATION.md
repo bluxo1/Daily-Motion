@@ -84,6 +84,27 @@ device discovery returned no devices, and signed iOS hardware is unavailable.
 The next independent desktop check is submission feedback visibility when a
 correction fails after the user scrolls away from the message.
 
+## 2026-12-21 - Read-only workout conflict review
+
+On main `47bc719`, conflicted workouts displayed a sync warning. The warning
+now links to a comparison of the device workout and the last downloaded cloud
+version. It identifies differing sets by their stable IDs and displays both
+outcomes and original units. The comparison is available offline and describes
+an unavailable cloud version when there is no shadow.
+
+The owner-guarded SQLite read takes both versions from one transaction.
+[Repository tests](../apps/mobile/test/workout_conflict_repository_test.dart)
+check reopen, frozen outbox bytes, access after sign-out and retirement, and
+missing cloud data. A [widget test](../apps/mobile/test/workout_conflict_review_test.dart)
+compares two device branches at 320 logical pixels and 200% text without
+network requests or writes, and verifies that retirement hides the values.
+The Windows six-file suite passed 44 tests. The final focused rerun passed
+all three new tests after the navigation guard. Both runs had zero skips.
+Analysis, formatting and independent review passed.
+
+Conflict inspection is available. Resolution still needs an approved policy
+for selecting or copying a branch.
+
 ## 2026-12-20 - Explicit set keyboard navigation
 
 PR #35 merged as `d1bef59`. In pending set entry and reviewed corrections,

@@ -17,6 +17,8 @@ independently of the reviewed-correction change in PR28.
 For PRD-18, the [reduced-motion checkpoint](IMPLEMENTATION.md#2026-12-21---reduced-motion-for-workout-dialogs-and-correction-sheets)
 records modal behavior on PR #38 main. PR #39 remained open when this work began.
 For PRD-07, see the [quick repetition entry checkpoint](IMPLEMENTATION.md#2026-12-19---quick-repetition-entry).
+For workout synchronization conflicts, see the [read-only review checkpoint](IMPLEMENTATION.md#2026-12-21---read-only-workout-conflict-review)
+for owner and retirement behavior and offline comparison evidence.
 The [quick load checkpoint](IMPLEMENTATION.md#2026-12-19---quick-load-entry)
 records the PR #33 and #34 merges and the original-unit shortcuts.
 For PRD-16, see the [ordered catch-up checkpoint](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up)
