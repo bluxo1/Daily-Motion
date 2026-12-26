@@ -25,7 +25,12 @@ class WorkoutHistory extends StatelessWidget {
             child: ListTile(
               title: Text(workout['name'] as String),
               subtitle: Text(
-                '${workout['status']} · ${workoutDate(workout)}\n${recordedCounts(workout)}',
+                [
+                  '${workout['status']} · ${workoutDate(workout)}',
+                  recordedCounts(workout),
+                  if (workout['conflict'] == true)
+                    'Saved on this device · sync needs review',
+                ].join('\n'),
               ),
               trailing: const Icon(Icons.chevron_right),
               onTap: () => onOpen(workout['aggregate_id'] as String),

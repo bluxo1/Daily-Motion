@@ -1,8 +1,8 @@
 import 'package:daily_motion/data/database.dart';
 import 'package:daily_motion/data/workout_repository.dart';
 import 'package:daily_motion/domain/workout.dart';
+import 'package:daily_motion/features/home_screen.dart';
 import 'package:daily_motion/features/workout_controller.dart';
-import 'package:daily_motion/features/workout_screen.dart';
 import 'package:daily_motion/sync/coordinator.dart';
 import 'package:drift/native.dart';
 import 'package:flutter/material.dart';
@@ -14,7 +14,7 @@ import 'support/sync_server.dart';
 
 void main() {
   testWidgets(
-    'workout conflict review shows the preserved versions offline and hides erased data',
+    'History identifies a conflicted workout and opens its preserved versions offline',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 800);
@@ -50,6 +50,7 @@ void main() {
         'record_set',
         recordPayload((await local.workout(id))!),
       );
+      await local.commit(id, 'complete_session', {});
       await localSync.synchronize();
       await peerSync.synchronize();
 
@@ -81,9 +82,23 @@ void main() {
       await tester.pumpWidget(
         UncontrolledProviderScope(
           container: container,
-          child: MaterialApp(home: WorkoutScreen(sessionId: id)),
+          child: const MaterialApp(home: HomeScreen()),
         ),
       );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('History'));
+      await tester.pumpAndSettle();
+      final historyRow = find.byKey(ValueKey('history-$id'));
+      expect(
+        find.descendant(
+          of: historyRow,
+          matching: find.textContaining('sync needs review'),
+        ),
+        findsOneWidget,
+      );
+      await tester.ensureVisible(historyRow);
+      await tester.pumpAndSettle();
+      await tester.tap(historyRow);
       await tester.pumpAndSettle();
       final review = find.text('Review sync conflict');
       await tester.scrollUntilVisible(

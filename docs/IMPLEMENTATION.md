@@ -102,6 +102,10 @@ The Windows six-file suite passed 44 tests. The final focused rerun passed
 all three new tests after the navigation guard. Both runs had zero skips.
 Analysis, formatting and independent review passed.
 
+History marks completed workouts whose sync conflicts need review. The
+[offline widget journey](../apps/mobile/test/workout_conflict_review_test.dart)
+opens the marked workout from History and compares its two retained versions.
+
 Conflict inspection is available. Resolution still needs an approved policy
 for selecting or copying a branch.
 
