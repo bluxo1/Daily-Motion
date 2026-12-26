@@ -120,6 +120,14 @@ The conflict screen shows server and local differences. Supported explicit resol
 - Apply reviewed local changes to the latest server state as new commands/mutation IDs.
 - Preserve a workout branch as a new session with a new ID after user review, with linkage indicating an intentional copy.
 
+The versioned [Keep local server command](API.md#keep-local-workout-resolution)
+checks the reviewed generation and remote revision under the owner lock. It
+publishes the chosen projection through a snapshot cutoff. Older cursors
+bootstrap before reading new feed events, and snapshot installation preserves
+pending local branches. The resolution event retains both projections for audit
+until workout erasure. Frozen client requests are unchanged. Client queueing
+and acknowledgement handling for the new command remain to be implemented.
+
 No automatic last-write-wins, clock-based selection, or guessed merging of two measured outcomes. A resolution racing another device can conflict again without discarding either branch. A deleted server root cannot be resurrected under its retired ID; recovery creates a new ID.
 
 Routine conflicts do not rewrite already started sessions. Historical corrections are explicit commands, not background repairs of the user's performance.

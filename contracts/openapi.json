@@ -620,6 +620,44 @@
         "title": "HTTPValidationError",
         "type": "object"
       },
+      "KeepLocalResolution": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "const": "keep_local",
+            "title": "Command",
+            "type": "string"
+          },
+          "expected_generation": {
+            "format": "uuid",
+            "title": "Expected Generation",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "local": {
+            "$ref": "#/components/schemas/RootProjection"
+          },
+          "mutation_id": {
+            "format": "uuid",
+            "title": "Mutation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "command",
+          "mutation_id",
+          "expected_generation",
+          "expected_revision",
+          "local"
+        ],
+        "title": "KeepLocalResolution",
+        "type": "object"
+      },
       "LiveChange": {
         "additionalProperties": false,
         "properties": {
@@ -2962,6 +3000,69 @@
           }
         ],
         "summary": "Push3"
+      }
+    },
+    "/v4/sync/workout-resolution": {
+      "post": {
+        "operationId": "resolve_workout_v4_sync_workout_resolution_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/KeepLocalResolution"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "discriminator": {
+                    "mapping": {
+                      "accepted": "#/components/schemas/AcceptedResult",
+                      "conflict": "#/components/schemas/ConflictResult",
+                      "duplicate": "#/components/schemas/AcceptedResult",
+                      "rejected": "#/components/schemas/RejectedResult"
+                    },
+                    "propertyName": "status"
+                  },
+                  "oneOf": [
+                    {
+                      "$ref": "#/components/schemas/AcceptedResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/ConflictResult"
+                    },
+                    {
+                      "$ref": "#/components/schemas/RejectedResult"
+                    }
+                  ],
+                  "title": "Response Resolve Workout V4 Sync Workout Resolution Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resolve Workout"
       }
     }
   }

@@ -8,6 +8,26 @@ Status: accepted planning baseline. Updated: 2026-10-13. The Phase 0 service imp
 
 Keep a small versioned HTTP/JSON surface around domain capabilities. FastAPI owns authorization and authoritative cloud mutations; mobile domain controllers own immediate local actions. Numerical prediction and assistant interfaces are planned now but implemented only in their roadmap phases.
 
+## Keep local workout resolution
+
+`POST /v4/sync/workout-resolution` accepts `KeepLocalResolution`. Send
+`command: "keep_local"`, a new `mutation_id`, the reviewed
+`expected_generation` and `expected_revision`, and the reviewed local
+`RootProjection` in `local`. The projection identifies the target workout.
+The server preserves its identity and prescription and applies the submitted
+lifecycle and set observations as one new workout revision. Missing or
+retired workouts and incompatible prescriptions cannot be restored through
+this command.
+
+The owner-scoped response uses the existing mutation result shape. An exact
+accepted retry within the same generation returns `duplicate` and the same
+receipt. A stale revision returns `conflict`. A different generation returns
+`generation_conflict` and requires a new review. Before acknowledging a
+resolution, the server verifies snapshot capacity and advances the feed cutoff
+in the same transaction. Contract-1 and contract-3 clients continue through
+their existing bootstrap and pull endpoints. The resolution does not raise
+the owner's minimum contract.
+
 ## Boundaries and conventions
 
 Process liveness is `GET /healthz`. The staging deployment now also prepares

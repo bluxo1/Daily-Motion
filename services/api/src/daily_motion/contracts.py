@@ -377,6 +377,14 @@ class RootProjection(StrictModel):
     exercises: Annotated[list[ProjectedExercise], Field(min_length=1, max_length=50)]
 
 
+class KeepLocalResolution(StrictModel):
+    command: Literal["keep_local"]
+    mutation_id: UUID
+    expected_generation: UUID
+    expected_revision: Annotated[int, Field(strict=True, ge=1, le=2**63 - 2)]
+    local: RootProjection
+
+
 class BootstrapRequest(StrictModel):
     installation_id: UUID
 

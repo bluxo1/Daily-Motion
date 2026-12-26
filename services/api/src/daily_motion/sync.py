@@ -177,6 +177,18 @@ def _create(db: Session, owner: UUID, op: Operation) -> Workout:
     return workout
 
 
+def validate_record_conventions(record: RecordSet, definition: dict[str, Any]) -> None:
+    if record.actual:
+        basis = definition["loading_basis"]
+        if (basis == "bodyweight_only" and record.actual.load is not None) or (
+            basis != "bodyweight_only"
+            and (record.actual.load is None or record.actual.load.basis != basis)
+        ):
+            raise DomainError("load_convention_mismatch")
+        if record.actual.rep_convention != definition["rep_convention"]:
+            raise DomainError("rep_convention_mismatch")
+
+
 def _record(
     db: Session, owner: UUID, workout: Workout, op: Operation, position: int, generation: UUID
 ) -> None:
@@ -194,15 +206,7 @@ def _record(
         raise DomainError("invalid_transition")
     if op.command == "correct_set" and item.observation is None:
         raise DomainError("invalid_transition")
-    if record.actual:
-        basis = exercise.definition["loading_basis"]
-        if (basis == "bodyweight_only" and record.actual.load is not None) or (
-            basis != "bodyweight_only"
-            and (record.actual.load is None or record.actual.load.basis != basis)
-        ):
-            raise DomainError("load_convention_mismatch")
-        if record.actual.rep_convention != exercise.definition["rep_convention"]:
-            raise DomainError("rep_convention_mismatch")
+    validate_record_conventions(record, exercise.definition)
     existing = db.scalars(
         select(WorkoutSet)
         .join(
@@ -482,6 +486,73 @@ def projection(db: Session, owner: UUID, workout: Workout) -> dict[str, Any]:
     }
 
 
+def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str, Any]]:
+    pages: list[dict[str, Any]] = []
+    page: dict[str, Any] = {
+        "roots": [],
+        "retired_ids": [],
+        **({"routines": []} if contract == 3 else {}),
+    }
+    total = 0
+    for workout in db.scalars(
+        select(Workout).where(Workout.owner_id == owner).order_by(Workout.id)
+    ):
+        root = projection(db, owner, workout)
+        root_size = len(canonical_json(root).encode())
+        total += root_size + 1
+        if total > SNAPSHOT_LIMIT:
+            raise HTTPException(413, detail={"code": "snapshot_capacity"})
+        if root_size + 64 > PAGE_LIMIT:
+            raise HTTPException(413, detail={"code": "snapshot_root_capacity"})
+        if len(canonical_json(page).encode()) + root_size + 1 > PAGE_LIMIT:
+            pages.append(page)
+            page = {
+                "roots": [],
+                "retired_ids": [],
+                **({"routines": []} if contract == 3 else {}),
+            }
+        page["roots"].append(root)
+    if contract == 3:
+        from daily_motion.routines import routine_projections
+
+        for routine in db.scalars(
+            select(Routine)
+            .where(Routine.owner_id == owner)
+            .order_by(Routine.id)
+            .execution_options(yield_per=128)
+        ):
+            for root in routine_projections(db, owner, routine):
+                root_size = len(canonical_json(root).encode())
+                total += root_size + 1
+                if total > SNAPSHOT_LIMIT:
+                    raise HTTPException(413, detail={"code": "snapshot_capacity"})
+                if root_size + 96 > PAGE_LIMIT:
+                    raise HTTPException(413, detail={"code": "snapshot_root_capacity"})
+                if len(canonical_json(page).encode()) + root_size + 1 > PAGE_LIMIT:
+                    pages.append(page)
+                    page = {"roots": [], "retired_ids": [], "routines": []}
+                page["routines"].append(root)
+    for retired in db.scalars(
+        select(RetiredId).where(RetiredId.owner_id == owner).order_by(RetiredId.id)
+    ):
+        total += 40
+        if total > SNAPSHOT_LIMIT:
+            raise HTTPException(413, detail={"code": "snapshot_capacity"})
+        if len(canonical_json(page).encode()) + 40 > PAGE_LIMIT:
+            pages.append(page)
+            page = {
+                "roots": [],
+                "retired_ids": [],
+                **({"routines": []} if contract == 3 else {}),
+            }
+        page["retired_ids"].append(str(retired.id))
+    pages.append(page)
+    total = sum(len(canonical_json(item).encode()) for item in pages)
+    if total > SNAPSHOT_LIMIT or len(pages) > 4096:
+        raise HTTPException(413, detail={"code": "snapshot_capacity"})
+    return pages
+
+
 def bootstrap(owner: UUID, installation: UUID | None = None, contract: int = 1) -> dict[str, Any]:
     # Materialize under a short consistent snapshot, then publish under the owner guard.
     with next_transaction(owner, "REPEATABLE READ") as db:
@@ -504,69 +575,7 @@ def bootstrap(owner: UUID, installation: UUID | None = None, contract: int = 1) 
             )
         require_sync_contract(state, contract)
         generation, epoch, position = state.generation, state.erasure_epoch, state.position
-        pages: list[dict[str, Any]] = []
-        page: dict[str, Any] = {
-            "roots": [],
-            "retired_ids": [],
-            **({"routines": []} if contract == 3 else {}),
-        }
-        total = 0
-        for workout in db.scalars(
-            select(Workout).where(Workout.owner_id == owner).order_by(Workout.id)
-        ):
-            root = projection(db, owner, workout)
-            root_size = len(canonical_json(root).encode())
-            total += root_size + 1
-            if total > SNAPSHOT_LIMIT:
-                raise HTTPException(413, detail={"code": "snapshot_capacity"})
-            if root_size + 64 > PAGE_LIMIT:
-                raise HTTPException(413, detail={"code": "snapshot_root_capacity"})
-            if len(canonical_json(page).encode()) + root_size + 1 > PAGE_LIMIT:
-                pages.append(page)
-                page = {
-                    "roots": [],
-                    "retired_ids": [],
-                    **({"routines": []} if contract == 3 else {}),
-                }
-            page["roots"].append(root)
-        if contract == 3:
-            from daily_motion.routines import routine_projections
-
-            for routine in db.scalars(
-                select(Routine)
-                .where(Routine.owner_id == owner)
-                .order_by(Routine.id)
-                .execution_options(yield_per=128)
-            ):
-                for root in routine_projections(db, owner, routine):
-                    root_size = len(canonical_json(root).encode())
-                    total += root_size + 1
-                    if total > SNAPSHOT_LIMIT:
-                        raise HTTPException(413, detail={"code": "snapshot_capacity"})
-                    if root_size + 96 > PAGE_LIMIT:
-                        raise HTTPException(413, detail={"code": "snapshot_root_capacity"})
-                    if len(canonical_json(page).encode()) + root_size + 1 > PAGE_LIMIT:
-                        pages.append(page)
-                        page = {"roots": [], "retired_ids": [], "routines": []}
-                    page["routines"].append(root)
-        for retired in db.scalars(
-            select(RetiredId).where(RetiredId.owner_id == owner).order_by(RetiredId.id)
-        ):
-            total += 40
-            if total > SNAPSHOT_LIMIT:
-                raise HTTPException(413, detail={"code": "snapshot_capacity"})
-            if len(canonical_json(page).encode()) + 40 > PAGE_LIMIT:
-                pages.append(page)
-                page = {
-                    "roots": [],
-                    "retired_ids": [],
-                    **({"routines": []} if contract == 3 else {}),
-                }
-            page["retired_ids"].append(str(retired.id))
-        pages.append(page)
-        total = sum(len(canonical_json(item).encode()) for item in pages)
-        if total > SNAPSHOT_LIMIT or len(pages) > 4096:
-            raise HTTPException(413, detail={"code": "snapshot_capacity"})
+        pages = snapshot_contents(db, owner, contract)
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract)
         if (state.generation, state.erasure_epoch) != (generation, epoch):
@@ -649,7 +658,11 @@ def prune_feed(owner: UUID, before: datetime) -> None:
         state = owner_guard(db, owner, contract)
         expired = db.scalars(
             select(Change)
-            .where(Change.owner_id == owner, Change.created_at < before)
+            .where(
+                Change.owner_id == owner,
+                Change.position > state.minimum_position,
+                Change.created_at < before,
+            )
             .order_by(Change.position)
         ).all()
         # Prune only a contiguous prefix, even if acceptance wall clocks moved backwards.
@@ -658,5 +671,12 @@ def prune_feed(owner: UUID, before: datetime) -> None:
             if item.position != watermark + 1:
                 break
             watermark = item.position
-        db.execute(delete(Change).where(Change.owner_id == owner, Change.position <= watermark))
+        db.execute(
+            delete(Change).where(
+                Change.owner_id == owner,
+                Change.position <= watermark,
+                Change.created_at < before,
+                Change.body["resolution"].astext.is_distinct_from("keep_local"),
+            )
+        )
         state.minimum_position = watermark

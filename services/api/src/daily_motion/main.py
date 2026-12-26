@@ -19,7 +19,9 @@ from daily_motion.contracts import (
     BootstrapRequest,
     CreateSession,
     EmptyPayload,
+    KeepLocalResolution,
     MeResponse,
+    MutationResult,
     OperationV2,
     PullResponse,
     PushRequest,
@@ -39,6 +41,7 @@ from daily_motion.routine_contracts import (
     SnapshotPage3,
 )
 from daily_motion.sync import accept, bootstrap, me, pull, snapshot_page, validate_snapshot
+from daily_motion.workout_resolution import keep_local
 
 
 class BodyLimit:
@@ -121,9 +124,9 @@ app.openapi = sync_openapi  # type: ignore[method-assign]
 
 @app.middleware("http")
 async def private_responses(request: Request, call_next: Any) -> Response:
-    expected = "3" if request.url.path.startswith("/v3/") else "1"
+    expected = {"v3": "3", "v4": "4"}.get(request.url.path.split("/")[1], "1")
     if (
-        request.url.path.startswith(("/v1/", "/v3/"))
+        request.url.path.startswith(("/v1/", "/v3/", "/v4/"))
         and request.headers.get("X-DM-Contract", expected) != expected
     ):
         return Response(
@@ -165,6 +168,11 @@ def initialize(
 ) -> dict[str, Any]:
     current_provider_identity(owner, credentials.credentials)
     return initialize_account(owner)
+
+
+@app.post("/v4/sync/workout-resolution", response_model=MutationResult)
+def resolve_workout(request: KeepLocalResolution, owner: Owner) -> dict[str, Any]:
+    return keep_local(owner, request)
 
 
 @app.post("/v1/sync/push", response_model=PushResponse)
