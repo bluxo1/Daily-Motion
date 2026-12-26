@@ -134,6 +134,7 @@ gates remain open. [Provider audit](evidence/phase0-provider-qualification-2026-
 - [x] Provide executable onboarding, routine-editing, active-logging and history interaction prototypes. The isolated routine study edits planned values and freezes previews without adding personal routine storage or Phase 1 feature breadth.
 - [x] Prove Drift transactions, owner isolation, recoverable drafts, outbox and timer restoration with real file-backed databases, controlled clocks and hard Windows process kills. Phone acceptance remains separate.
 - [x] Prove aggregate CAS, exact retry receipts, commit-ordered pull and consistent bootstrap against real restricted-role PostgreSQL and live Flutter HTTP.
+- [x] Verify [known-stale unfrozen workout conflict handling](IMPLEMENTATION.md#2026-12-21---keep-known-stale-workout-commands-off-the-wire) and exact frozen replay across SQLite reopen.
 - [x] Exercise account-disable races, erased feed/snapshot copies and additive local schema migration against real PostgreSQL/SQLite.
 - [ ] Measure durable set-save p95 against the 100 ms target on representative physical devices.
 - [x] Record checked OpenAPI/Dart contracts, shared fixtures, four-output reproduction and implementation/fault evidence; no transport version changed.
@@ -173,11 +174,13 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [x] Implement routine start/resume/abandon/finish and warm-up/working/purpose semantics; creation remains internal (PR15/16/18).
 - [ ] Add true empty workouts and active exercise insertion/reordering/skipping/substitution without rewriting completed originals.
 - [x] Implement deliberate prefilled repetition/load entry, optional RIR/RPE, durable drafts, corrections and restored timer state.
+- [x] Verify [reduced motion for workout dialogs and correction sheets](IMPLEMENTATION.md#2026-12-21---reduced-motion-for-workout-dialogs-and-correction-sheets) with simulated platform settings.
 - [x] Provide [quick repetition steps](IMPLEMENTATION.md#2026-12-19---quick-repetition-entry) in the set editor and correction sheet.
 - [x] Provide [quick load steps](IMPLEMENTATION.md#2026-12-19---quick-load-entry) in the recorded unit and convention.
 - [x] Verify [set keyboard Next and Done](IMPLEMENTATION.md#2026-12-20---explicit-set-keyboard-navigation) in desktop widget tests.
 - [x] Verify the [correction save action](IMPLEMENTATION.md#2026-12-20---correction-save-with-the-keyboard-open) with desktop keyboard insets and large text.
 - [x] Verify [visible correction failure feedback](IMPLEMENTATION.md#2026-12-20---visible-correction-failure-feedback) for validation, stale reviews and local write failures in desktop tests.
+- [x] Verify [field-specific correction validation](IMPLEMENTATION.md#2026-12-20---field-specific-correction-validation) and recovery with the existing reviewed save.
 - [x] Reuse earlier working-set values as editable drafts for an existing pending slot (PR23), with ordered autosaves within the editor (PR26).
 - [x] Reject a correction when its reviewed observation changed before the SQLite save.
 - [ ] Complete undo-to-unperformed, additional set insertion, notes, simple supersets and duration/distance with compatible contracts.
@@ -185,7 +188,13 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [x] Show measured load and fixed-load repetition records with source observations (PR22).
 - [x] Demonstrate the internal offline routine-to-history journey with expired credentials and restart (PR18/21 desktop/connected evidence).
 - [ ] Add versioned production admission, all-device upgrade/rollback policy and a verified-user release first-start path.
-- [ ] Add explicit sync-conflict resolution; inspection is insufficient.
+- [x] Show the two retained workout versions in [read-only conflict review](IMPLEMENTATION.md#2026-12-21---read-only-workout-conflict-review).
+- [x] Verify [Keep local workout resolution](IMPLEMENTATION.md#2026-12-26---connected-keep-local-verification) across SQLite, FastAPI and PostgreSQL, including contract-1 snapshot catch-up.
+- [x] Verify [Keep remote workout resolution](IMPLEMENTATION.md#2026-12-26---connected-keep-remote-verification) with explicit confirmation, acknowledgement-gated archival and contract-1 snapshot recovery.
+- [x] Implement the [Save both server command](API.md#workout-conflict-resolution) with an independent copy and contract-1 snapshot delivery.
+- [x] Implement the [Flutter Save both workflow](SYNC_PROTOCOL.md#conflicts-and-recovery) with an offline queue, authoritative snapshot and transactional conflict clearance.
+- [x] Verify [Save both end to end](IMPLEMENTATION.md#2026-12-26---connected-save-both-verification), including contract-1 recovery, retry, and rollback.
+- [x] Verify [foreground sync retries and ordered catch-up](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up) across interruption and restart.
 - [ ] Deliver account export/deletion and permanent workout deletion with qualified erasure-safe restoration.
 - [ ] Complete physical security/accessibility/performance, provider/operator, store/privacy, restore and controlled beta qualification.
 

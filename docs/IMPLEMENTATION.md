@@ -5,6 +5,26 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## 2026-12-20 - Field-specific correction validation
+
+PR #38 merged as `47bc719`. Before submitting a correction, the controller
+uses the reducer's validation of normalized performance and the correction
+reason. The sheet reveals the error beside load, reps, effort or reason and
+clears it when the affected value is edited. Valid submissions still use
+the repository's reviewed-observation check and existing command validation.
+
+Two [widget regressions](../apps/mobile/test/mobile_qualification_widget_test.dart)
+failed on the merged baseline. Tests cover a missing reason on keyboard Done
+at 320 logical pixels and 200% text, invalid loads and reps, invalid RIR,
+decimal commas, optional effort and one persisted retry after failure.
+[Domain tests](../apps/mobile/test/domain_test.dart) verify Unicode whitespace
+and reason length, and zero reps for failed attempts. The Windows focused
+suite passed 54 tests with zero skips. Analysis, formatting and independent
+review passed.
+
+The next qualification milestone is to run correction validation and retry
+with native keyboards and TalkBack or VoiceOver on physical devices.
+
 ## 2026-12-20 - Visible correction failure feedback
 
 PR #37 merged as `6f52ed2`. Correction submission failures now appear by
@@ -24,6 +44,24 @@ formatting and independent review passed.
 Physical keyboard and screen-reader qualification remain open. The next
 desktop candidate is field-specific feedback for invalid corrections such
 as a missing reason. That case currently shows the generic contract message.
+
+## 2026-12-21 - Reduced motion for workout dialogs and correction sheets
+
+The correction sheet and confirmations for discarding a correction, copying a
+draft, finishing a workout, and abandoning a workout now open and close without
+animation when Android Remove animations or iOS Reduce Motion is enabled.
+With the setting off, they use Flutter's default transitions.
+
+The [desktop regression](../apps/mobile/test/workout_editor_navigation_test.dart)
+found a 250 ms correction-sheet entrance on merged main `47bc719` with either
+simulated setting enabled. Tests cover both transition directions for each
+dialog and the sheet, and verify that cancelling or discarding leaves the
+workout and SQLite outbox unchanged. The focused Windows suite passed 47
+Flutter tests with zero skips. Analysis and formatting passed.
+
+Physical Android and iOS accessibility qualification remains open. Exercise
+these dialogs using the platform setting along with TalkBack or VoiceOver as
+part of the existing [device procedure](DEVICE_QUALIFICATION.md).
 
 ## 2026-12-20 - Correction save with the keyboard open
 
@@ -46,6 +84,123 @@ device discovery returned no devices, and signed iOS hardware is unavailable.
 The next independent desktop check is submission feedback visibility when a
 correction fails after the user scrolls away from the message.
 
+## 2026-12-26 - Connected Save both verification
+
+The [connected workout resolution harness](../services/api/tests/test_workout_resolution_connected.py)
+exercises Save both and the Keep local and Keep remote regressions against
+loopback FastAPI, PostgreSQL 18.7 under the restricted runtime role, and
+file-backed Flutter SQLite on Windows. All 12 connected cases passed with
+zero skips, four per resolution action. The machine report and source hashes
+are in `.tools/connected-http-results/c49a67db14af414898bca73eb2287b34`.
+
+The real conflict review verifies confirmation and cancellation after concurrent
+edits. The offline queue survives reopen with the same copied workout ID and
+request bytes. The contract-1 peer bootstraps through the existing endpoints,
+finds exactly one additional workout, and receives a subsequent ordinary
+command through pull. The original remote workout retains its identity,
+revision and values. The copy retains the local workout values, exercise
+definitions and observation relationships under distinct workout, exercise and
+set IDs.
+
+The fault case discards a real committed HTTP response, interrupts copy
+snapshot activation and then interrupts conflict clearance. The failed
+activation leaves the old cursor and original workout intact. Failed clearance
+leaves the original local workout and draft intact, with no partial archive.
+Identical retries receive the same receipt and complete one copy and one
+archive. Separate stale revision and generation cases retain the pending edit
+and draft without creating a copy.
+
+Save both leaves the original revision unchanged. The integration run exposed
+a same-revision feed shadow that differed from the authoritative snapshot.
+Snapshot activation now refreshes that shadow while the pending resolution
+protects the working branch. This qualification uses synthetic signed accounts.
+Hosted restore, physical devices and provider readiness remain open.
+
+## 2026-12-26 - Connected Keep remote verification
+
+The [connected workout resolution harness](../services/api/tests/test_workout_resolution_connected.py)
+ran eight Flutter cases against loopback FastAPI, PostgreSQL 18.7 with the
+restricted runtime role, and file-backed SQLite on Windows. All four Keep
+remote and four Keep local cases passed with zero skips. The harness records
+machine output and source hashes under `.tools/connected-http-results/`. This
+run recorded evidence in `53a37736301640cf89fc84955ff5a539`.
+
+Concurrent edits created the conflict. The real review screen required
+confirmation and queued nothing on Cancel. After confirmation with sync paused,
+the local workout and draft stayed intact across a file reopen. An accepted
+server receipt installed the remote workout and archived the local draft and
+frozen journal. A second case discarded a committed HTTP response, attempted
+installation after an identical retry, and injected SQLite failure at the
+final conflict-clear write. The archive, workout and draft changes rolled back
+together. A further identical retry received the same duplicate receipt and
+completed installation.
+
+Stale revision and feed generation receipts preserved the working branch,
+draft and frozen journal. A contract-1 peer bootstrapped through the existing
+snapshot endpoints and pulled a subsequent ordinary workout edit. Both
+installations converged on the chosen workout revision and set data.
+
+The real API exposed a representation difference between the reviewed shadow
+from incremental pull and the post-resolution snapshot. Keep remote now
+downloads the authoritative accepted snapshot into the shadow before the
+acknowledgement transaction clears the conflict. These checks use synthetic
+signed accounts and leave hosted restore and physical-device qualification open.
+
+## 2026-12-26 - Connected Keep local verification
+
+The [Keep local connected suite](../apps/mobile/test/workout_resolution_connected_http_test.dart)
+passed all four cases with zero skips using Flutter 3.47.7 on Windows,
+file-backed SQLite, loopback FastAPI and PostgreSQL 18.7 with the restricted
+test runtime role. The [Python harness](../services/api/tests/test_workout_resolution_connected.py)
+runs with `DM_RUN_CONNECTED=1` and records the machine report and source hashes
+under `.tools/connected-http-results/`. This run recorded evidence in
+`8735e3fdeed04ae88f25996c01401bda`.
+
+Two installations produced a conflict through concurrent edits. The resolving
+installation queued Keep local offline, reopened the SQLite file and cleared
+the conflict after receiving the real server acknowledgement. One case
+discarded the delivered response after the server committed. The reopened
+client sent identical request bytes, received the original receipt with
+`duplicate` status and converged at the same revision. The old contract-1
+cursor required bootstrap. Its existing snapshot and pull endpoints then
+delivered the resolved workout and a subsequent ordinary workout edit.
+
+Separate stale-revision and generation-change cases received real server
+rejections and preserved the local workout and its frozen journal bytes. The
+generation case uses a loopback-only test control that changes the actual
+PostgreSQL feed generation. The run uses synthetic signed credentials and does
+not qualify hosted restore or physical-device behavior.
+
+The initial run found that the resolving client omitted a nullable observation
+field that snapshot clients received. Acknowledgement now materializes the same
+projection defaults as the server snapshot while preserving frozen request
+bytes. Both convergence cases compare the resulting exercise and set data.
+
+## 2026-12-21 - Read-only workout conflict review
+
+On main `47bc719`, conflicted workouts displayed a sync warning. The warning
+now links to a comparison of the device workout and the last downloaded cloud
+version. It identifies differing sets by their stable IDs and displays both
+outcomes and original units. The comparison is available offline and describes
+an unavailable cloud version when there is no shadow.
+
+The owner-guarded SQLite read takes both versions from one transaction.
+[Repository tests](../apps/mobile/test/workout_conflict_repository_test.dart)
+check reopen, frozen outbox bytes, access after sign-out and retirement, and
+missing cloud data. A [widget test](../apps/mobile/test/workout_conflict_review_test.dart)
+compares two device branches at 320 logical pixels and 200% text without
+network requests or writes, and verifies that retirement hides the values.
+The Windows six-file suite passed 44 tests. The final focused rerun passed
+all three new tests after the navigation guard. Both runs had zero skips.
+Analysis, formatting and independent review passed.
+
+History marks completed workouts whose sync conflicts need review. The
+[offline widget journey](../apps/mobile/test/workout_conflict_review_test.dart)
+opens the marked workout from History and compares its two retained versions.
+
+Conflict inspection is available. Resolution still needs an approved policy
+for selecting or copying a branch.
+
 ## 2026-12-20 - Explicit set keyboard navigation
 
 PR #35 merged as `d1bef59`. In pending set entry and reviewed corrections,
@@ -65,6 +220,30 @@ Physical-device keyboard, screen-reader and one-handed logging qualification
 remains open. The next qualification step is to exercise load through Done
 with the native keyboard and screen reader on both supported platforms.
 
+## 2026-12-21 - Foreground sync retry and ordered catch-up
+
+On merged main `47bc719`, eight overlapping forced retries started eight
+extra cycles and a superseded credential cycle still requested identity.
+The coordinator now shares a drain, coalesces retries into one follow-up,
+and checks authorization before more requests or publishing final status.
+An already submitted write can settle with its original receipt.
+
+The client now waits for the last remote page before sending queued changes.
+In [file-backed regressions](../apps/mobile/test/sync_pull_order_test.dart),
+both workout and mixed feeds uploaded at cursor 103 with page 104 still
+unread on the baseline. The fix preserves the cursor and frozen correction
+across an offline restart, retains the conflicting versions, and eventually
+sends independent work. The connected lost-response regression also checks
+manual retry coalescing and the original PostgreSQL receipt.
+
+The Windows sync, recovery, auth and routine suite passed 171 tests before
+the final async status guards. A 50-test focused rerun passed with the guards.
+Five final boundary checks passed, including the stale authentication error
+that previously stopped the second pull turn. Windows runs had zero skips.
+Independent review passed. The next independent slice adds read-only workout
+conflict comparison. Explicit resolution still requires the policy in the
+[execution plan](MVP_EXECUTION_PLAN.md).
+
 ## 2026-12-19 - Quick repetition entry
 
 On merged main `d7be977`, entering repetitions required the keyboard. The set
@@ -79,6 +258,27 @@ at 200% text. Draft, workout, frozen outbox and timer behavior were checked
 with SQLite. The Windows focused suite passed 47 cases with zero skips.
 Analysis, formatting, documentation validation and independent review passed.
 Physical-device and performance qualification remain open.
+
+## 2026-12-21 - Keep known-stale workout commands off the wire
+
+On main `47bc719`, an unfrozen correction was still uploaded after a pull
+had installed a newer cloud version of its conflicted workout. The repository
+now marks that head conflicted before freezing it. It compares the original
+base or the accepted predecessor revision to the current downloaded shadow.
+Already frozen commands retain their exact replay path, including older
+pending data with missing attempt history.
+
+[Two-device SQLite regressions](../apps/mobile/test/reviewed_correction_sync_test.dart)
+check the unfrozen and frozen paths, unrelated uploads, the retained device
+and cloud values, and a file-backed restart. The late-receipt cases verify
+that a stale unfrozen successor retains its original bytes and predecessor
+even when the shadow is newer. The five-file Windows suite passed 153 tests
+with zero skips. Analysis, formatting and independent review passed.
+The connected two-device test also requires zero attempts for an unfrozen
+head that has a known stale base.
+
+Explicit conflict resolution still depends on the branch review and selection
+policy in the [execution plan](MVP_EXECUTION_PLAN.md).
 
 ## 2026-12-19 - Quick load entry
 

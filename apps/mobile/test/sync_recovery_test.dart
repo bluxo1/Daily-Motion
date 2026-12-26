@@ -93,6 +93,44 @@ void main() {
     return manifest;
   }
 
+  test(
+    'contract 1 snapshot preserves a pending branch after a feed cutoff',
+    () async {
+      final id = await repo.startFoundationWorkout();
+      await sync.synchronize(force: true);
+      await repo.commit(
+        id,
+        'record_set',
+        recordPayload((await repo.workout(id))!, reps: 7),
+      );
+      final frozen = (await repo.prepareHead(id))!;
+      final pending = jsonDecode(frozen) as Json;
+      final cloud = server.roots[id]!;
+      // Model a newer server revision published solely through the snapshot.
+      server.roots[id] = applyOperation(cloud, {
+        ...pending,
+        'mutation_id': repo.newId(),
+        'payload': recordPayload(cloud, reps: 9),
+      }, revision: 2)!;
+      server.minimumPosition = ++server.position;
+
+      await reopen();
+      await sync.synchronize(force: true);
+      final review = (await repo.workoutConflictReview(id))!;
+      expect(review.cloudRevision, 2);
+      expect(allSets(review.cloud!).first['observation']['actual']['reps'], 9);
+      expect(allSets(review.local).first['observation']['actual']['reps'], 7);
+      expect(await repo.pendingCount(), 1);
+      final row = await db
+          .customSelect(
+            "SELECT frozen_body, state FROM outbox WHERE state='conflict'",
+          )
+          .getSingle();
+      expect(row.read<String>('frozen_body'), frozen);
+      expect((await repo.syncMetadata())['position'], server.minimumPosition);
+    },
+  );
+
   test('bootstrap preserves a completed workout corrected to skipped after file restart', () async {
     final id = await repo.startFoundationWorkout();
     await expectLater(
@@ -377,6 +415,13 @@ void main() {
       'record_set',
       recordPayload((await repo.workout(id))!, index: 1, reps: 6),
     );
+    final queued =
+        (await db
+                .customSelect(
+                  'SELECT operation FROM outbox ORDER BY local_seq DESC LIMIT 1',
+                )
+                .getSingle())
+            .read<String>('operation');
     final remote = {
       ...op,
       'mutation_id': repo.newId(),
@@ -395,7 +440,19 @@ void main() {
       requestedCursor: meta['cursor'] as String?,
     );
     await repo.installAcknowledgements(response, [op['mutation_id'] as String]);
-    expect(jsonDecode((await repo.prepareHead(id))!)['expected_revision'], 2);
+    expect(await repo.prepareHead(id), isNull);
+    final successor = await db
+        .customSelect(
+          'SELECT s.operation,s.state,s.frozen_body,s.predecessor_id,p.accepted_revision '
+          'FROM outbox s JOIN outbox p ON p.mutation_id=s.predecessor_id '
+          'ORDER BY s.local_seq DESC LIMIT 1',
+        )
+        .getSingle();
+    expect(successor.read<String>('operation'), queued);
+    expect(successor.read<String>('predecessor_id'), op['mutation_id']);
+    expect(successor.read<String>('state'), 'conflict');
+    expect(successor.readNullable<String>('frozen_body'), isNull);
+    expect(successor.read<int>('accepted_revision'), 2);
     expect(
       (await db.customSelect('SELECT revision FROM shadows').getSingle())
           .read<int>('revision'),

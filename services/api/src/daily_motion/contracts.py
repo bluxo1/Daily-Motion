@@ -308,6 +308,11 @@ class AcceptedResult(StrictModel):
     accepted_at: UtcInstant
 
 
+class SaveBothAcceptedResult(AcceptedResult):
+    copied_workout_id: UUID
+    copied_revision: Literal[1]
+
+
 class ConflictResult(StrictModel):
     mutation_id: UUID
     aggregate_id: UUID
@@ -375,6 +380,46 @@ class RootProjection(StrictModel):
     started_at: UtcInstant
     ended_at: UtcInstant | None
     exercises: Annotated[list[ProjectedExercise], Field(min_length=1, max_length=50)]
+
+
+class WorkoutResolutionBase(StrictModel):
+    mutation_id: UUID
+    expected_generation: UUID
+    expected_revision: Annotated[int, Field(strict=True, ge=1, le=2**63 - 2)]
+
+
+class LocalBranchResolution(WorkoutResolutionBase):
+    local: RootProjection
+
+
+class KeepLocalResolution(LocalBranchResolution):
+    command: Literal["keep_local"]
+
+
+class SaveBothResolution(LocalBranchResolution):
+    command: Literal["save_both"]
+    copied_workout_id: UUID
+
+
+class KeepRemoteResolution(WorkoutResolutionBase):
+    command: Literal["keep_remote"]
+    aggregate_id: UUID
+    confirmed: Literal[True]
+
+    @field_validator("confirmed", mode="before")
+    @classmethod
+    def require_confirmation(cls, value: Any) -> Any:
+        if value is not True:
+            raise ValueError("Keep remote requires explicit confirmation")
+        return value
+
+
+WorkoutResolution = Annotated[
+    KeepLocalResolution | KeepRemoteResolution | SaveBothResolution, Field(discriminator="command")
+]
+
+
+WorkoutResolutionResult = SaveBothAcceptedResult | MutationResult
 
 
 class BootstrapRequest(StrictModel):

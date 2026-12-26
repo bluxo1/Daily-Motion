@@ -8,6 +8,7 @@ typedef Json = Map<String, dynamic>;
 
 const commandByteLimit = transportCommandLimit;
 const _maxReps = 999;
+const correctionReasonLimit = 240;
 
 int? steppedReps(String text, int step) {
   final input = text.trim();
@@ -54,19 +55,23 @@ bool isUtcInstant(Object? value) {
   ).asMap().entries.every((e) => e.value == parts[e.key]);
 }
 
+enum SetEntryField { load, reps, effort, reason }
+
 class WorkoutValidation implements Exception {
   final String message;
-  const WorkoutValidation(this.message);
+  final SetEntryField? field;
+  const WorkoutValidation(this.message, {this.field});
   @override
   String toString() => message;
 }
 
-void require(bool valid, String message) {
-  if (!valid) throw WorkoutValidation(message);
+void require(bool valid, String message, {SetEntryField? field}) {
+  if (!valid) throw WorkoutValidation(message, field: field);
 }
 
 final _decimal = RegExp(r'^(0|[1-9]\d{0,6})(\.\d{1,6})?$');
 final _loadScale = BigInt.from(1000000);
+final _nonblankCorrectionReason = RegExp(transportNonblankReasonPattern);
 const loadStepByUnit = {'kg': '2.5', 'lb': '5'};
 
 /// Exact value of a validated wire decimal, in millionths of its original unit.
@@ -194,6 +199,7 @@ void validateLoad(Json load, String basis) {
   require(
     load['value'] is String && _decimal.hasMatch(load['value']),
     'Enter a non-negative decimal load.',
+    field: SetEntryField.load,
   );
   require(['kg', 'lb'].contains(load['unit']), 'Choose kg or lb.');
   require(load['basis'] == basis, 'Load must follow the exercise convention.');
@@ -216,10 +222,12 @@ void validateObservation(Json payload, Json exercise) {
   require(
     reps is int && reps >= 0 && reps <= _maxReps,
     'Enter whole reps from 0 to 999.',
+    field: SetEntryField.reps,
   );
   require(
     status == 'failed' || reps > 0,
     'Zero reps requires an explicit failed attempt.',
+    field: SetEntryField.reps,
   );
   require(
     actual['rep_convention'] == exercise['rep_convention'],
@@ -238,6 +246,7 @@ void validateObservation(Json payload, Json exercise) {
     require(
       effort['value'] is String && _decimal.hasMatch(effort['value']),
       'Enter a valid effort.',
+      field: SetEntryField.effort,
     );
     final value = double.parse(effort['value'] as String);
     require(
@@ -254,8 +263,23 @@ void validateObservation(Json payload, Json exercise) {
               value <= 10 &&
               value * 2 == (value * 2).roundToDouble()),
       'RIR uses whole values 0–10; RPE uses half steps 1–10.',
+      field: SetEntryField.effort,
     );
   }
+}
+
+void validateCorrectionReason(Object? reason) {
+  if (reason is! String || !_nonblankCorrectionReason.hasMatch(reason)) {
+    throw const WorkoutValidation(
+      'Give a correction reason.',
+      field: SetEntryField.reason,
+    );
+  }
+  require(
+    reason.runes.length <= correctionReasonLimit,
+    'Use $correctionReasonLimit characters or fewer for the correction reason.',
+    field: SetEntryField.reason,
+  );
 }
 
 /// The Phase 0 reducer changes performed observations without changing prescriptions.
@@ -425,13 +449,7 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
         );
       } else {
         require(original != null, 'Only recorded sets can be corrected.');
-        final reason = payload['correction_reason'];
-        require(
-          reason is String &&
-              RegExp(transportNonblankReasonPattern).hasMatch(reason) &&
-              reason.runes.length <= 240,
-          'Give a correction reason.',
-        );
+        validateCorrectionReason(payload['correction_reason']);
         require(
           payload['completion_seq'] == original!['completion_seq'],
           'Corrections preserve logged order.',

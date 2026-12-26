@@ -8860,6 +8860,494 @@ class EntryPreferencesCompanion extends UpdateCompanion<EntryPreference> {
   }
 }
 
+class WorkoutResolutions extends Table
+    with TableInfo<WorkoutResolutions, WorkoutResolution> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  WorkoutResolutions(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _mutationIdMeta = const VerificationMeta(
+    'mutationId',
+  );
+  late final GeneratedColumn<String> mutationId = GeneratedColumn<String>(
+    'mutation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL REFERENCES sessions(id)ON DELETE CASCADE',
+  );
+  static const VerificationMeta _requestBodyMeta = const VerificationMeta(
+    'requestBody',
+  );
+  late final GeneratedColumn<String> requestBody = GeneratedColumn<String>(
+    'request_body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _localSeqMeta = const VerificationMeta(
+    'localSeq',
+  );
+  late final GeneratedColumn<int> localSeq = GeneratedColumn<int>(
+    'local_seq',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _stateMeta = const VerificationMeta('state');
+  late final GeneratedColumn<String> state = GeneratedColumn<String>(
+    'state',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL CHECK (state IN (\'pending\', \'accepted\', \'failed\'))',
+  );
+  static const VerificationMeta _archivedOutboxMeta = const VerificationMeta(
+    'archivedOutbox',
+  );
+  late final GeneratedColumn<String> archivedOutbox = GeneratedColumn<String>(
+    'archived_outbox',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _errorCodeMeta = const VerificationMeta(
+    'errorCode',
+  );
+  late final GeneratedColumn<String> errorCode = GeneratedColumn<String>(
+    'error_code',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    mutationId,
+    sessionId,
+    requestBody,
+    localSeq,
+    state,
+    archivedOutbox,
+    errorCode,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'workout_resolutions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WorkoutResolution> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('mutation_id')) {
+      context.handle(
+        _mutationIdMeta,
+        mutationId.isAcceptableOrUnknown(data['mutation_id']!, _mutationIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mutationIdMeta);
+    }
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('request_body')) {
+      context.handle(
+        _requestBodyMeta,
+        requestBody.isAcceptableOrUnknown(
+          data['request_body']!,
+          _requestBodyMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_requestBodyMeta);
+    }
+    if (data.containsKey('local_seq')) {
+      context.handle(
+        _localSeqMeta,
+        localSeq.isAcceptableOrUnknown(data['local_seq']!, _localSeqMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_localSeqMeta);
+    }
+    if (data.containsKey('state')) {
+      context.handle(
+        _stateMeta,
+        state.isAcceptableOrUnknown(data['state']!, _stateMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_stateMeta);
+    }
+    if (data.containsKey('archived_outbox')) {
+      context.handle(
+        _archivedOutboxMeta,
+        archivedOutbox.isAcceptableOrUnknown(
+          data['archived_outbox']!,
+          _archivedOutboxMeta,
+        ),
+      );
+    }
+    if (data.containsKey('error_code')) {
+      context.handle(
+        _errorCodeMeta,
+        errorCode.isAcceptableOrUnknown(data['error_code']!, _errorCodeMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {mutationId};
+  @override
+  WorkoutResolution map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WorkoutResolution(
+      mutationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mutation_id'],
+      )!,
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      requestBody: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}request_body'],
+      )!,
+      localSeq: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}local_seq'],
+      )!,
+      state: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}state'],
+      )!,
+      archivedOutbox: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}archived_outbox'],
+      ),
+      errorCode: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}error_code'],
+      ),
+    );
+  }
+
+  @override
+  WorkoutResolutions createAlias(String alias) {
+    return WorkoutResolutions(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class WorkoutResolution extends DataClass
+    implements Insertable<WorkoutResolution> {
+  final String mutationId;
+  final String sessionId;
+  final String requestBody;
+  final int localSeq;
+  final String state;
+  final String? archivedOutbox;
+  final String? errorCode;
+  const WorkoutResolution({
+    required this.mutationId,
+    required this.sessionId,
+    required this.requestBody,
+    required this.localSeq,
+    required this.state,
+    this.archivedOutbox,
+    this.errorCode,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['mutation_id'] = Variable<String>(mutationId);
+    map['session_id'] = Variable<String>(sessionId);
+    map['request_body'] = Variable<String>(requestBody);
+    map['local_seq'] = Variable<int>(localSeq);
+    map['state'] = Variable<String>(state);
+    if (!nullToAbsent || archivedOutbox != null) {
+      map['archived_outbox'] = Variable<String>(archivedOutbox);
+    }
+    if (!nullToAbsent || errorCode != null) {
+      map['error_code'] = Variable<String>(errorCode);
+    }
+    return map;
+  }
+
+  WorkoutResolutionsCompanion toCompanion(bool nullToAbsent) {
+    return WorkoutResolutionsCompanion(
+      mutationId: Value(mutationId),
+      sessionId: Value(sessionId),
+      requestBody: Value(requestBody),
+      localSeq: Value(localSeq),
+      state: Value(state),
+      archivedOutbox: archivedOutbox == null && nullToAbsent
+          ? const Value.absent()
+          : Value(archivedOutbox),
+      errorCode: errorCode == null && nullToAbsent
+          ? const Value.absent()
+          : Value(errorCode),
+    );
+  }
+
+  factory WorkoutResolution.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WorkoutResolution(
+      mutationId: serializer.fromJson<String>(json['mutation_id']),
+      sessionId: serializer.fromJson<String>(json['session_id']),
+      requestBody: serializer.fromJson<String>(json['request_body']),
+      localSeq: serializer.fromJson<int>(json['local_seq']),
+      state: serializer.fromJson<String>(json['state']),
+      archivedOutbox: serializer.fromJson<String?>(json['archived_outbox']),
+      errorCode: serializer.fromJson<String?>(json['error_code']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'mutation_id': serializer.toJson<String>(mutationId),
+      'session_id': serializer.toJson<String>(sessionId),
+      'request_body': serializer.toJson<String>(requestBody),
+      'local_seq': serializer.toJson<int>(localSeq),
+      'state': serializer.toJson<String>(state),
+      'archived_outbox': serializer.toJson<String?>(archivedOutbox),
+      'error_code': serializer.toJson<String?>(errorCode),
+    };
+  }
+
+  WorkoutResolution copyWith({
+    String? mutationId,
+    String? sessionId,
+    String? requestBody,
+    int? localSeq,
+    String? state,
+    Value<String?> archivedOutbox = const Value.absent(),
+    Value<String?> errorCode = const Value.absent(),
+  }) => WorkoutResolution(
+    mutationId: mutationId ?? this.mutationId,
+    sessionId: sessionId ?? this.sessionId,
+    requestBody: requestBody ?? this.requestBody,
+    localSeq: localSeq ?? this.localSeq,
+    state: state ?? this.state,
+    archivedOutbox: archivedOutbox.present
+        ? archivedOutbox.value
+        : this.archivedOutbox,
+    errorCode: errorCode.present ? errorCode.value : this.errorCode,
+  );
+  WorkoutResolution copyWithCompanion(WorkoutResolutionsCompanion data) {
+    return WorkoutResolution(
+      mutationId: data.mutationId.present
+          ? data.mutationId.value
+          : this.mutationId,
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      requestBody: data.requestBody.present
+          ? data.requestBody.value
+          : this.requestBody,
+      localSeq: data.localSeq.present ? data.localSeq.value : this.localSeq,
+      state: data.state.present ? data.state.value : this.state,
+      archivedOutbox: data.archivedOutbox.present
+          ? data.archivedOutbox.value
+          : this.archivedOutbox,
+      errorCode: data.errorCode.present ? data.errorCode.value : this.errorCode,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorkoutResolution(')
+          ..write('mutationId: $mutationId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('requestBody: $requestBody, ')
+          ..write('localSeq: $localSeq, ')
+          ..write('state: $state, ')
+          ..write('archivedOutbox: $archivedOutbox, ')
+          ..write('errorCode: $errorCode')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    mutationId,
+    sessionId,
+    requestBody,
+    localSeq,
+    state,
+    archivedOutbox,
+    errorCode,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WorkoutResolution &&
+          other.mutationId == this.mutationId &&
+          other.sessionId == this.sessionId &&
+          other.requestBody == this.requestBody &&
+          other.localSeq == this.localSeq &&
+          other.state == this.state &&
+          other.archivedOutbox == this.archivedOutbox &&
+          other.errorCode == this.errorCode);
+}
+
+class WorkoutResolutionsCompanion extends UpdateCompanion<WorkoutResolution> {
+  final Value<String> mutationId;
+  final Value<String> sessionId;
+  final Value<String> requestBody;
+  final Value<int> localSeq;
+  final Value<String> state;
+  final Value<String?> archivedOutbox;
+  final Value<String?> errorCode;
+  final Value<int> rowid;
+  const WorkoutResolutionsCompanion({
+    this.mutationId = const Value.absent(),
+    this.sessionId = const Value.absent(),
+    this.requestBody = const Value.absent(),
+    this.localSeq = const Value.absent(),
+    this.state = const Value.absent(),
+    this.archivedOutbox = const Value.absent(),
+    this.errorCode = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WorkoutResolutionsCompanion.insert({
+    required String mutationId,
+    required String sessionId,
+    required String requestBody,
+    required int localSeq,
+    required String state,
+    this.archivedOutbox = const Value.absent(),
+    this.errorCode = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : mutationId = Value(mutationId),
+       sessionId = Value(sessionId),
+       requestBody = Value(requestBody),
+       localSeq = Value(localSeq),
+       state = Value(state);
+  static Insertable<WorkoutResolution> custom({
+    Expression<String>? mutationId,
+    Expression<String>? sessionId,
+    Expression<String>? requestBody,
+    Expression<int>? localSeq,
+    Expression<String>? state,
+    Expression<String>? archivedOutbox,
+    Expression<String>? errorCode,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (mutationId != null) 'mutation_id': mutationId,
+      if (sessionId != null) 'session_id': sessionId,
+      if (requestBody != null) 'request_body': requestBody,
+      if (localSeq != null) 'local_seq': localSeq,
+      if (state != null) 'state': state,
+      if (archivedOutbox != null) 'archived_outbox': archivedOutbox,
+      if (errorCode != null) 'error_code': errorCode,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WorkoutResolutionsCompanion copyWith({
+    Value<String>? mutationId,
+    Value<String>? sessionId,
+    Value<String>? requestBody,
+    Value<int>? localSeq,
+    Value<String>? state,
+    Value<String?>? archivedOutbox,
+    Value<String?>? errorCode,
+    Value<int>? rowid,
+  }) {
+    return WorkoutResolutionsCompanion(
+      mutationId: mutationId ?? this.mutationId,
+      sessionId: sessionId ?? this.sessionId,
+      requestBody: requestBody ?? this.requestBody,
+      localSeq: localSeq ?? this.localSeq,
+      state: state ?? this.state,
+      archivedOutbox: archivedOutbox ?? this.archivedOutbox,
+      errorCode: errorCode ?? this.errorCode,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (mutationId.present) {
+      map['mutation_id'] = Variable<String>(mutationId.value);
+    }
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (requestBody.present) {
+      map['request_body'] = Variable<String>(requestBody.value);
+    }
+    if (localSeq.present) {
+      map['local_seq'] = Variable<int>(localSeq.value);
+    }
+    if (state.present) {
+      map['state'] = Variable<String>(state.value);
+    }
+    if (archivedOutbox.present) {
+      map['archived_outbox'] = Variable<String>(archivedOutbox.value);
+    }
+    if (errorCode.present) {
+      map['error_code'] = Variable<String>(errorCode.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorkoutResolutionsCompanion(')
+          ..write('mutationId: $mutationId, ')
+          ..write('sessionId: $sessionId, ')
+          ..write('requestBody: $requestBody, ')
+          ..write('localSeq: $localSeq, ')
+          ..write('state: $state, ')
+          ..write('archivedOutbox: $archivedOutbox, ')
+          ..write('errorCode: $errorCode, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$TrainingDatabase extends GeneratedDatabase {
   _$TrainingDatabase(QueryExecutor e) : super(e);
   $TrainingDatabaseManager get managers => $TrainingDatabaseManager(this);
@@ -8900,6 +9388,7 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
   late final RoutineCloudTemplates routineCloudTemplates =
       RoutineCloudTemplates(this);
   late final EntryPreferences entryPreferences = EntryPreferences(this);
+  late final WorkoutResolutions workoutResolutions = WorkoutResolutions(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -8931,6 +9420,7 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
     routineMutations,
     routineCloudTemplates,
     entryPreferences,
+    workoutResolutions,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -9010,6 +9500,13 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('entry_preferences', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sessions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('workout_resolutions', kind: UpdateKind.delete)],
     ),
   ]);
 }
@@ -9602,6 +10099,27 @@ final class $SessionsReferences
       manager.$state.copyWith(prefetchedData: cache),
     );
   }
+
+  static MultiTypedResultKey<WorkoutResolutions, List<WorkoutResolution>>
+  _workoutResolutionsRefsTable(_$TrainingDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.workoutResolutions,
+        aliasName: 'sessions__id__workout_resolutions__session_id',
+      );
+
+  $WorkoutResolutionsProcessedTableManager get workoutResolutionsRefs {
+    final manager = $WorkoutResolutionsTableManager(
+      $_db,
+      $_db.workoutResolutions,
+    ).filter((f) => f.sessionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _workoutResolutionsRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
 }
 
 class $SessionsFilterComposer extends Composer<_$TrainingDatabase, Sessions> {
@@ -9703,6 +10221,31 @@ class $SessionsFilterComposer extends Composer<_$TrainingDatabase, Sessions> {
           }) => $RestTimersFilterComposer(
             $db: $db,
             $table: $db.restTimers,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> workoutResolutionsRefs(
+    Expression<bool> Function($WorkoutResolutionsFilterComposer f) f,
+  ) {
+    final $WorkoutResolutionsFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.workoutResolutions,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $WorkoutResolutionsFilterComposer(
+            $db: $db,
+            $table: $db.workoutResolutions,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -9849,6 +10392,31 @@ class $SessionsAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> workoutResolutionsRefs<T extends Object>(
+    Expression<T> Function($WorkoutResolutionsAnnotationComposer a) f,
+  ) {
+    final $WorkoutResolutionsAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.workoutResolutions,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $WorkoutResolutionsAnnotationComposer(
+            $db: $db,
+            $table: $db.workoutResolutions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
 }
 
 class $SessionsTableManager
@@ -9868,6 +10436,7 @@ class $SessionsTableManager
             bool exercisesRefs,
             bool localObservationsRefs,
             bool restTimersRefs,
+            bool workoutResolutionsRefs,
           })
         > {
   $SessionsTableManager(_$TrainingDatabase db, Sessions table)
@@ -9926,6 +10495,7 @@ class $SessionsTableManager
                 exercisesRefs = false,
                 localObservationsRefs = false,
                 restTimersRefs = false,
+                workoutResolutionsRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -9933,6 +10503,7 @@ class $SessionsTableManager
                     if (exercisesRefs) db.exercises,
                     if (localObservationsRefs) db.localObservations,
                     if (restTimersRefs) db.restTimers,
+                    if (workoutResolutionsRefs) db.workoutResolutions,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -9983,6 +10554,26 @@ class $SessionsTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (workoutResolutionsRefs)
+                        await $_getPrefetchedData<
+                          Session,
+                          Sessions,
+                          WorkoutResolution
+                        >(
+                          currentTable: table,
+                          referencedTable: $SessionsReferences
+                              ._workoutResolutionsRefsTable(db),
+                          managerFromTypedResult: (p0) => $SessionsReferences(
+                            db,
+                            table,
+                            p0,
+                          ).workoutResolutionsRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.sessionId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -10007,6 +10598,7 @@ typedef $SessionsProcessedTableManager =
         bool exercisesRefs,
         bool localObservationsRefs,
         bool restTimersRefs,
+        bool workoutResolutionsRefs,
       })
     >;
 typedef $ExercisesCreateCompanionBuilder = ExercisesCompanion Function({
@@ -15565,6 +16157,372 @@ typedef $EntryPreferencesProcessedTableManager =
       EntryPreference,
       PrefetchHooks Function({bool ownerId})
     >;
+typedef $WorkoutResolutionsCreateCompanionBuilder =
+    WorkoutResolutionsCompanion Function({
+      required String mutationId,
+      required String sessionId,
+      required String requestBody,
+      required int localSeq,
+      required String state,
+      Value<String?> archivedOutbox,
+      Value<String?> errorCode,
+      Value<int> rowid,
+    });
+typedef $WorkoutResolutionsUpdateCompanionBuilder =
+    WorkoutResolutionsCompanion Function({
+      Value<String> mutationId,
+      Value<String> sessionId,
+      Value<String> requestBody,
+      Value<int> localSeq,
+      Value<String> state,
+      Value<String?> archivedOutbox,
+      Value<String?> errorCode,
+      Value<int> rowid,
+    });
+
+final class $WorkoutResolutionsReferences
+    extends
+        BaseReferences<
+          _$TrainingDatabase,
+          WorkoutResolutions,
+          WorkoutResolution
+        > {
+  $WorkoutResolutionsReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static Sessions _sessionIdTable(_$TrainingDatabase db) =>
+      db.sessions.createAlias('workout_resolutions__session_id__sessions__id');
+
+  $SessionsProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $SessionsTableManager(
+      $_db,
+      $_db.sessions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $WorkoutResolutionsFilterComposer
+    extends Composer<_$TrainingDatabase, WorkoutResolutions> {
+  $WorkoutResolutionsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get mutationId => $composableBuilder(
+    column: $table.mutationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get requestBody => $composableBuilder(
+    column: $table.requestBody,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get localSeq => $composableBuilder(
+    column: $table.localSeq,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get archivedOutbox => $composableBuilder(
+    column: $table.archivedOutbox,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get errorCode => $composableBuilder(
+    column: $table.errorCode,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $SessionsFilterComposer get sessionId {
+    final $SessionsFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $SessionsFilterComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $WorkoutResolutionsOrderingComposer
+    extends Composer<_$TrainingDatabase, WorkoutResolutions> {
+  $WorkoutResolutionsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get mutationId => $composableBuilder(
+    column: $table.mutationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get requestBody => $composableBuilder(
+    column: $table.requestBody,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get localSeq => $composableBuilder(
+    column: $table.localSeq,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get state => $composableBuilder(
+    column: $table.state,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get archivedOutbox => $composableBuilder(
+    column: $table.archivedOutbox,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get errorCode => $composableBuilder(
+    column: $table.errorCode,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $SessionsOrderingComposer get sessionId {
+    final $SessionsOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $SessionsOrderingComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $WorkoutResolutionsAnnotationComposer
+    extends Composer<_$TrainingDatabase, WorkoutResolutions> {
+  $WorkoutResolutionsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get mutationId => $composableBuilder(
+    column: $table.mutationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get requestBody => $composableBuilder(
+    column: $table.requestBody,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get localSeq =>
+      $composableBuilder(column: $table.localSeq, builder: (column) => column);
+
+  GeneratedColumn<String> get state =>
+      $composableBuilder(column: $table.state, builder: (column) => column);
+
+  GeneratedColumn<String> get archivedOutbox => $composableBuilder(
+    column: $table.archivedOutbox,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get errorCode =>
+      $composableBuilder(column: $table.errorCode, builder: (column) => column);
+
+  $SessionsAnnotationComposer get sessionId {
+    final $SessionsAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $SessionsAnnotationComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $WorkoutResolutionsTableManager
+    extends
+        RootTableManager<
+          _$TrainingDatabase,
+          WorkoutResolutions,
+          WorkoutResolution,
+          $WorkoutResolutionsFilterComposer,
+          $WorkoutResolutionsOrderingComposer,
+          $WorkoutResolutionsAnnotationComposer,
+          $WorkoutResolutionsCreateCompanionBuilder,
+          $WorkoutResolutionsUpdateCompanionBuilder,
+          (WorkoutResolution, $WorkoutResolutionsReferences),
+          WorkoutResolution,
+          PrefetchHooks Function({bool sessionId})
+        > {
+  $WorkoutResolutionsTableManager(
+    _$TrainingDatabase db,
+    WorkoutResolutions table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $WorkoutResolutionsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $WorkoutResolutionsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $WorkoutResolutionsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> mutationId = const Value.absent(),
+                Value<String> sessionId = const Value.absent(),
+                Value<String> requestBody = const Value.absent(),
+                Value<int> localSeq = const Value.absent(),
+                Value<String> state = const Value.absent(),
+                Value<String?> archivedOutbox = const Value.absent(),
+                Value<String?> errorCode = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WorkoutResolutionsCompanion(
+                mutationId: mutationId,
+                sessionId: sessionId,
+                requestBody: requestBody,
+                localSeq: localSeq,
+                state: state,
+                archivedOutbox: archivedOutbox,
+                errorCode: errorCode,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String mutationId,
+                required String sessionId,
+                required String requestBody,
+                required int localSeq,
+                required String state,
+                Value<String?> archivedOutbox = const Value.absent(),
+                Value<String?> errorCode = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WorkoutResolutionsCompanion.insert(
+                mutationId: mutationId,
+                sessionId: sessionId,
+                requestBody: requestBody,
+                localSeq: localSeq,
+                state: state,
+                archivedOutbox: archivedOutbox,
+                errorCode: errorCode,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<WorkoutResolutions, WorkoutResolution>(table),
+                  $WorkoutResolutionsReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $WorkoutResolutionsReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $WorkoutResolutionsReferences
+                            ._sessionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $WorkoutResolutionsProcessedTableManager =
+    ProcessedTableManager<
+      _$TrainingDatabase,
+      WorkoutResolutions,
+      WorkoutResolution,
+      $WorkoutResolutionsFilterComposer,
+      $WorkoutResolutionsOrderingComposer,
+      $WorkoutResolutionsAnnotationComposer,
+      $WorkoutResolutionsCreateCompanionBuilder,
+      $WorkoutResolutionsUpdateCompanionBuilder,
+      (WorkoutResolution, $WorkoutResolutionsReferences),
+      WorkoutResolution,
+      PrefetchHooks Function({bool sessionId})
+    >;
 
 class $TrainingDatabaseManager {
   final _$TrainingDatabase _db;
@@ -15615,4 +16573,6 @@ class $TrainingDatabaseManager {
       $RoutineCloudTemplatesTableManager(_db, _db.routineCloudTemplates);
   $EntryPreferencesTableManager get entryPreferences =>
       $EntryPreferencesTableManager(_db, _db.entryPreferences);
+  $WorkoutResolutionsTableManager get workoutResolutions =>
+      $WorkoutResolutionsTableManager(_db, _db.workoutResolutions);
 }

@@ -24,7 +24,7 @@ class InterruptedVersionDatabase extends TrainingDatabase {
   InterruptedVersionDatabase(File file) : super(NativeDatabase(file));
   @override
   Future<void> customStatement(String statement, [List<Object?>? args]) async {
-    if (statement == 'PRAGMA user_version=8') {
+    if (statement == 'PRAGMA user_version=9') {
       final created = await customSelect(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='custom_exercise_definitions'",
       ).get();
@@ -161,7 +161,7 @@ void main() {
             .data
             .values
             .single,
-        8,
+        9,
       );
       final state = (await repo.workouts()).single;
       expect(state['status'], 'active');
@@ -190,6 +190,7 @@ void main() {
       await db.close();
     }
     final after = frozenRows(file);
+    expect(after.remove('workout_resolutions'), isEmpty);
     expect(after.remove('entry_preferences'), isEmpty);
     after
       ..remove('custom_exercise_definitions')
@@ -259,7 +260,9 @@ void main() {
       await recovery.initialize();
       expect(await recovery.pendingCount(), 1);
       expect(
-        (frozenRows(file)..remove('entry_preferences'))
+        (frozenRows(file)
+            ..remove('workout_resolutions')
+            ..remove('entry_preferences'))
           ..remove('custom_exercise_definitions')
           ..remove('routine_sync_state')
           ..remove('routine_cloud_templates')

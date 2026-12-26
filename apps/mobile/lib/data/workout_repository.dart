@@ -16,6 +16,7 @@ import '../sync/transport_limits.dart';
 import 'database.dart';
 
 part 'sync_repository.dart';
+part 'workout_resolution_repository.dart';
 part 'recovery_repository.dart';
 part 'routine_repository.dart';
 part 'routine_sync_repository.dart';
@@ -351,6 +352,12 @@ class WorkoutRepository {
             null,
         'This ID has been permanently retired.',
       );
+      if ((await _latestWorkoutResolution(id))?.read<String>('state') ==
+          'pending') {
+        throw const WorkoutValidation(
+          'This workout is waiting for a resolution to sync. Your edits can be saved after it finishes.',
+        );
+      }
       final previous = await _read(id);
       if (reviewedObservation != null) {
         final current = previous == null
@@ -716,15 +723,21 @@ class WorkoutRepository {
   /// Freezing precedes HTTP. A dependent uses its own predecessor receipt, even after newer pulls.
   Future<String?> prepareHead(String id) => db.transaction(() async {
     await _guard();
+    final resolution = await _latestWorkoutResolution(id);
+    if (resolution != null && resolution.read<String>('state') != 'accepted') {
+      return null;
+    }
     // The local-only marker survives further logging, including on a phone
     // that originally downloaded this root and has no historical outbox rows.
-    final restored = await db
+    final session = await db
         .customSelect(
-          "SELECT id FROM sessions WHERE id=? AND json_extract(metadata,'\$._restore_conflict')=1",
+          "SELECT s.has_conflict,json_extract(s.metadata,'\$._restore_conflict') AS restore_conflict,"
+          'h.revision AS cloud_revision FROM sessions s '
+          'LEFT JOIN shadows h ON h.session_id=s.id WHERE s.id=?',
           variables: [Variable(id)],
         )
         .getSingleOrNull();
-    if (restored != null) return null;
+    if (session?.readNullable<int>('restore_conflict') == 1) return null;
     final row = await db
         .customSelect(
           "SELECT * FROM outbox WHERE session_id=? AND state != 'acknowledged' ORDER BY local_seq LIMIT 1",
@@ -761,6 +774,18 @@ class WorkoutRepository {
         }
       }
       revision = receipt.read<int>('accepted_revision');
+    }
+    final cloudRevision = session?.readNullable<int>('cloud_revision');
+    // This head has never been frozen or sent. Its known-stale base cannot
+    // succeed, but an already-frozen head must retain its exact replay path.
+    if (session?.read<int>('has_conflict') == 1 &&
+        cloudRevision != null &&
+        cloudRevision > revision) {
+      await db.customStatement(
+        "UPDATE outbox SET state='conflict',last_error='revision_conflict' WHERE mutation_id=?",
+        [row.read<String>('mutation_id')],
+      );
+      return null;
     }
     final op = jsonDecode(row.read<String>('operation')) as Json;
     op['expected_revision'] = revision;

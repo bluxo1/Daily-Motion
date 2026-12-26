@@ -227,6 +227,13 @@ void main() {
       'record_set',
       recordPayload((await repo.workout(id))!, index: 1),
     );
+    final queued =
+        (await db
+                .customSelect(
+                  'SELECT operation FROM outbox ORDER BY local_seq DESC LIMIT 1',
+                )
+                .getSingle())
+            .read<String>('operation');
     var remote = applyOperation(null, createOp, revision: 1)!;
     remote = applyOperation(remote, {
       'command': 'record_set',
@@ -248,11 +255,19 @@ void main() {
       'status': 'accepted',
       'accepted_revision': 2,
     });
-    final successor = jsonDecode((await repo.prepareHead(id))!) as Json;
-    expect(
-      successor['expected_revision'],
-      2,
-    ); // Own predecessor, not pulled revision 3.
+    expect(await repo.prepareHead(id), isNull);
+    final successor = await db
+        .customSelect(
+          'SELECT s.operation,s.state,s.frozen_body,s.predecessor_id,p.accepted_revision '
+          'FROM outbox s JOIN outbox p ON p.mutation_id=s.predecessor_id '
+          'ORDER BY s.local_seq DESC LIMIT 1',
+        )
+        .getSingle();
+    expect(successor.read<String>('operation'), queued);
+    expect(successor.read<String>('predecessor_id'), op['mutation_id']);
+    expect(successor.read<String>('state'), 'conflict');
+    expect(successor.readNullable<String>('frozen_body'), isNull);
+    expect(successor.read<int>('accepted_revision'), 2);
     final shadow = await db
         .customSelect('SELECT revision FROM shadows')
         .getSingle();

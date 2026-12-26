@@ -96,9 +96,23 @@ Example: device A's command is accepted at revision 12; device B subsequently cr
 
 Sync after local commits, foreground/resume, successful login/refresh, and user retry. A network interface indication is only a hint; actual HTTP success determines connectivity. Drain bounded work while foregrounded, without blocking controls.
 
+The client shares one in-flight drain. Manual retries during a turn request one
+forced follow-up with the current credentials. Authorization changes stop new
+requests from the superseded turn. Already-started requests can settle under
+their existing owner and frozen mutation identity.
+
+When a turn reaches its pull page budget and the feed has more pages, it
+continues from the installed cursor in the next turn. It waits for the
+last page before preparing or sending any queued uploads.
+
 ## Conflicts and recovery
 
 A conflict returns the latest authorized root revision and a bounded description or reference to current state. Preserve local state, its base and pending branch. Pause uploads for that root, continue local logging, and display a recoverable sync issue outside the primary completion control.
+
+If an already-conflicted workout has a newer downloaded revision than its
+unfrozen head's original base or predecessor receipt, the client marks the
+command conflicted locally. A frozen head remains eligible for exact replay so
+the server can provide its prior disposition.
 
 The conflict screen shows server and local differences. Supported explicit resolutions are:
 
@@ -106,7 +120,50 @@ The conflict screen shows server and local differences. Supported explicit resol
 - Apply reviewed local changes to the latest server state as new commands/mutation IDs.
 - Preserve a workout branch as a new session with a new ID after user review, with linkage indicating an intentional copy.
 
+The versioned [workout resolution endpoint](API.md#workout-conflict-resolution)
+checks the reviewed generation and remote revision under the owner lock. It
+publishes the chosen projection through a snapshot cutoff. Older cursors
+bootstrap before reading new feed events, and snapshot installation preserves
+pending local branches. The resolution event retains both projections for audit
+until workout erasure. Frozen client requests are unchanged. The client saves the reviewed branch, generation, revision and mutation ID as
+one immutable SQLite request. The workout remains in conflict while the request
+is queued or awaiting a receipt, and recording changes to that workout pauses
+during this time. Other workouts can still sync. On a matching accepted or
+duplicate receipt, the client archives the superseded journal rows with their
+original bytes and clears the conflict in the same transaction. A stale
+revision or generation retains the editable local branch for another review.
+An accepted receipt superseded by a newer downloaded version also retains the
+conflict.
+
+Keep local preserves pending set drafts in the active workout. Keep remote
+requires confirmation and leaves the working branch and drafts in place until
+the server acknowledges the reviewed cloud revision. After acknowledgement,
+the client refreshes the server snapshot into its shadow. It then installs the
+accepted cloud projection and archives the replaced local projection, original
+outbox rows and set drafts in the same SQLite transaction. A failed snapshot
+download leaves the frozen resolution available for retry.
+Both actions use the snapshot cutoff and existing contract-1 endpoints.
+
 No automatic last-write-wins, clock-based selection, or guessed merging of two measured outcomes. A resolution racing another device can conflict again without discarding either branch. A deleted server root cannot be resurrected under its retired ID; recovery creates a new ID.
+
+The Save both server command creates an independently erasable workout while
+leaving the reviewed cloud workout intact. The copy starts at revision 1 with
+fresh exercise and set identities. Its owner-scoped resolution audit stores the
+copied baseline and links the source workout and reviewed revision. The
+copy, receipt and snapshot cutoff commit atomically. A contract-1 client
+discovers the new workout in its existing bootstrap and resumes normal pull
+after the cutoff.
+
+The Flutter Save both action requires confirmation and freezes a new copy ID
+with the reviewed local projection and cloud revision. The retry keeps that
+ID and the original request bytes. The app waits for the matching receipt and
+an installed copy from the server snapshot before replacing the conflicted
+original with its authoritative cloud version. If the original advanced after
+acceptance, the app uses its newest downloaded version once the saved copy is
+available. It archives the displaced local projection, drafts and frozen
+outbox in the same transaction that clears the original conflict. Drafts stay
+in the archive because the copy has new set identities. Stale requests leave
+the local branch available for another review.
 
 Routine conflicts do not rewrite already started sessions. Historical corrections are explicit commands, not background repairs of the user's performance.
 

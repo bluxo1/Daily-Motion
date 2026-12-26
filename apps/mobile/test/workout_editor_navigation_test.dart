@@ -82,6 +82,77 @@ void openAnotherScreen(NavigatorState nav) => unawaited(
 );
 
 void main() {
+  for (final (setting, features) in [
+    ('default motion', const FakeAccessibilityFeatures()),
+    (
+      'Android remove animations',
+      const FakeAccessibilityFeatures(disableAnimations: true),
+    ),
+    ('iOS reduce motion', const FakeAccessibilityFeatures(reduceMotion: true)),
+  ]) {
+    testWidgets('workout modals respect $setting', (tester) async {
+      tester.platformDispatcher.accessibilityFeaturesTestValue = features;
+      addTearDown(
+        tester.platformDispatcher.clearAccessibilityFeaturesTestValue,
+      );
+      final (:repo, :nav, :id) = await mountWorkout(tester);
+      final before = await repo.workout(id);
+      final count = await repo.pendingCount();
+      final reduceMotion = features.disableAnimations || features.reduceMotion;
+
+      Future<void> checkTransition(Finder content) async {
+        await tester.pumpAndSettle();
+        final route = ModalRoute.of(tester.element(content))!;
+        for (final duration in [
+          route.transitionDuration,
+          route.reverseTransitionDuration,
+        ]) {
+          expect(duration.inMicroseconds, reduceMotion ? 0 : greaterThan(0));
+        }
+      }
+
+      await tester.tap(find.byTooltip('Correct set 1'));
+      await checkTransition(find.byType(BottomSheet));
+      final reason = find.widgetWithText(TextField, 'Correction reason');
+      await tester.ensureVisible(reason);
+      await tester.enterText(reason, 'Checked the source');
+      await nav.maybePop();
+      await checkTransition(find.text('Discard correction edits?'));
+      await tester.tap(find.text('Discard edits'));
+      await tester.pumpAndSettle();
+      expect(find.byType(BottomSheet), findsNothing);
+
+      final copy = find.text('Use previous working set');
+      await tester.ensureVisible(copy);
+      await tester.tap(copy);
+      await checkTransition(find.text('Copy values into this draft?'));
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Cancel'),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final finish = find.text('Finish workout');
+      await tester.ensureVisible(finish);
+      await tester.tap(finish);
+      await checkTransition(find.text('Finish workout?'));
+      await tester.tap(find.text('Continue training'));
+      await tester.pumpAndSettle();
+
+      await tester.tap(find.byTooltip('Workout options'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Abandon workout'));
+      await checkTransition(find.text('Abandon workout?'));
+      await tester.tap(find.text('Continue training'));
+      await tester.pumpAndSettle();
+      expect(find.byType(AlertDialog), findsNothing);
+      expect(await repo.workout(id), before);
+      expect(await repo.pendingCount(), count);
+    });
+  }
+
   testWidgets('back and close ask before discarding an edited correction', (
     tester,
   ) async {
