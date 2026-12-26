@@ -84,6 +84,36 @@ device discovery returned no devices, and signed iOS hardware is unavailable.
 The next independent desktop check is submission feedback visibility when a
 correction fails after the user scrolls away from the message.
 
+## 2026-12-26 - Connected Keep remote verification
+
+The [connected workout resolution harness](../services/api/tests/test_workout_resolution_connected.py)
+ran eight Flutter cases against loopback FastAPI, PostgreSQL 18.7 with the
+restricted runtime role, and file-backed SQLite on Windows. All four Keep
+remote and four Keep local cases passed with zero skips. The harness records
+machine output and source hashes under `.tools/connected-http-results/`. This
+run recorded evidence in `53a37736301640cf89fc84955ff5a539`.
+
+Concurrent edits created the conflict. The real review screen required
+confirmation and queued nothing on Cancel. After confirmation with sync paused,
+the local workout and draft stayed intact across a file reopen. An accepted
+server receipt installed the remote workout and archived the local draft and
+frozen journal. A second case discarded a committed HTTP response, attempted
+installation after an identical retry, and injected SQLite failure at the
+final conflict-clear write. The archive, workout and draft changes rolled back
+together. A further identical retry received the same duplicate receipt and
+completed installation.
+
+Stale revision and feed generation receipts preserved the working branch,
+draft and frozen journal. A contract-1 peer bootstrapped through the existing
+snapshot endpoints and pulled a subsequent ordinary workout edit. Both
+installations converged on the chosen workout revision and set data.
+
+The real API exposed a representation difference between the reviewed shadow
+from incremental pull and the post-resolution snapshot. Keep remote now
+downloads the authoritative accepted snapshot into the shadow before the
+acknowledgement transaction clears the conflict. These checks use synthetic
+signed accounts and leave hosted restore and physical-device qualification open.
+
 ## 2026-12-26 - Connected Keep local verification
 
 The [Keep local connected suite](../apps/mobile/test/workout_resolution_connected_http_test.dart)

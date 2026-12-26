@@ -138,8 +138,10 @@ conflict.
 Keep local preserves pending set drafts in the active workout. Keep remote
 requires confirmation and leaves the working branch and drafts in place until
 the server acknowledges the reviewed cloud revision. After acknowledgement,
-the client installs the cloud version and archives the replaced local
-projection, original outbox rows and set drafts in the same SQLite transaction.
+the client refreshes the server snapshot into its shadow. It then installs the
+accepted cloud projection and archives the replaced local projection, original
+outbox rows and set drafts in the same SQLite transaction. A failed snapshot
+download leaves the frozen resolution available for retry.
 Both actions use the snapshot cutoff and existing contract-1 endpoints.
 
 No automatic last-write-wins, clock-based selection, or guessed merging of two measured outcomes. A resolution racing another device can conflict again without discarding either branch. A deleted server root cannot be resurrected under its retired ID; recovery creates a new ID.

@@ -190,7 +190,7 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [ ] Add versioned production admission, all-device upgrade/rollback policy and a verified-user release first-start path.
 - [x] Show the two retained workout versions in [read-only conflict review](IMPLEMENTATION.md#2026-12-21---read-only-workout-conflict-review).
 - [x] Verify [Keep local workout resolution](IMPLEMENTATION.md#2026-12-26---connected-keep-local-verification) across SQLite, FastAPI and PostgreSQL, including contract-1 snapshot catch-up.
-- [x] Implement [Keep remote workout resolution](API.md#workout-conflict-resolution) with explicit confirmation and an acknowledgement-gated local archive. Connected verification remains open.
+- [x] Verify [Keep remote workout resolution](IMPLEMENTATION.md#2026-12-26---connected-keep-remote-verification) with explicit confirmation, acknowledgement-gated archival and contract-1 snapshot recovery.
 - [ ] Implement Save both for conflicted workouts.
 - [x] Verify [foreground sync retries and ordered catch-up](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up) across interruption and restart.
 - [ ] Deliver account export/deletion and permanent workout deletion with qualified erasure-safe restoration.

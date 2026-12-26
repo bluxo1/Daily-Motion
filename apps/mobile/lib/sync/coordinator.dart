@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import '../data/workout_repository.dart';
@@ -253,14 +254,10 @@ class SyncCoordinator {
         var accepted = false;
         for (final body in await repository.pendingWorkoutResolutions()) {
           if (!_canTransfer) return;
+          final Json response;
           try {
-            final response =
-                await (resolutionChannel as WorkoutResolutionTransport)
-                    .resolveWorkout(body);
-            if (!_canTransfer) return;
-            accepted =
-                await repository.acknowledgeWorkoutResolution(body, response) ||
-                accepted;
+            response = await (resolutionChannel as WorkoutResolutionTransport)
+                .resolveWorkout(body);
           } on SyncFailure catch (error) {
             if (!const {
               'body_too_large',
@@ -272,7 +269,29 @@ class SyncCoordinator {
             }
             if (!_canTransfer) return;
             await repository.rejectWorkoutResolution(body, error.code);
+            await _notifyInstalled();
+            continue;
           }
+          if (!_canTransfer) return;
+          final keepRemote =
+              (jsonDecode(body) as Json)['command'] == 'keep_remote';
+          if (keepRemote &&
+              ['accepted', 'duplicate'].contains(response['status'])) {
+            // The accepted snapshot supplies the authoritative projection.
+            // Installing its shadow preserves the conflicted working branch
+            // until the acknowledgement transaction can replace it.
+            if (routineChannel == null) {
+              await _bootstrap();
+            } else {
+              await _bootstrapRoutines(routineChannel);
+            }
+            if (!_canTransfer) return;
+          }
+          final applied = await repository.acknowledgeWorkoutResolution(
+            body,
+            response,
+          );
+          accepted = accepted || (!keepRemote && applied);
           await _notifyInstalled();
         }
         if (accepted) {

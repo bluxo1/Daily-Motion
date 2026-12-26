@@ -131,10 +131,7 @@ extension WorkoutResolutionRepository on WorkoutRepository {
         current.generation != request['expected_generation'] ||
         current.local['local_seq'] != row.read<int>('local_seq') ||
         (current.cloudRevision ?? 0) > revision ||
-        (keepRemote &&
-            (current.cloud == null ||
-                (current.cloudRevision != expected &&
-                    current.cloudRevision != revision)))) {
+        (keepRemote && current.cloudRevision != revision)) {
       await _failWorkoutResolution(mutation, 'resolution_superseded');
       return true;
     }
@@ -148,10 +145,13 @@ extension WorkoutResolutionRepository on WorkoutRepository {
       transportSchemas['RootProjection'] as Json,
       transportSchemas,
     ) as Json;
-    // OpenAPI omits this nullable default, while the resolved snapshot includes it.
-    for (final item in allSets(resolved)) {
-      final observation = item['observation'] as Json?;
-      observation?.putIfAbsent('correction_reason', () => null);
+    if (!keepRemote) {
+      // Keep local reserializes observations on the server, including this
+      // nullable default. Keep remote retains the cloud observation unchanged.
+      for (final item in allSets(resolved)) {
+        final observation = item['observation'] as Json?;
+        observation?.putIfAbsent('correction_reason', () => null);
+      }
     }
     final archived = [
       for (final old
