@@ -19,11 +19,13 @@ class ResolutionServer extends SyncServer
   bool loseResponse = false;
 
   @override
-  Future<Json> keepLocal(String frozenBody) async {
+  Future<Json> resolveWorkout(String frozenBody) async {
     requests.add(frozenBody);
     final request = jsonDecode(frozenBody) as Json;
-    final local = request['local'] as Json;
-    final id = local['aggregate_id'] as String;
+    final remote = request['command'] == 'keep_remote';
+    final id = remote
+        ? request['aggregate_id'] as String
+        : (request['local'] as Json)['aggregate_id'] as String;
     final mutation = request['mutation_id'] as String;
     final revision = roots[id]!['revision'] as int;
     final base = {'aggregate_id': id, 'mutation_id': mutation};
@@ -46,7 +48,8 @@ class ResolutionServer extends SyncServer
         'error': {'code': 'revision_conflict', 'retryable': false},
       };
     }
-    roots[id] = {...local, 'revision': revision + 1};
+    final chosen = remote ? roots[id]! : request['local'] as Json;
+    roots[id] = {...chosen, 'revision': revision + 1};
     minimumPosition = ++position;
     final receipt = results[mutation] = {
       ...base,
@@ -167,7 +170,7 @@ void main() {
       final review = (await repo.workoutConflictReview(id))!;
       await repo.queueKeepLocal(review);
       final body = (await repo.pendingWorkoutResolutions()).single;
-      final receipt = await server.keepLocal(body);
+      final receipt = await server.resolveWorkout(body);
       await db.customStatement("""
       CREATE TRIGGER fail_archive BEFORE DELETE ON outbox
       BEGIN SELECT RAISE(ABORT, 'archive failure'); END
@@ -182,6 +185,70 @@ void main() {
       await db.customStatement('DROP TRIGGER fail_archive');
       expect(await repo.acknowledgeWorkoutResolution(body, receipt), true);
       expect(await repo.workoutConflictReview(id), isNull);
+    },
+  );
+
+  test('Keep remote archives the branch and drafts only after an exact replay receipt', () async {
+    final review = (await repo.workoutConflictReview(id))!;
+    final draftSet = allSets(review.local).elementAt(1)['set_id'] as String;
+    await repo.saveDraft(draftSet, {'reps': '11'});
+    await repo.queueConfirmedKeepRemote(review);
+    final body = (await repo.pendingWorkoutResolutions()).single;
+    final payload = jsonDecode(body) as Json;
+    expect(payload['confirmed'], true);
+    expect(payload.containsKey('local'), false);
+    expect(await repo.workout(id), review.local);
+    server.loseResponse = true;
+    await sync.synchronize(force: true);
+    expect(await repo.workout(id), review.local);
+    expect(await db.customSelect('SELECT * FROM drafts').get(), hasLength(1));
+
+    await sync.close();
+    repo.dispose();
+    await db.close();
+    db = TrainingDatabase.open(file);
+    repo = WorkoutRepository(db, testOwner);
+    await repo.initialize();
+    sync = SyncCoordinator(repo, server);
+    expect(await repo.pendingWorkoutResolutions(), [body]);
+    await sync.synchronize(force: true);
+
+    expect(server.requests, [body, body]);
+    expect(await repo.workoutConflictReview(id), isNull);
+    final workout = (await repo.workout(id))!;
+    expect(workout['revision'], 3);
+    expect(allSets(workout).first['observation']['actual']['reps'], 9);
+    expect(await db.customSelect('SELECT * FROM drafts').get(), isEmpty);
+    final row = await db
+        .customSelect('SELECT archived_outbox FROM workout_resolutions')
+        .getSingle();
+    final archive = jsonDecode(row.read<String>('archived_outbox')) as Json;
+    expect(archive['workout'], review.local);
+    expect(archive['outbox'].single['frozen_body'], frozenEdit);
+    expect(jsonDecode(archive['drafts'].single['values_json']), {'reps': '11'});
+  });
+
+  test(
+    'stale Keep remote retains local edits and allows a fresh review',
+    () async {
+      final original = (await repo.workoutConflictReview(id))!;
+      await repo.queueConfirmedKeepRemote(original);
+      await peer.commit(id, 'complete_session', {});
+      await peerSync.synchronize(force: true);
+      await sync.synchronize(force: true);
+      final refreshed = (await repo.workoutConflictReview(id))!;
+      expect(refreshed.local, original.local);
+      expect(refreshed.resolutionError, 'revision_conflict');
+      expect(refreshed.cloudRevision, 3);
+      expect(await repo.pendingCount(), 1);
+      await expectLater(
+        repo.queueConfirmedKeepRemote(original),
+        throwsA(isA<WorkoutValidation>()),
+      );
+      await repo.queueConfirmedKeepRemote(refreshed);
+      await sync.synchronize(force: true);
+      expect(await repo.workoutConflictReview(id), isNull);
+      expect((await repo.workout(id))!['status'], 'completed');
     },
   );
 

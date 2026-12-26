@@ -128,7 +128,7 @@ void main() {
       expect(await local.pendingCount(), count);
       expect(server.pushed, hasLength(requests));
 
-      final keep = find.text('Keep local version');
+      final keep = find.text('Keep remote version');
       await tester.scrollUntilVisible(
         keep,
         -180,
@@ -136,7 +136,17 @@ void main() {
       );
       await tester.tap(keep);
       await tester.pumpAndSettle();
-      expect(find.textContaining('Keep local is queued.'), findsOneWidget);
+      expect(find.text('Keep remote version?'), findsOneWidget);
+      expect(await local.pendingWorkoutResolutions(), isEmpty);
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await local.pendingWorkoutResolutions(), isEmpty);
+      await tester.tap(keep);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Replace local changes'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Keep remote is queued.'), findsOneWidget);
+      expect(await local.workout(id), before);
       expect(await local.pendingWorkoutResolutions(), hasLength(1));
       expect((await local.workout(id))?['conflict'], true);
       expect(tester.takeException(), isNull);

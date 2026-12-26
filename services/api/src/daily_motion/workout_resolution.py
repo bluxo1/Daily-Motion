@@ -5,7 +5,12 @@ from uuid import UUID
 
 from fastapi import HTTPException
 
-from daily_motion.contracts import COMMAND_LIMIT, KeepLocalResolution, canonical_json
+from daily_motion.contracts import (
+    COMMAND_LIMIT,
+    KeepLocalResolution,
+    WorkoutResolution,
+    canonical_json,
+)
 from daily_motion.models import Change, Receipt, RetiredId, Workout, WorkoutSet
 from daily_motion.sync import (
     DomainError,
@@ -70,12 +75,16 @@ def _validate_branch(request: KeepLocalResolution, before: dict[str, Any]) -> di
     return after
 
 
-def keep_local(owner: UUID, request: KeepLocalResolution) -> dict[str, Any]:
+def resolve(owner: UUID, request: WorkoutResolution) -> dict[str, Any]:
     encoded = canonical_json(request.model_dump(mode="json")).encode()
     if len(encoded) > COMMAND_LIMIT:
         raise HTTPException(413, detail={"code": "command_capacity"})
     digest = hashlib.sha256(encoded).hexdigest()
-    root = request.local.aggregate_id
+    root = (
+        request.local.aggregate_id
+        if isinstance(request, KeepLocalResolution)
+        else request.aggregate_id
+    )
     mutation = request.mutation_id
     base = {"aggregate_id": str(root), "mutation_id": str(mutation)}
 
@@ -109,16 +118,19 @@ def keep_local(owner: UUID, request: KeepLocalResolution) -> dict[str, Any]:
             before = projection(db, owner, workout)
             try:
                 with db.begin_nested():
-                    after = _validate_branch(request, before)
+                    if isinstance(request, KeepLocalResolution):
+                        after = _validate_branch(request, before)
+                        workout.status = request.local.status
+                        workout.ended_at = request.local.ended_at
+                        for exercise in after["exercises"]:
+                            for item in exercise["sets"]:
+                                entry = db.get(WorkoutSet, (owner, UUID(item["set_id"])))
+                                assert entry is not None
+                                entry.observation = item["observation"]
+                    else:
+                        after = dict(before)
                     workout.revision += 1
-                    workout.status = request.local.status
-                    workout.ended_at = request.local.ended_at
                     after["revision"] = workout.revision
-                    for exercise in after["exercises"]:
-                        for item in exercise["sets"]:
-                            entry = db.get(WorkoutSet, (owner, UUID(item["set_id"])))
-                            assert entry is not None
-                            entry.observation = item["observation"]
                     db.flush()
                     # Reject before moving the cutoff if this account cannot
                     # produce a readable replacement snapshot.
@@ -133,7 +145,7 @@ def keep_local(owner: UUID, request: KeepLocalResolution) -> dict[str, Any]:
                             session_id=root,
                             created_at=accepted_at,
                             body={
-                                "resolution": "keep_local",
+                                "resolution": request.command,
                                 "mutation_id": str(mutation),
                                 "before": before,
                                 "after": after,

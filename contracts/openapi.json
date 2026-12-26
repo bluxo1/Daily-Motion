@@ -649,13 +649,59 @@
           }
         },
         "required": [
-          "command",
           "mutation_id",
           "expected_generation",
           "expected_revision",
+          "command",
           "local"
         ],
         "title": "KeepLocalResolution",
+        "type": "object"
+      },
+      "KeepRemoteResolution": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregate_id": {
+            "format": "uuid",
+            "title": "Aggregate Id",
+            "type": "string"
+          },
+          "command": {
+            "const": "keep_remote",
+            "title": "Command",
+            "type": "string"
+          },
+          "confirmed": {
+            "const": true,
+            "title": "Confirmed",
+            "type": "boolean"
+          },
+          "expected_generation": {
+            "format": "uuid",
+            "title": "Expected Generation",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "mutation_id": {
+            "format": "uuid",
+            "title": "Mutation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mutation_id",
+          "expected_generation",
+          "expected_revision",
+          "command",
+          "aggregate_id",
+          "confirmed"
+        ],
+        "title": "KeepRemoteResolution",
         "type": "object"
       },
       "LiveChange": {
@@ -3009,7 +3055,22 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/KeepLocalResolution"
+                "discriminator": {
+                  "mapping": {
+                    "keep_local": "#/components/schemas/KeepLocalResolution",
+                    "keep_remote": "#/components/schemas/KeepRemoteResolution"
+                  },
+                  "propertyName": "command"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/KeepLocalResolution"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KeepRemoteResolution"
+                  }
+                ],
+                "title": "Request"
               }
             }
           },

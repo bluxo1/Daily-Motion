@@ -6,6 +6,7 @@ typedef WorkoutConflictReview = ({
   int? cloudRevision,
   String? generation,
   bool resolutionPending,
+  String? resolutionCommand,
   String? resolutionError,
 });
 
@@ -17,7 +18,16 @@ extension WorkoutResolutionRepository on WorkoutRepository {
       )
       .getSingleOrNull();
 
-  Future<void> queueKeepLocal(WorkoutConflictReview reviewed) async {
+  Future<void> queueKeepLocal(WorkoutConflictReview reviewed) =>
+      _queueWorkoutResolution(reviewed, keepRemote: false);
+
+  Future<void> queueConfirmedKeepRemote(WorkoutConflictReview reviewed) =>
+      _queueWorkoutResolution(reviewed, keepRemote: true);
+
+  Future<void> _queueWorkoutResolution(
+    WorkoutConflictReview reviewed, {
+    required bool keepRemote,
+  }) async {
     await db.transaction(() async {
       await _guard();
       await _requireLegacySync();
@@ -30,7 +40,7 @@ extension WorkoutResolutionRepository on WorkoutRepository {
           current.generation != reviewed.generation ||
           canonicalJson(current.local) != canonicalJson(reviewed.local)) {
         throw const WorkoutValidation(
-          'The workout changed. Review the latest versions before choosing Keep local.',
+          'The workout changed. Review the latest versions before resolving this conflict.',
         );
       }
       if (current.resolutionPending) return;
@@ -39,13 +49,20 @@ extension WorkoutResolutionRepository on WorkoutRepository {
         ..remove('conflict');
       final mutation = newId();
       final request = <String, dynamic>{
-        'command': 'keep_local',
+        'command': keepRemote ? 'keep_remote' : 'keep_local',
         'mutation_id': mutation,
         'expected_generation': current.generation,
         'expected_revision': current.cloudRevision,
-        'local': local,
+        if (keepRemote) ...{
+          'aggregate_id': id,
+          'confirmed': true,
+        } else
+          'local': local,
       };
-      validateTransport('KeepLocalResolution', request);
+      validateTransport(
+        keepRemote ? 'KeepRemoteResolution' : 'KeepLocalResolution',
+        request,
+      );
       final body = canonicalJson(request);
       require(
         utf8.encode(body).length <= commandByteLimit,
@@ -82,8 +99,8 @@ extension WorkoutResolutionRepository on WorkoutRepository {
     await _guard();
     final request = jsonDecode(body) as Json;
     final mutation = request['mutation_id'];
-    final local = request['local'] as Json;
-    final id = local['aggregate_id'] as String;
+    final keepRemote = request['command'] == 'keep_remote';
+    final id = _resolutionWorkoutId(request);
     final row = await _latestWorkoutResolution(id);
     if (row == null || row.read<String>('state') != 'pending') return false;
     if (row.read<String>('request_body') != body ||
@@ -113,14 +130,21 @@ extension WorkoutResolutionRepository on WorkoutRepository {
     if (current == null ||
         current.generation != request['expected_generation'] ||
         current.local['local_seq'] != row.read<int>('local_seq') ||
-        (current.cloudRevision ?? 0) > revision) {
+        (current.cloudRevision ?? 0) > revision ||
+        (keepRemote &&
+            (current.cloud == null ||
+                (current.cloudRevision != expected &&
+                    current.cloudRevision != revision)))) {
       await _failWorkoutResolution(mutation, 'resolution_superseded');
       return true;
     }
     // Materialize the same defaults as a peer installing the server snapshot.
     // The frozen request remains byte-identical for receipt replay.
     final resolved = contractDefaults(
-      {...local, 'revision': revision},
+      {
+        ...(keepRemote ? current.cloud! : request['local'] as Json),
+        'revision': revision,
+      },
       transportSchemas['RootProjection'] as Json,
       transportSchemas,
     ) as Json;
@@ -139,9 +163,26 @@ extension WorkoutResolutionRepository on WorkoutRepository {
               .get())
         old.data,
     ];
+    final Object archive = keepRemote
+        ? {
+            'outbox': archived,
+            'workout': current.local,
+            'drafts': [
+              for (final draft
+                  in await db
+                      .customSelect(
+                        'SELECT d.* FROM drafts d JOIN workout_sets s ON s.id=d.set_id '
+                        'JOIN exercises e ON e.id=s.exercise_id WHERE e.session_id=?',
+                        variables: [Variable(id)],
+                      )
+                      .get())
+                draft.data,
+            ],
+          }
+        : archived;
     await db.customStatement(
       "UPDATE workout_resolutions SET state='accepted',archived_outbox=? WHERE mutation_id=?",
-      [canonicalJson(archived), mutation],
+      [canonicalJson(archive), mutation],
     );
     await db.customStatement(
       "DELETE FROM outbox WHERE session_id=? AND state!='acknowledged'",
@@ -153,6 +194,16 @@ extension WorkoutResolutionRepository on WorkoutRepository {
       'projection=excluded.projection,recovery_context=NULL',
       [id, revision, canonicalJson(resolved)],
     );
+    if (keepRemote) {
+      // Rebuild children from the reviewed cloud projection. Drafts cascade
+      // with the replaced sets and remain recoverable in the resolution archive.
+      await db.customStatement('DELETE FROM exercises WHERE session_id=?', [
+        id,
+      ]);
+      await db.customStatement('DELETE FROM rest_timers WHERE session_id=?', [
+        id,
+      ]);
+    }
     await _write(resolved, row.read<int>('local_seq') + 1);
     await db.customStatement(
       "UPDATE sessions SET has_conflict=0,branch_base=NULL,"
@@ -166,15 +217,19 @@ extension WorkoutResolutionRepository on WorkoutRepository {
       db.transaction(() async {
         await _guard();
         final request = jsonDecode(body) as Json;
-        final local = request['local'] as Json;
         final row = await _latestWorkoutResolution(
-          local['aggregate_id'] as String,
+          _resolutionWorkoutId(request),
         );
         if (row?.read<String>('state') == 'pending' &&
             row?.read<String>('request_body') == body) {
           await _failWorkoutResolution(request['mutation_id'], code);
         }
       });
+
+  String _resolutionWorkoutId(Json request) =>
+      request['command'] == 'keep_remote'
+      ? request['aggregate_id'] as String
+      : (request['local'] as Json)['aggregate_id'] as String;
 
   Future<void> _failWorkoutResolution(Object? mutation, String code) =>
       db.customStatement(

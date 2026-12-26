@@ -256,7 +256,7 @@ class SyncCoordinator {
           try {
             final response =
                 await (resolutionChannel as WorkoutResolutionTransport)
-                    .keepLocal(body);
+                    .resolveWorkout(body);
             if (!_canTransfer) return;
             accepted =
                 await repository.acknowledgeWorkoutResolution(body, response) ||

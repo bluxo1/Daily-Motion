@@ -120,7 +120,7 @@ The conflict screen shows server and local differences. Supported explicit resol
 - Apply reviewed local changes to the latest server state as new commands/mutation IDs.
 - Preserve a workout branch as a new session with a new ID after user review, with linkage indicating an intentional copy.
 
-The versioned [Keep local server command](API.md#keep-local-workout-resolution)
+The versioned [workout resolution endpoint](API.md#workout-conflict-resolution)
 checks the reviewed generation and remote revision under the owner lock. It
 publishes the chosen projection through a snapshot cutoff. Older cursors
 bootstrap before reading new feed events, and snapshot installation preserves
@@ -133,7 +133,14 @@ duplicate receipt, the client archives the superseded journal rows with their
 original bytes and clears the conflict in the same transaction. A stale
 revision or generation retains the editable local branch for another review.
 An accepted receipt superseded by a newer downloaded version also retains the
-conflict. Drafts stay on the device.
+conflict.
+
+Keep local preserves pending set drafts in the active workout. Keep remote
+requires confirmation and leaves the working branch and drafts in place until
+the server acknowledges the reviewed cloud revision. After acknowledgement,
+the client installs the cloud version and archives the replaced local
+projection, original outbox rows and set drafts in the same SQLite transaction.
+Both actions use the snapshot cutoff and existing contract-1 endpoints.
 
 No automatic last-write-wins, clock-based selection, or guessed merging of two measured outcomes. A resolution racing another device can conflict again without discarding either branch. A deleted server root cannot be resurrected under its retired ID; recovery creates a new ID.
 

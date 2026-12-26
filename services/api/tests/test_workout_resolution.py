@@ -35,6 +35,46 @@ def branches(owner: UUID, body: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def keep_remote(request: dict[str, Any]) -> dict[str, Any]:
+    return {
+        **{key: value for key, value in request.items() if key != "local"},
+        "command": "keep_remote",
+        "aggregate_id": request["local"]["aggregate_id"],
+        "confirmed": True,
+    }
+
+
+def test_keep_remote_requires_confirmation_and_preserves_authoritative_workout(
+    owner: UUID, create_body: dict[str, Any]
+) -> None:
+    request = keep_remote(branches(owner, create_body))
+    previous = bootstrap(owner)
+    before = snapshot_page(owner, previous["token"], 0)["roots"][0]
+    app.dependency_overrides[verified_owner] = lambda: owner
+    try:
+        with TestClient(app) as client:
+            unconfirmed = {key: value for key, value in request.items() if key != "confirmed"}
+            assert client.post(PATH, json=unconfirmed).status_code == 422
+            for value in (False, 1, "true"):
+                assert client.post(PATH, json={**request, "confirmed": value}).status_code == 422
+            assert me(owner)["position"] == 3
+            first = client.post(PATH, json=request)
+            assert first.status_code == 200, first.text
+            accepted = first.json()
+            assert accepted["status"] == "accepted"
+            assert accepted["accepted_revision"] == 4
+            assert client.post(PATH, json=request).json() == dict(accepted, status="duplicate")
+            assert (
+                client.get("/v1/sync/pull", params={"cursor": previous["cursor"]}).status_code
+                == 409
+            )
+            fresh = bootstrap(owner)
+            assert snapshot_page(owner, fresh["token"], 0)["roots"] == [dict(before, revision=4)]
+            assert me(owner)["position"] == 4
+    finally:
+        app.dependency_overrides.pop(verified_owner, None)
+
+
 def test_resolution_publishes_snapshot_and_replays_receipt(
     owner: UUID, create_body: dict[str, Any]
 ) -> None:
@@ -72,10 +112,13 @@ def test_resolution_publishes_snapshot_and_replays_receipt(
         app.dependency_overrides.pop(verified_owner, None)
 
 
+@pytest.mark.parametrize("remote", [False, True])
 def test_resolution_rejects_stale_revision_and_generation(
-    owner: UUID, create_body: dict[str, Any]
+    owner: UUID, create_body: dict[str, Any], remote: bool
 ) -> None:
     request = branches(owner, create_body)
+    if remote:
+        request = keep_remote(request)
     app.dependency_overrides[verified_owner] = lambda: owner
     try:
         with TestClient(app) as client:
@@ -97,10 +140,13 @@ def test_resolution_rejects_stale_revision_and_generation(
         app.dependency_overrides.pop(verified_owner, None)
 
 
+@pytest.mark.parametrize("remote", [False, True])
 def test_resolution_denies_unauthenticated_and_cross_owner_requests(
-    owner: UUID, admin_engine: Engine, create_body: dict[str, Any]
+    owner: UUID, admin_engine: Engine, create_body: dict[str, Any], remote: bool
 ) -> None:
     request = branches(owner, create_body)
+    if remote:
+        request = keep_remote(request)
     peer = uuid4()
     generation = uuid4()
     with Session(admin_engine) as db, db.begin():

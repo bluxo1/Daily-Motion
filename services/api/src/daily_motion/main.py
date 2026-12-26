@@ -19,7 +19,6 @@ from daily_motion.contracts import (
     BootstrapRequest,
     CreateSession,
     EmptyPayload,
-    KeepLocalResolution,
     MeResponse,
     MutationResult,
     OperationV2,
@@ -29,6 +28,7 @@ from daily_motion.contracts import (
     PushResponse,
     RecordSet,
     SnapshotPage,
+    WorkoutResolution,
 )
 from daily_motion.db import database_readiness
 from daily_motion.routine_contracts import (
@@ -41,7 +41,7 @@ from daily_motion.routine_contracts import (
     SnapshotPage3,
 )
 from daily_motion.sync import accept, bootstrap, me, pull, snapshot_page, validate_snapshot
-from daily_motion.workout_resolution import keep_local
+from daily_motion.workout_resolution import resolve
 
 
 class BodyLimit:
@@ -171,8 +171,8 @@ def initialize(
 
 
 @app.post("/v4/sync/workout-resolution", response_model=MutationResult)
-def resolve_workout(request: KeepLocalResolution, owner: Owner) -> dict[str, Any]:
-    return keep_local(owner, request)
+def resolve_workout(request: WorkoutResolution, owner: Owner) -> dict[str, Any]:
+    return resolve(owner, request)
 
 
 @app.post("/v1/sync/push", response_model=PushResponse)

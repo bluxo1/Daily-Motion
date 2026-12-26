@@ -61,17 +61,50 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
     children: [Text(text), ?action],
   );
 
-  Future<void> _keepLocal(
+  Future<void> _resolve(
     BuildContext context,
     WidgetRef ref,
-    WorkoutConflictReview review,
-  ) async {
+    WorkoutConflictReview review, {
+    required bool keepRemote,
+  }) async {
     if (!identical(ref.read(repositoryProvider), repository) ||
         ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
     try {
-      await repository.queueKeepLocal(review);
+      if (keepRemote) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            scrollable: true,
+            title: const Text('Keep remote version?'),
+            content: const Text(
+              'After the server confirms, the downloaded version will replace '
+              'this workout on this device. Pending changes and set drafts '
+              'will be kept in the local resolution archive.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialog).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialog).pop(true),
+                child: const Text('Replace local changes'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true ||
+            !context.mounted ||
+            !identical(ref.read(repositoryProvider), repository) ||
+            ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
+        await repository.queueConfirmedKeepRemote(review);
+      } else {
+        await repository.queueKeepLocal(review);
+      }
     } catch (error) {
       if (!context.mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -79,7 +112,7 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
           content: Text(
             error is WorkoutValidation
                 ? error.toString()
-                : 'Keep local could not be queued. Try again.',
+                : 'The resolution could not be queued. Try again.',
           ),
         ),
       );
@@ -124,9 +157,10 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
                 Text(recordedCounts(cloud)),
                 const SizedBox(height: 12),
                 if (review.resolutionPending)
-                  const Text(
-                    'Keep local is queued. This workout will stay in conflict until the server confirms it.',
-                    semanticsLabel: 'Keep local is queued and awaiting server confirmation.',
+                  Text(
+                    review.resolutionCommand == 'keep_remote'
+                        ? 'Keep remote is queued. The local workout will stay in place until the server confirms it.'
+                        : 'Keep local is queued. This workout will stay in conflict until the server confirms it.',
                   )
                 else ...[
                   if (review.resolutionError != null)
@@ -134,12 +168,24 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
                       'revision_conflict' ||
                       'generation_conflict' ||
                       'resolution_superseded' => 'The cloud version changed. Review both versions again.',
-                      _ => 'Keep local could not be applied. Your workout is still saved on this device.',
+                      _ => 'The resolution could not be applied. Your workout is still saved on this device.',
                     }),
                   if (review.generation != null)
-                    FilledButton(
-                      onPressed: () => _keepLocal(context, ref, review),
-                      child: const Text('Keep local version'),
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton(
+                          onPressed: () =>
+                              _resolve(context, ref, review, keepRemote: false),
+                          child: const Text('Keep local version'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () =>
+                              _resolve(context, ref, review, keepRemote: true),
+                          child: const Text('Keep remote version'),
+                        ),
+                      ],
                     ),
                 ],
                 const SizedBox(height: 12),

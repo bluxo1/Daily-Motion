@@ -25,9 +25,9 @@ class ResolutionHttp extends HttpSyncTransport {
   Future<SyncTransport> beginCycle() async => this;
 
   @override
-  Future<Json> keepLocal(String frozenBody) async {
+  Future<Json> resolveWorkout(String frozenBody) async {
     requests.add(frozenBody);
-    final receipt = await super.keepLocal(frozenBody);
+    final receipt = await super.resolveWorkout(frozenBody);
     receipts.add(receipt);
     if (dropNext) {
       dropNext = false;

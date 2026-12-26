@@ -22,6 +22,11 @@ extension SynchronizationRepository on WorkoutRepository {
           local: local,
           generation: generation,
           resolutionPending: resolution?.read<String>('state') == 'pending',
+          resolutionCommand: resolution == null
+              ? null
+              : (jsonDecode(resolution.read<String>('request_body'))
+                        as Json)['command']
+                    as String,
           resolutionError: resolution?.readNullable<String>('error_code'),
           cloud: encoded == null ? null : jsonDecode(encoded) as Json,
           cloudRevision: encoded == null ? null : shadow!.read<int>('revision'),

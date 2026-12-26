@@ -377,12 +377,33 @@ class RootProjection(StrictModel):
     exercises: Annotated[list[ProjectedExercise], Field(min_length=1, max_length=50)]
 
 
-class KeepLocalResolution(StrictModel):
-    command: Literal["keep_local"]
+class WorkoutResolutionBase(StrictModel):
     mutation_id: UUID
     expected_generation: UUID
     expected_revision: Annotated[int, Field(strict=True, ge=1, le=2**63 - 2)]
+
+
+class KeepLocalResolution(WorkoutResolutionBase):
+    command: Literal["keep_local"]
     local: RootProjection
+
+
+class KeepRemoteResolution(WorkoutResolutionBase):
+    command: Literal["keep_remote"]
+    aggregate_id: UUID
+    confirmed: Literal[True]
+
+    @field_validator("confirmed", mode="before")
+    @classmethod
+    def require_confirmation(cls, value: Any) -> Any:
+        if value is not True:
+            raise ValueError("Keep remote requires explicit confirmation")
+        return value
+
+
+WorkoutResolution = Annotated[
+    KeepLocalResolution | KeepRemoteResolution, Field(discriminator="command")
+]
 
 
 class BootstrapRequest(StrictModel):

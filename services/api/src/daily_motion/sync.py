@@ -677,6 +677,7 @@ def prune_feed(owner: UUID, before: datetime) -> None:
                 Change.position <= watermark,
                 Change.created_at < before,
                 Change.body["resolution"].astext.is_distinct_from("keep_local"),
+                Change.body["resolution"].astext.is_distinct_from("keep_remote"),
             )
         )
         state.minimum_position = watermark

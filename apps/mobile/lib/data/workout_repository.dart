@@ -355,7 +355,7 @@ class WorkoutRepository {
       if ((await _latestWorkoutResolution(id))?.read<String>('state') ==
           'pending') {
         throw const WorkoutValidation(
-          'This workout is waiting for Keep local to sync. Your edits can be saved after it finishes.',
+          'This workout is waiting for a resolution to sync. Your edits can be saved after it finishes.',
         );
       }
       final previous = await _read(id);

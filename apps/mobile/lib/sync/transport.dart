@@ -37,13 +37,13 @@ abstract interface class RoutineSyncTransport {
 }
 
 abstract interface class WorkoutResolutionTransport {
-  Future<Json> keepLocal(String frozenBody);
+  Future<Json> resolveWorkout(String frozenBody);
 }
 
 class HttpSyncTransport
     implements SyncTransport, RoutineSyncTransport, WorkoutResolutionTransport {
   @override
-  Future<Json> keepLocal(String frozenBody) => _request(
+  Future<Json> resolveWorkout(String frozenBody) => _request(
     'POST',
     '/v4/sync/workout-resolution',
     body: frozenBody,
