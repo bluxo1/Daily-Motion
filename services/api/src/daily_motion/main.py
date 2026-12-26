@@ -20,7 +20,6 @@ from daily_motion.contracts import (
     CreateSession,
     EmptyPayload,
     MeResponse,
-    MutationResult,
     OperationV2,
     PullResponse,
     PushRequest,
@@ -29,6 +28,7 @@ from daily_motion.contracts import (
     RecordSet,
     SnapshotPage,
     WorkoutResolution,
+    WorkoutResolutionResult,
 )
 from daily_motion.db import database_readiness
 from daily_motion.routine_contracts import (
@@ -170,7 +170,7 @@ def initialize(
     return initialize_account(owner)
 
 
-@app.post("/v4/sync/workout-resolution", response_model=MutationResult)
+@app.post("/v4/sync/workout-resolution", response_model=WorkoutResolutionResult)
 def resolve_workout(request: WorkoutResolution, owner: Owner) -> dict[str, Any]:
     return resolve(owner, request)
 

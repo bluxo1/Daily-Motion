@@ -191,7 +191,8 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [x] Show the two retained workout versions in [read-only conflict review](IMPLEMENTATION.md#2026-12-21---read-only-workout-conflict-review).
 - [x] Verify [Keep local workout resolution](IMPLEMENTATION.md#2026-12-26---connected-keep-local-verification) across SQLite, FastAPI and PostgreSQL, including contract-1 snapshot catch-up.
 - [x] Verify [Keep remote workout resolution](IMPLEMENTATION.md#2026-12-26---connected-keep-remote-verification) with explicit confirmation, acknowledgement-gated archival and contract-1 snapshot recovery.
-- [ ] Implement Save both for conflicted workouts.
+- [x] Implement the [Save both server command](API.md#workout-conflict-resolution) with an independent copy and contract-1 snapshot delivery.
+- [ ] Implement and qualify the Flutter Save both workflow.
 - [x] Verify [foreground sync retries and ordered catch-up](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up) across interruption and restart.
 - [ ] Deliver account export/deletion and permanent workout deletion with qualified erasure-safe restoration.
 - [ ] Complete physical security/accessibility/performance, provider/operator, store/privacy, restore and controlled beta qualification.

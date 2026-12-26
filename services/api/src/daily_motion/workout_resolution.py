@@ -1,19 +1,24 @@
 import hashlib
 from datetime import UTC, datetime
 from typing import Any
-from uuid import UUID
+from uuid import UUID, uuid4
 
 from fastapi import HTTPException
+from sqlalchemy.orm import Session
 
 from daily_motion.contracts import (
     COMMAND_LIMIT,
+    CreateSession,
     KeepLocalResolution,
+    LocalBranchResolution,
+    SaveBothResolution,
     WorkoutResolution,
     canonical_json,
 )
 from daily_motion.models import Change, Receipt, RetiredId, Workout, WorkoutSet
 from daily_motion.sync import (
     DomainError,
+    insert_workout,
     next_transaction,
     owner_guard,
     projection,
@@ -22,7 +27,7 @@ from daily_motion.sync import (
 )
 
 
-def _validate_branch(request: KeepLocalResolution, before: dict[str, Any]) -> dict[str, Any]:
+def _validate_branch(request: LocalBranchResolution, before: dict[str, Any]) -> dict[str, Any]:
     local = request.local
     after = local.model_dump(mode="json")
     if (
@@ -75,6 +80,41 @@ def _validate_branch(request: KeepLocalResolution, before: dict[str, Any]) -> di
     return after
 
 
+def _save_copy(
+    db: Session, owner: UUID, request: SaveBothResolution, source: dict[str, Any]
+) -> dict[str, Any]:
+    branch = _validate_branch(request, source)
+    branch["aggregate_id"] = str(request.copied_workout_id)
+    branch["revision"] = 1
+    plans = []
+    observations = {}
+    for exercise in branch["exercises"]:
+        exercise_id = str(uuid4())
+        exercise["session_exercise_id"] = exercise_id
+        sets = []
+        for item in exercise["sets"]:
+            set_id = uuid4()
+            item["set_id"] = str(set_id)
+            observation = item["observation"]
+            if observation is not None:
+                observation.update(session_exercise_id=exercise_id, set_id=str(set_id))
+                observations[set_id] = observation
+            sets.append({key: value for key, value in item.items() if key != "observation"})
+        plans.append(dict(exercise, sets=sets))
+
+    plan = CreateSession.model_validate(
+        {"name": branch["name"], "timezone": branch["timezone"], "exercises": plans}
+    )
+    workout = insert_workout(db, owner, request.copied_workout_id, plan, branch["started_at"])
+    workout.status = branch["status"]
+    workout.ended_at = branch["ended_at"]
+    for set_id, observation in observations.items():
+        entry = db.get(WorkoutSet, (owner, set_id))
+        assert entry is not None
+        entry.observation = observation
+    return branch
+
+
 def resolve(owner: UUID, request: WorkoutResolution) -> dict[str, Any]:
     encoded = canonical_json(request.model_dump(mode="json")).encode()
     if len(encoded) > COMMAND_LIMIT:
@@ -82,7 +122,7 @@ def resolve(owner: UUID, request: WorkoutResolution) -> dict[str, Any]:
     digest = hashlib.sha256(encoded).hexdigest()
     root = (
         request.local.aggregate_id
-        if isinstance(request, KeepLocalResolution)
+        if isinstance(request, LocalBranchResolution)
         else request.aggregate_id
     )
     mutation = request.mutation_id
@@ -118,19 +158,32 @@ def resolve(owner: UUID, request: WorkoutResolution) -> dict[str, Any]:
             before = projection(db, owner, workout)
             try:
                 with db.begin_nested():
-                    if isinstance(request, KeepLocalResolution):
-                        after = _validate_branch(request, before)
-                        workout.status = request.local.status
-                        workout.ended_at = request.local.ended_at
-                        for exercise in after["exercises"]:
-                            for item in exercise["sets"]:
-                                entry = db.get(WorkoutSet, (owner, UUID(item["set_id"])))
-                                assert entry is not None
-                                entry.observation = item["observation"]
+                    event_root = root
+                    copied = {}
+                    if isinstance(request, SaveBothResolution):
+                        after = _save_copy(db, owner, request, before)
+                        event_root = request.copied_workout_id
+                        event = {
+                            "source_workout_id": str(root),
+                            "source_revision": request.expected_revision,
+                            "after": after,
+                        }
+                        copied = {"copied_workout_id": str(event_root), "copied_revision": 1}
                     else:
-                        after = dict(before)
-                    workout.revision += 1
-                    after["revision"] = workout.revision
+                        if isinstance(request, KeepLocalResolution):
+                            after = _validate_branch(request, before)
+                            workout.status = request.local.status
+                            workout.ended_at = request.local.ended_at
+                            for exercise in after["exercises"]:
+                                for item in exercise["sets"]:
+                                    entry = db.get(WorkoutSet, (owner, UUID(item["set_id"])))
+                                    assert entry is not None
+                                    entry.observation = item["observation"]
+                        else:
+                            after = dict(before)
+                        workout.revision += 1
+                        after["revision"] = workout.revision
+                        event = {"before": before, "after": after}
                     db.flush()
                     # Reject before moving the cutoff if this account cannot
                     # produce a readable replacement snapshot.
@@ -142,18 +195,18 @@ def resolve(owner: UUID, request: WorkoutResolution) -> dict[str, Any]:
                         Change(
                             owner_id=owner,
                             position=state.position,
-                            session_id=root,
+                            session_id=event_root,
                             created_at=accepted_at,
                             body={
                                 "resolution": request.command,
                                 "mutation_id": str(mutation),
-                                "before": before,
-                                "after": after,
+                                **event,
                             },
                         )
                     )
                     result = {
                         **base,
+                        **copied,
                         "status": "accepted",
                         "accepted_revision": workout.revision,
                         "accepted_at": accepted_at.isoformat().replace("+00:00", "Z"),

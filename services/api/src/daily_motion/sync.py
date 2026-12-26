@@ -129,7 +129,13 @@ def me(owner: UUID, contract: int = 1) -> dict[str, Any]:
 
 def _create(db: Session, owner: UUID, op: Operation) -> Workout:
     plan = CreateSession.model_validate(op.payload)
-    ids = [op.aggregate_id]
+    return insert_workout(db, owner, op.aggregate_id, plan, op.occurred_at)
+
+
+def insert_workout(
+    db: Session, owner: UUID, workout_id: UUID, plan: CreateSession, started_at: str
+) -> Workout:
+    ids = [workout_id]
     ids.extend(exercise.session_exercise_id for exercise in plan.exercises)
     ids.extend(item.set_id for exercise in plan.exercises for item in exercise.sets)
     if len(set(ids)) != len(ids):
@@ -142,12 +148,12 @@ def _create(db: Session, owner: UUID, op: Operation) -> Workout:
             raise DomainError("duplicate_id")
     workout = Workout(
         owner_id=owner,
-        id=op.aggregate_id,
+        id=workout_id,
         revision=1,
         name=plan.name,
         timezone=plan.timezone,
         status="active",
-        started_at=op.occurred_at,
+        started_at=started_at,
         ended_at=None,
     )
     db.add(workout)
@@ -157,7 +163,7 @@ def _create(db: Session, owner: UUID, op: Operation) -> Workout:
             Exercise(
                 owner_id=owner,
                 id=exercise.session_exercise_id,
-                session_id=op.aggregate_id,
+                session_id=workout_id,
                 ordinal=ordinal,
                 definition=exercise.model_dump(mode="json", exclude={"sets"}),
             )
@@ -678,6 +684,7 @@ def prune_feed(owner: UUID, before: datetime) -> None:
                 Change.created_at < before,
                 Change.body["resolution"].astext.is_distinct_from("keep_local"),
                 Change.body["resolution"].astext.is_distinct_from("keep_remote"),
+                Change.body["resolution"].astext.is_distinct_from("save_both"),
             )
         )
         state.minimum_position = watermark

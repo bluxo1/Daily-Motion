@@ -652,8 +652,8 @@
           "mutation_id",
           "expected_generation",
           "expected_revision",
-          "command",
-          "local"
+          "local",
+          "command"
         ],
         "title": "KeepLocalResolution",
         "type": "object"
@@ -2329,6 +2329,105 @@
         "title": "RoutineTargets",
         "type": "object"
       },
+      "SaveBothAcceptedResult": {
+        "additionalProperties": false,
+        "properties": {
+          "accepted_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+            "title": "Accepted At",
+            "type": "string"
+          },
+          "accepted_revision": {
+            "minimum": 1.0,
+            "title": "Accepted Revision",
+            "type": "integer"
+          },
+          "aggregate_id": {
+            "format": "uuid",
+            "title": "Aggregate Id",
+            "type": "string"
+          },
+          "copied_revision": {
+            "const": 1,
+            "title": "Copied Revision",
+            "type": "integer"
+          },
+          "copied_workout_id": {
+            "format": "uuid",
+            "title": "Copied Workout Id",
+            "type": "string"
+          },
+          "mutation_id": {
+            "format": "uuid",
+            "title": "Mutation Id",
+            "type": "string"
+          },
+          "status": {
+            "enum": [
+              "accepted",
+              "duplicate"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mutation_id",
+          "aggregate_id",
+          "status",
+          "accepted_revision",
+          "accepted_at",
+          "copied_workout_id",
+          "copied_revision"
+        ],
+        "title": "SaveBothAcceptedResult",
+        "type": "object"
+      },
+      "SaveBothResolution": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "const": "save_both",
+            "title": "Command",
+            "type": "string"
+          },
+          "copied_workout_id": {
+            "format": "uuid",
+            "title": "Copied Workout Id",
+            "type": "string"
+          },
+          "expected_generation": {
+            "format": "uuid",
+            "title": "Expected Generation",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "local": {
+            "$ref": "#/components/schemas/RootProjection"
+          },
+          "mutation_id": {
+            "format": "uuid",
+            "title": "Mutation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mutation_id",
+          "expected_generation",
+          "expected_revision",
+          "local",
+          "command",
+          "copied_workout_id"
+        ],
+        "title": "SaveBothResolution",
+        "type": "object"
+      },
       "SnapshotPage": {
         "additionalProperties": false,
         "properties": {
@@ -3058,7 +3157,8 @@
                 "discriminator": {
                   "mapping": {
                     "keep_local": "#/components/schemas/KeepLocalResolution",
-                    "keep_remote": "#/components/schemas/KeepRemoteResolution"
+                    "keep_remote": "#/components/schemas/KeepRemoteResolution",
+                    "save_both": "#/components/schemas/SaveBothResolution"
                   },
                   "propertyName": "command"
                 },
@@ -3068,6 +3168,9 @@
                   },
                   {
                     "$ref": "#/components/schemas/KeepRemoteResolution"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveBothResolution"
                   }
                 ],
                 "title": "Request"
@@ -3081,24 +3184,31 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "discriminator": {
-                    "mapping": {
-                      "accepted": "#/components/schemas/AcceptedResult",
-                      "conflict": "#/components/schemas/ConflictResult",
-                      "duplicate": "#/components/schemas/AcceptedResult",
-                      "rejected": "#/components/schemas/RejectedResult"
-                    },
-                    "propertyName": "status"
-                  },
-                  "oneOf": [
+                  "anyOf": [
                     {
-                      "$ref": "#/components/schemas/AcceptedResult"
+                      "$ref": "#/components/schemas/SaveBothAcceptedResult"
                     },
                     {
-                      "$ref": "#/components/schemas/ConflictResult"
-                    },
-                    {
-                      "$ref": "#/components/schemas/RejectedResult"
+                      "discriminator": {
+                        "mapping": {
+                          "accepted": "#/components/schemas/AcceptedResult",
+                          "conflict": "#/components/schemas/ConflictResult",
+                          "duplicate": "#/components/schemas/AcceptedResult",
+                          "rejected": "#/components/schemas/RejectedResult"
+                        },
+                        "propertyName": "status"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/AcceptedResult"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ConflictResult"
+                        },
+                        {
+                          "$ref": "#/components/schemas/RejectedResult"
+                        }
+                      ]
                     }
                   ],
                   "title": "Response Resolve Workout V4 Sync Workout Resolution Post"

@@ -10,7 +10,8 @@ Keep a small versioned HTTP/JSON surface around domain capabilities. FastAPI own
 
 ## Workout conflict resolution
 
-`POST /v4/sync/workout-resolution` accepts `KeepLocalResolution` or `KeepRemoteResolution`. For Keep local, send
+`POST /v4/sync/workout-resolution` accepts `KeepLocalResolution`,
+`KeepRemoteResolution` or `SaveBothResolution`. For Keep local, send
 `command: "keep_local"`, a new `mutation_id`, the reviewed
 `expected_generation` and `expected_revision`, and the reviewed local
 `RootProjection` in `local`. The projection identifies the target workout.
@@ -25,6 +26,23 @@ and `confirmed: true`. The app asks for explicit confirmation before queueing.
 The server checks the reviewed revision under the same owner lock. It keeps the
 authoritative workout values and advances the revision to acknowledge the
 decision. The request carries no local workout payload.
+
+For Save both, send `command: "save_both"`, a new `mutation_id`, the reviewed
+`expected_generation` and `expected_revision`, the reviewed local
+`RootProjection` in `local`, and a fresh, client-assigned `copied_workout_id`.
+Keep the new ID and request unchanged when retrying. The server checks the
+source workout and validates the local branch against its immutable
+prescription. It keeps the original workout and revision and creates a
+separate workout at revision 1. The copy retains the local lifecycle,
+timestamps, session name and timezone, exercise definitions, set plans and
+observations. It receives fresh exercise and set IDs, including the references
+inside observations. Catalog variant references remain intact. The copy's
+audit entry links it to the reviewed source identity and revision.
+
+The accepted Save both response identifies the reviewed original in
+`aggregate_id` and its unchanged revision in `accepted_revision`. It also
+returns `copied_workout_id` and `copied_revision`. An exact retry returns the
+same IDs and revisions. A used or retired destination ID is rejected.
 
 The owner-scoped response uses the existing mutation result shape. An exact
 accepted retry within the same generation returns `duplicate` and the same

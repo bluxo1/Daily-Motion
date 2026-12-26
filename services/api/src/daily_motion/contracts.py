@@ -308,6 +308,11 @@ class AcceptedResult(StrictModel):
     accepted_at: UtcInstant
 
 
+class SaveBothAcceptedResult(AcceptedResult):
+    copied_workout_id: UUID
+    copied_revision: Literal[1]
+
+
 class ConflictResult(StrictModel):
     mutation_id: UUID
     aggregate_id: UUID
@@ -383,9 +388,17 @@ class WorkoutResolutionBase(StrictModel):
     expected_revision: Annotated[int, Field(strict=True, ge=1, le=2**63 - 2)]
 
 
-class KeepLocalResolution(WorkoutResolutionBase):
-    command: Literal["keep_local"]
+class LocalBranchResolution(WorkoutResolutionBase):
     local: RootProjection
+
+
+class KeepLocalResolution(LocalBranchResolution):
+    command: Literal["keep_local"]
+
+
+class SaveBothResolution(LocalBranchResolution):
+    command: Literal["save_both"]
+    copied_workout_id: UUID
 
 
 class KeepRemoteResolution(WorkoutResolutionBase):
@@ -402,8 +415,11 @@ class KeepRemoteResolution(WorkoutResolutionBase):
 
 
 WorkoutResolution = Annotated[
-    KeepLocalResolution | KeepRemoteResolution, Field(discriminator="command")
+    KeepLocalResolution | KeepRemoteResolution | SaveBothResolution, Field(discriminator="command")
 ]
+
+
+WorkoutResolutionResult = SaveBothAcceptedResult | MutationResult
 
 
 class BootstrapRequest(StrictModel):

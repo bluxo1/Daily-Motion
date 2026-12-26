@@ -146,6 +146,15 @@ Both actions use the snapshot cutoff and existing contract-1 endpoints.
 
 No automatic last-write-wins, clock-based selection, or guessed merging of two measured outcomes. A resolution racing another device can conflict again without discarding either branch. A deleted server root cannot be resurrected under its retired ID; recovery creates a new ID.
 
+The Save both server command creates an independently erasable workout while
+leaving the reviewed cloud workout intact. The copy starts at revision 1 with
+fresh exercise and set identities. Its owner-scoped resolution audit stores the
+copied baseline and links the source workout and reviewed revision. The
+copy, receipt and snapshot cutoff commit atomically. A contract-1 client
+discovers the new workout in its existing bootstrap and resumes normal pull
+after the cutoff. Flutter queueing and acknowledgement handling for Save both
+remain open.
+
 Routine conflicts do not rewrite already started sessions. Historical corrections are explicit commands, not background repairs of the user's performance.
 
 ## Bootstrap and cursor expiry
