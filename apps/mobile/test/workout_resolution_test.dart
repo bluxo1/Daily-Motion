@@ -5,8 +5,10 @@ import 'package:daily_motion/data/database.dart';
 import 'package:daily_motion/data/workout_repository.dart';
 import 'package:daily_motion/domain/workout.dart';
 import 'package:daily_motion/sync/coordinator.dart';
+import 'package:daily_motion/sync/contract_validation.dart';
 import 'package:daily_motion/sync/transport.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:uuid/uuid.dart';
 
 import 'repository_test.dart' show recordPayload;
 import 'support/owned_fixture.dart';
@@ -49,12 +51,35 @@ class ResolutionServer extends SyncServer
       };
     }
     final chosen = remote ? roots[id]! : request['local'] as Json;
-    roots[id] = {...chosen, 'revision': revision + 1};
+    final copyId = request['copied_workout_id'] as String?;
+    if (copyId == null) {
+      roots[id] = {...chosen, 'revision': revision + 1};
+    } else {
+      final copy = copyJson(chosen)
+        ..['aggregate_id'] = copyId
+        ..['revision'] = 1;
+      for (final exercise in (copy['exercises'] as List).cast<Json>()) {
+        final exerciseId = const Uuid().v4();
+        exercise['session_exercise_id'] = exerciseId;
+        for (final set in (exercise['sets'] as List).cast<Json>()) {
+          final setId = const Uuid().v4();
+          set['set_id'] = setId;
+          final observation = set['observation'] as Json?;
+          observation?['session_exercise_id'] = exerciseId;
+          observation?['set_id'] = setId;
+        }
+      }
+      roots[copyId] = copy;
+    }
     minimumPosition = ++position;
     final receipt = results[mutation] = {
       ...base,
       'status': 'accepted',
-      'accepted_revision': revision + 1,
+      'accepted_revision': copyId == null ? revision + 1 : revision,
+      if (copyId != null) ...{
+        'copied_workout_id': copyId,
+        'copied_revision': 1,
+      },
       'accepted_at': '2026-12-24T12:00:00Z',
     };
     if (loseResponse) throw const SyncFailure('timeout', retryable: true);
@@ -251,6 +276,159 @@ void main() {
       expect((await repo.workout(id))!['status'], 'completed');
     },
   );
+
+  test(
+    'Save both retries one frozen copy identity across restart and rollback',
+    () async {
+      final review = (await repo.workoutConflictReview(id))!;
+      final draftId = allSets(review.local).elementAt(1)['set_id'] as String;
+      await repo.saveDraft(draftId, {'reps': '11'});
+      await repo.queueConfirmedSaveBoth(review);
+      await repo.queueConfirmedSaveBoth(review);
+      final body = (await repo.pendingWorkoutResolutions()).single;
+      final request = jsonDecode(body) as Json;
+      final copyId = request['copied_workout_id'] as String;
+      expect(copyId, isNot(id));
+      expect(await repo.workout(copyId), isNull);
+      expect(request['expected_revision'], 2);
+      expect(request['expected_generation'], testGeneration);
+
+      server.loseResponse = true;
+      await sync.synchronize(force: true);
+      expect(await repo.workout(id), review.local);
+      expect(await repo.draft(draftId), {'reps': '11'});
+      expect(server.roots, hasLength(2));
+
+      await sync.close();
+      repo.dispose();
+      await db.close();
+      db = TrainingDatabase.open(file);
+      repo = WorkoutRepository(db, testOwner);
+      await repo.initialize();
+      sync = SyncCoordinator(repo, server);
+      expect(await repo.pendingWorkoutResolutions(), [body]);
+      await db.customStatement("""
+      CREATE TRIGGER fail_save_both BEFORE UPDATE OF has_conflict ON sessions
+      WHEN OLD.has_conflict=1 AND NEW.has_conflict=0
+      BEGIN SELECT RAISE(ABORT, 'interrupted Save both'); END
+    """);
+      await sync.synchronize(force: true);
+
+      final authoritativeCopy = (await repo.workout(copyId))!;
+      expect(await repo.workout(id), review.local);
+      expect(await repo.draft(draftId), {'reps': '11'});
+      expect(await repo.pendingWorkoutResolutions(), [body]);
+      expect(
+        (await db
+                .customSelect('SELECT archived_outbox FROM workout_resolutions')
+                .getSingle())
+            .readNullable<String>('archived_outbox'),
+        isNull,
+      );
+
+      await db.customStatement('DROP TRIGGER fail_save_both');
+      await sync.synchronize(force: true);
+      expect(server.requests, [body, body, body]);
+      expect(server.roots, hasLength(2));
+      expect(await repo.workoutConflictReview(id), isNull);
+      expect(await repo.pendingWorkoutResolutions(), isEmpty);
+      expect(await repo.pendingCount(), 0);
+      final original = (await repo.workout(id))!;
+      expect(original['revision'], 2);
+      expect(allSets(original).first['observation']['actual']['reps'], 9);
+      final copied = (await repo.workout(copyId))!;
+      expect(copied, authoritativeCopy);
+      expect(copied['revision'], 1);
+      expect(copied['conflict'], false);
+      final copiedSet = allSets(copied).first;
+      expect(copiedSet['observation']['actual']['reps'], 7);
+      expect(copiedSet['set_id'], isNot(allSets(original).first['set_id']));
+      expect(copiedSet['observation']['set_id'], copiedSet['set_id']);
+      final originalExercise = (original['exercises'] as List).first as Json;
+      final copiedExercise = (copied['exercises'] as List).first as Json;
+      expect(
+        copiedExercise['session_exercise_id'],
+        isNot(originalExercise['session_exercise_id']),
+      );
+      expect(
+        copiedSet['observation']['session_exercise_id'],
+        copiedExercise['session_exercise_id'],
+      );
+      expect(copiedExercise['variant_id'], originalExercise['variant_id']);
+      expect(await repo.draft(draftId), isNull);
+      final row = await db
+          .customSelect('SELECT archived_outbox FROM workout_resolutions')
+          .getSingle();
+      final archive = jsonDecode(row.read<String>('archived_outbox')) as Json;
+      expect(archive['copied_workout_id'], copyId);
+      expect(archive['workout'], review.local);
+      expect(archive['outbox'].single['frozen_body'], frozenEdit);
+      expect(jsonDecode(archive['drafts'].single['values_json']), {
+        'reps': '11',
+      });
+    },
+  );
+
+  test('Save both requires the receipt to match an installed copy', () async {
+    final review = (await repo.workoutConflictReview(id))!;
+    await repo.queueConfirmedSaveBoth(review);
+    final body = (await repo.pendingWorkoutResolutions()).single;
+    final receipt = await server.resolveWorkout(body);
+    await expectLater(
+      repo.acknowledgeWorkoutResolution(body, {
+        ...receipt,
+        'copied_workout_id': repo.newId(),
+      }),
+      throwsA(isA<ContractViolation>()),
+    );
+    await expectLater(
+      repo.acknowledgeWorkoutResolution(body, receipt),
+      throwsA(
+        isA<ContractViolation>().having(
+          (error) => error.code,
+          'code',
+          'bootstrap_required',
+        ),
+      ),
+    );
+    expect(await repo.workout(id), review.local);
+    expect(await repo.pendingWorkoutResolutions(), [body]);
+    expect(await repo.workout(receipt['copied_workout_id'] as String), isNull);
+  });
+
+  for (final changedGeneration in [false, true]) {
+    test(
+      'stale Save both ${changedGeneration ? 'generation' : 'revision'} preserves both branches',
+      () async {
+        final before = (await repo.workoutConflictReview(id))!;
+        await repo.queueConfirmedSaveBoth(before);
+        if (changedGeneration) {
+          server.generation = repo.newId();
+        } else {
+          await peer.commit(id, 'complete_session', {});
+          await peerSync.synchronize(force: true);
+        }
+        await sync.synchronize(force: true);
+        expect(server.roots, hasLength(1));
+        final review = (await repo.workoutConflictReview(id))!;
+        expect(review.local, before.local);
+        expect(
+          review.resolutionError,
+          changedGeneration ? 'generation_conflict' : 'revision_conflict',
+        );
+        expect(await repo.pendingCount(), 1);
+        expect(await repo.pendingWorkoutResolutions(), isEmpty);
+        await expectLater(
+          repo.queueConfirmedSaveBoth(before),
+          throwsA(isA<WorkoutValidation>()),
+        );
+        await repo.queueConfirmedSaveBoth(review);
+        await sync.synchronize(force: true);
+        expect(server.roots, hasLength(2));
+        expect(await repo.workoutConflictReview(id), isNull);
+      },
+    );
+  }
 
   for (final generationChanged in [false, true]) {
     test(

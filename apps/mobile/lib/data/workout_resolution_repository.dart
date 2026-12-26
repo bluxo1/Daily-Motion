@@ -10,6 +10,16 @@ typedef WorkoutConflictReview = ({
   String? resolutionError,
 });
 
+enum WorkoutResolutionChoice {
+  keepLocal('keep_local', 'KeepLocalResolution'),
+  keepRemote('keep_remote', 'KeepRemoteResolution'),
+  saveBoth('save_both', 'SaveBothResolution');
+
+  const WorkoutResolutionChoice(this.command, this.schema);
+  final String command;
+  final String schema;
+}
+
 extension WorkoutResolutionRepository on WorkoutRepository {
   Future<QueryRow?> _latestWorkoutResolution(String id) => db
       .customSelect(
@@ -19,15 +29,18 @@ extension WorkoutResolutionRepository on WorkoutRepository {
       .getSingleOrNull();
 
   Future<void> queueKeepLocal(WorkoutConflictReview reviewed) =>
-      _queueWorkoutResolution(reviewed, keepRemote: false);
+      _queueWorkoutResolution(reviewed, WorkoutResolutionChoice.keepLocal);
 
   Future<void> queueConfirmedKeepRemote(WorkoutConflictReview reviewed) =>
-      _queueWorkoutResolution(reviewed, keepRemote: true);
+      _queueWorkoutResolution(reviewed, WorkoutResolutionChoice.keepRemote);
+
+  Future<void> queueConfirmedSaveBoth(WorkoutConflictReview reviewed) =>
+      _queueWorkoutResolution(reviewed, WorkoutResolutionChoice.saveBoth);
 
   Future<void> _queueWorkoutResolution(
-    WorkoutConflictReview reviewed, {
-    required bool keepRemote,
-  }) async {
+    WorkoutConflictReview reviewed,
+    WorkoutResolutionChoice choice,
+  ) async {
     await db.transaction(() async {
       await _guard();
       await _requireLegacySync();
@@ -49,20 +62,19 @@ extension WorkoutResolutionRepository on WorkoutRepository {
         ..remove('conflict');
       final mutation = newId();
       final request = <String, dynamic>{
-        'command': keepRemote ? 'keep_remote' : 'keep_local',
+        'command': choice.command,
         'mutation_id': mutation,
         'expected_generation': current.generation,
         'expected_revision': current.cloudRevision,
-        if (keepRemote) ...{
+        if (choice == WorkoutResolutionChoice.keepRemote) ...{
           'aggregate_id': id,
           'confirmed': true,
         } else
           'local': local,
+        if (choice == WorkoutResolutionChoice.saveBoth)
+          'copied_workout_id': newId(),
       };
-      validateTransport(
-        keepRemote ? 'KeepRemoteResolution' : 'KeepLocalResolution',
-        request,
-      );
+      validateTransport(choice.schema, request);
       final body = canonicalJson(request);
       require(
         utf8.encode(body).length <= commandByteLimit,
@@ -100,6 +112,8 @@ extension WorkoutResolutionRepository on WorkoutRepository {
     final request = jsonDecode(body) as Json;
     final mutation = request['mutation_id'];
     final keepRemote = request['command'] == 'keep_remote';
+    final saveBoth = request['command'] == 'save_both';
+    final replaceOriginal = keepRemote || saveBoth;
     final id = _resolutionWorkoutId(request);
     final row = await _latestWorkoutResolution(id);
     if (row == null || row.read<String>('state') != 'pending') return false;
@@ -123,29 +137,63 @@ extension WorkoutResolutionRepository on WorkoutRepository {
       await _failWorkoutResolution(mutation, result['error']['code']);
       return false;
     }
-    validateTransport('AcceptedResult', result);
+    validateTransport(
+      saveBoth ? 'SaveBothAcceptedResult' : 'AcceptedResult',
+      result,
+    );
     final revision = result['accepted_revision'] as int;
-    if (revision != expected + 1) throw const ContractViolation();
+    final copyId = request['copied_workout_id'] as String?;
+    if (revision != (saveBoth ? expected : expected + 1) ||
+        (saveBoth &&
+            (copyId == null ||
+                copyId == id ||
+                result['copied_workout_id'] != copyId))) {
+      throw const ContractViolation();
+    }
     final current = await workoutConflictReview(id);
     if (current == null ||
         current.generation != request['expected_generation'] ||
         current.local['local_seq'] != row.read<int>('local_seq') ||
-        (current.cloudRevision ?? 0) > revision ||
-        (keepRemote && current.cloudRevision != revision)) {
+        (!saveBoth && (current.cloudRevision ?? 0) > revision) ||
+        (keepRemote && current.cloudRevision != revision) ||
+        (saveBoth && (current.cloudRevision ?? 0) < revision)) {
       await _failWorkoutResolution(mutation, 'resolution_superseded');
       return true;
+    }
+    if (saveBoth) {
+      final copy = await db
+          .customSelect(
+            'SELECT revision FROM shadows WHERE session_id=? AND projection IS NOT NULL',
+            variables: [Variable(copyId!)],
+          )
+          .getSingleOrNull();
+      if (copy == null ||
+          copy.read<int>('revision') < 1 ||
+          await _read(copyId) == null) {
+        final retired = await db
+            .customSelect(
+              'SELECT id FROM retired_ids WHERE id=?',
+              variables: [Variable(copyId)],
+            )
+            .getSingleOrNull();
+        if (retired == null) {
+          throw const ContractViolation('bootstrap_required');
+        }
+        await _failWorkoutResolution(mutation, 'resolution_superseded');
+        return true;
+      }
     }
     // Materialize the same defaults as a peer installing the server snapshot.
     // The frozen request remains byte-identical for receipt replay.
     final resolved = contractDefaults(
       {
-        ...(keepRemote ? current.cloud! : request['local'] as Json),
-        'revision': revision,
+        ...(replaceOriginal ? current.cloud! : request['local'] as Json),
+        'revision': saveBoth ? current.cloudRevision : revision,
       },
       transportSchemas['RootProjection'] as Json,
       transportSchemas,
     ) as Json;
-    if (!keepRemote) {
+    if (!replaceOriginal) {
       // Keep local reserializes observations on the server, including this
       // nullable default. Keep remote retains the cloud observation unchanged.
       for (final item in allSets(resolved)) {
@@ -163,10 +211,11 @@ extension WorkoutResolutionRepository on WorkoutRepository {
               .get())
         old.data,
     ];
-    final Object archive = keepRemote
+    final Object archive = replaceOriginal
         ? {
             'outbox': archived,
             'workout': current.local,
+            if (saveBoth) 'copied_workout_id': copyId,
             'drafts': [
               for (final draft
                   in await db
@@ -188,13 +237,15 @@ extension WorkoutResolutionRepository on WorkoutRepository {
       "DELETE FROM outbox WHERE session_id=? AND state!='acknowledged'",
       [id],
     );
-    await db.customStatement(
-      'INSERT INTO shadows(session_id,revision,projection) VALUES(?,?,?) '
-      'ON CONFLICT(session_id) DO UPDATE SET revision=excluded.revision,'
-      'projection=excluded.projection,recovery_context=NULL',
-      [id, revision, canonicalJson(resolved)],
-    );
-    if (keepRemote) {
+    if (!saveBoth) {
+      await db.customStatement(
+        'INSERT INTO shadows(session_id,revision,projection) VALUES(?,?,?) '
+        'ON CONFLICT(session_id) DO UPDATE SET revision=excluded.revision,'
+        'projection=excluded.projection,recovery_context=NULL',
+        [id, revision, canonicalJson(resolved)],
+      );
+    }
+    if (replaceOriginal) {
       // Rebuild children from the reviewed cloud projection. Drafts cascade
       // with the replaced sets and remain recoverable in the resolution archive.
       await db.customStatement('DELETE FROM exercises WHERE session_id=?', [

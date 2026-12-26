@@ -273,9 +273,9 @@ class SyncCoordinator {
             continue;
           }
           if (!_canTransfer) return;
-          final keepRemote =
-              (jsonDecode(body) as Json)['command'] == 'keep_remote';
-          if (keepRemote &&
+          final needsSnapshot =
+              (jsonDecode(body) as Json)['command'] != 'keep_local';
+          if (needsSnapshot &&
               ['accepted', 'duplicate'].contains(response['status'])) {
             // The accepted snapshot supplies the authoritative projection.
             // Installing its shadow preserves the conflicted working branch
@@ -291,7 +291,7 @@ class SyncCoordinator {
             body,
             response,
           );
-          accepted = accepted || (!keepRemote && applied);
+          accepted = accepted || (!needsSnapshot && applied);
           await _notifyInstalled();
         }
         if (accepted) {

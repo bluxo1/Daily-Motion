@@ -152,8 +152,18 @@ fresh exercise and set identities. Its owner-scoped resolution audit stores the
 copied baseline and links the source workout and reviewed revision. The
 copy, receipt and snapshot cutoff commit atomically. A contract-1 client
 discovers the new workout in its existing bootstrap and resumes normal pull
-after the cutoff. Flutter queueing and acknowledgement handling for Save both
-remain open.
+after the cutoff.
+
+The Flutter Save both action requires confirmation and freezes a new copy ID
+with the reviewed local projection and cloud revision. The retry keeps that
+ID and the original request bytes. The app waits for the matching receipt and
+an installed copy from the server snapshot before replacing the conflicted
+original with its authoritative cloud version. If the original advanced after
+acceptance, the app uses its newest downloaded version once the saved copy is
+available. It archives the displaced local projection, drafts and frozen
+outbox in the same transaction that clears the original conflict. Drafts stay
+in the archive because the copy has new set identities. Stale requests leave
+the local branch available for another review.
 
 Routine conflicts do not rewrite already started sessions. Historical corrections are explicit commands, not background repairs of the user's performance.
 

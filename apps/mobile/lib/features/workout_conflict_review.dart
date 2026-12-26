@@ -65,23 +65,30 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
     BuildContext context,
     WidgetRef ref,
     WorkoutConflictReview review, {
-    required bool keepRemote,
+    required WorkoutResolutionChoice choice,
   }) async {
     if (!identical(ref.read(repositoryProvider), repository) ||
         ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
     try {
-      if (keepRemote) {
+      if (choice != WorkoutResolutionChoice.keepLocal) {
+        final saveBoth = choice == WorkoutResolutionChoice.saveBoth;
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialog) => AlertDialog(
             scrollable: true,
-            title: const Text('Keep remote version?'),
-            content: const Text(
-              'After the server confirms, the downloaded version will replace '
-              'this workout on this device. Pending changes and set drafts '
-              'will be kept in the local resolution archive.',
+            title: Text(
+              saveBoth ? 'Save both versions?' : 'Keep remote version?',
+            ),
+            content: Text(
+              saveBoth
+                  ? 'The cloud workout will stay in place. The server will save '
+                        'your recorded workout as a separate workout. Set drafts '
+                        'will be kept in the local resolution archive.'
+                  : 'After the server confirms, the downloaded version will replace '
+                        'this workout on this device. Pending changes and set drafts '
+                        'will be kept in the local resolution archive.',
             ),
             actions: [
               TextButton(
@@ -90,7 +97,9 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
               ),
               FilledButton(
                 onPressed: () => Navigator.of(dialog).pop(true),
-                child: const Text('Replace local changes'),
+                child: Text(
+                  saveBoth ? 'Save separate workout' : 'Replace local changes',
+                ),
               ),
             ],
           ),
@@ -101,7 +110,11 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
             ModalRoute.of(context)?.isCurrent != true) {
           return;
         }
-        await repository.queueConfirmedKeepRemote(review);
+        if (saveBoth) {
+          await repository.queueConfirmedSaveBoth(review);
+        } else {
+          await repository.queueConfirmedKeepRemote(review);
+        }
       } else {
         await repository.queueKeepLocal(review);
       }
@@ -157,11 +170,11 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
                 Text(recordedCounts(cloud)),
                 const SizedBox(height: 12),
                 if (review.resolutionPending)
-                  Text(
-                    review.resolutionCommand == 'keep_remote'
-                        ? 'Keep remote is queued. The local workout will stay in place until the server confirms it.'
-                        : 'Keep local is queued. This workout will stay in conflict until the server confirms it.',
-                  )
+                  Text(switch (review.resolutionCommand) {
+                    'keep_remote' => 'Keep remote is queued. The local workout will stay in place until the server confirms it.',
+                    'save_both' => 'Save both is queued. Your workout will stay in place until the server confirms the copy.',
+                    _ => 'Keep local is queued. This workout will stay in conflict until the server confirms it.',
+                  })
                 else ...[
                   if (review.resolutionError != null)
                     Text(switch (review.resolutionError) {
@@ -176,14 +189,31 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
                       runSpacing: 8,
                       children: [
                         FilledButton(
-                          onPressed: () =>
-                              _resolve(context, ref, review, keepRemote: false),
+                          onPressed: () => _resolve(
+                            context,
+                            ref,
+                            review,
+                            choice: WorkoutResolutionChoice.keepLocal,
+                          ),
                           child: const Text('Keep local version'),
                         ),
                         OutlinedButton(
-                          onPressed: () =>
-                              _resolve(context, ref, review, keepRemote: true),
+                          onPressed: () => _resolve(
+                            context,
+                            ref,
+                            review,
+                            choice: WorkoutResolutionChoice.keepRemote,
+                          ),
                           child: const Text('Keep remote version'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () => _resolve(
+                            context,
+                            ref,
+                            review,
+                            choice: WorkoutResolutionChoice.saveBoth,
+                          ),
+                          child: const Text('Save both versions'),
                         ),
                       ],
                     ),
