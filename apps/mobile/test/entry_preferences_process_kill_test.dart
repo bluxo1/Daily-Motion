@@ -112,13 +112,17 @@ void main() {
               expect(raw.select('PRAGMA foreign_key_check'), isEmpty);
               expect(
                 raw.select('PRAGMA user_version').single.values.single,
-                action == 'save' || stage == 'after' ? 8 : 7,
+                action == 'save' || stage == 'after' ? 9 : 7,
               );
             } finally {
               raw.close();
             }
             final after = frozenRows(file);
             if (action == 'save' || stage == 'after') {
+              expect(after['workout_resolutions'], isEmpty);
+              if (!before.containsKey('workout_resolutions')) {
+                after.remove('workout_resolutions');
+              }
               final preferences = after.remove('entry_preferences') as List;
               expect(
                 preferences,
