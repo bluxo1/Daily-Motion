@@ -430,6 +430,43 @@ class AccountInitializeRequest(StrictModel):
     pass
 
 
+class TrainingPreferencesState(StrictModel):
+    owner_id: UUID
+    generation: UUID
+    revision: Annotated[int, Field(strict=True, ge=0)]
+    setup: Literal["optional", "required", "complete", "skipped"]
+    unit: Literal["kg", "lb"] | None
+    focus: Literal["strength", "hypertrophy"] | None
+    effort_scale: Literal["rir", "rpe"] | None
+
+
+class TrainingPreferencesEdit(StrictModel):
+    mutation_id: UUID
+    expected_generation: UUID
+    expected_revision: Annotated[int, Field(strict=True, ge=0, le=2**63 - 2)]
+
+
+class SaveTrainingPreferences(TrainingPreferencesEdit):
+    action: Literal["save"]
+    unit: Literal["kg", "lb"]
+    focus: Literal["strength", "hypertrophy"]
+    effort_scale: Literal["rir", "rpe"] | None
+
+
+class SkipTrainingPreferences(TrainingPreferencesEdit):
+    action: Literal["skip"]
+
+
+TrainingPreferencesCommand = Annotated[
+    SaveTrainingPreferences | SkipTrainingPreferences, Field(discriminator="action")
+]
+
+
+class TrainingPreferencesResult(StrictModel):
+    status: Literal["accepted", "duplicate", "conflict"]
+    preferences: TrainingPreferencesState
+
+
 class MinimalProfile(StrictModel):
     unit: Literal["kg", "lb"]
 

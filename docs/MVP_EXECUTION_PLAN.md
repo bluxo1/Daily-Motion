@@ -25,6 +25,12 @@ The PRD-16 [sync checkpoint](IMPLEMENTATION.md#2026-12-21---foreground-sync-retr
 covers retry coalescing, authorization changes and ordered catch-up. It builds
 on PR #38 while PRs #39 and #40 are open.
 
+PR #45 merged at `30f1d5f` with connected verification for all three workout
+conflict actions. The next milestone is account training preferences. The
+approved [setup and conflict rules](DECISIONS.md#account-training-preference-setup-and-conflicts)
+are implemented in the server API and migration. Flutter onboarding and
+durable account preference synchronization remain open.
+
 ## Original plan after PR21
 
 Baseline, evidence and mode distinctions: [project state](PROJECT_STATE_AFTER_PR21.md)

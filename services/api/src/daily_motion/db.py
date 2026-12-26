@@ -65,7 +65,7 @@ def database_readiness() -> None:
         session.execute(text("SELECT set_config('app.owner_id', '', true)"))
         assert_runtime_role(session)
         if session.scalars(text("SELECT version_num FROM public.alembic_version")).all() != [
-            "0005"
+            "0006"
         ]:
             raise HTTPException(503, detail={"code": "service_not_configured"})
         expected = {table.name for table in Base.metadata.tables.values()} | {

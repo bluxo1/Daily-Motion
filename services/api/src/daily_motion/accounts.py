@@ -8,11 +8,11 @@ from urllib.request import HTTPRedirectHandler, Request, build_opener
 from uuid import UUID, uuid4
 
 from fastapi import HTTPException
-from sqlalchemy import text
+from sqlalchemy import delete, text
 from sqlalchemy.dialects.postgresql import insert
 
 from daily_motion.config import settings
-from daily_motion.models import AccountRetirement, OwnerState, Profile
+from daily_motion.models import AccountRetirement, OwnerState, Profile, TrainingPreferences
 from daily_motion.sync import me, next_transaction, owner_guard
 
 
@@ -73,7 +73,7 @@ def initialize_account(owner: UUID) -> dict[str, Any]:
                 403,
                 detail={"code": "account_inactive", "owner_id": str(owner), "schema_version": 1},
             )
-        db.execute(
+        created = db.scalar(
             insert(OwnerState)
             .values(
                 owner_id=owner,
@@ -84,6 +84,7 @@ def initialize_account(owner: UUID) -> dict[str, Any]:
                 minimum_position=0,
             )
             .on_conflict_do_nothing(index_elements=[OwnerState.owner_id])
+            .returning(OwnerState.owner_id)
         )
         owner_guard(db, owner, 3)
         db.execute(
@@ -91,6 +92,8 @@ def initialize_account(owner: UUID) -> dict[str, Any]:
             .values(owner_id=owner, unit="kg")
             .on_conflict_do_nothing(index_elements=[Profile.owner_id])
         )
+        if created is not None:
+            db.add(TrainingPreferences(owner_id=owner, revision=0, setup="required"))
         profile = db.get(Profile, owner)
         assert profile is not None
         unit = profile.unit
@@ -115,3 +118,4 @@ def mark_account_retired(owner: UUID) -> None:
         from daily_motion.routines import erase_routine_planning
 
         erase_routine_planning(db, owner)
+        db.execute(delete(TrainingPreferences).where(TrainingPreferences.owner_id == owner))

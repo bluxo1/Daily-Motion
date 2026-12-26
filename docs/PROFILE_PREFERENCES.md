@@ -72,21 +72,30 @@ popping the underlying route.
 holds actual SQLite reads and proves that a second retry cannot replace a newer
 unsaved selection. The editor admits only one preference read at a time.
 
-## Unresolved acceptance
+## Account preference API milestone
 
-Mandatory/skippable onboarding and legacy-account resumption need accepted policy.
-A missing local row proves neither a new account nor unfinished setup elsewhere.
-Cloud profile update/read, remote lost-response replay, account-wide conflicts
-and reinstall restoration remain unimplemented. These are not passing mocked
-cases or hidden skips. Choose scope, promotion of explicitly device-local choices,
-conflict actions and onboarding gating before adding them. Preserve independent
-local/server revisions, frozen requests and owner/epoch checks; never use timestamps
-or silently replace cached choices. SECURITY's removal/erasure rules still apply;
-no new retention rule is invented.
+PR #45 completed workout conflict resolution on main at `30f1d5f`.
+The approved [account setup and conflict policy](DECISIONS.md#account-training-preference-setup-and-conflicts)
+requires setup for new accounts and permits existing accounts to skip. Existing
+local choices remain device-local until explicitly confirmed. Stale saves
+return the current account values for review.
 
-No public routine enablement, O3 work, hosted operation or native certification.
-The November review recorded source hashes, old-reader proof and patch
-reconstruction in its local review bundle.
+Migration `0006` adds a separate, forced-RLS preferences table under the
+existing profile owner. It leaves historical profiles, workouts, feed cursors,
+and frozen requests intact. New account creation records required setup
+transactionally. An existing profile without a preference row reports optional
+setup with unset choices. The [v4 preference endpoints](API.md#account-training-preferences)
+support reads, confirmed choices, legacy skip, revision and generation checks,
+and replay of the most recent accepted request. The v1 initialization response
+keeps its existing shape and operating unit. Retirement erases account
+preferences under the existing owner guard. Rolling back the application should
+retain migration `0006` and its data.
+
+Flutter HTTP transport can read and submit the new DTOs. The onboarding gate,
+owner-scoped offline cache and durable edit queue, conflict review UI, and
+reinstall restoration into the app's actual editor defaults remain open.
+Legacy clients continue using their device-local settings. The account APIs
+do not enroll users in routine sync or change the workout contract.
 
 ## 2026-12-17 verification
 

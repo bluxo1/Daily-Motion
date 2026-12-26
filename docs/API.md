@@ -8,6 +8,22 @@ Status: accepted planning baseline. Updated: 2026-10-13. The Phase 0 service imp
 
 Keep a small versioned HTTP/JSON surface around domain capabilities. FastAPI owns authorization and authoritative cloud mutations; mobile domain controllers own immediate local actions. Numerical prediction and assistant interfaces are planned now but implemented only in their roadmap phases.
 
+## Account training preferences
+
+`GET /v4/account/training-preferences` reads the verified owner's setup
+status, confirmed choices, revision and generation. `PUT` accepts a
+`save` with kg/lb, strength/hypertrophy and an optional RIR/RPE choice
+or a `skip` for an existing account with optional setup. Both commands
+include a new mutation ID and the reviewed revision and generation.
+
+A stale command returns `conflict` and the current account state without
+overwriting it. An identical retry of the most recently accepted command
+returns `duplicate`. A changed body using that mutation ID is rejected.
+After a newer edit, an older frozen command encounters the same revision
+conflict as any stale edit. Confirmed choices never change the units or
+effort scales recorded in past workouts. The original account initialization
+and workout feed remain compatible.
+
 ## Workout conflict resolution
 
 `POST /v4/sync/workout-resolution` accepts `KeepLocalResolution`,
