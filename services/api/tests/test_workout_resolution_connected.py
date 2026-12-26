@@ -18,6 +18,10 @@ CASES = {
     "Keep remote retries lost acknowledgement and rolls back an interrupted local installation",
     "Keep remote retains the local branch after a stale server revision",
     "Keep remote retains the local branch after a server generation change",
+    "Save both confirms in the app, resumes offline work and converges through contract 1",
+    "Save both retries lost acknowledgement and rolls back an interrupted local installation",
+    "Save both retains the local branch after a stale server revision",
+    "Save both retains the local branch after a server generation change",
 }
 
 

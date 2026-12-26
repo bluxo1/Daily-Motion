@@ -497,6 +497,7 @@ extension SynchronizationRepository on WorkoutRepository {
     required bool external,
     bool generationChanged = false,
     bool routineAware = false,
+    bool refreshEqualRevision = false,
   }) async {
     validateTransport('RootProjection', projection);
     projection = contractDefaults(
@@ -652,8 +653,10 @@ extension SynchronizationRepository on WorkoutRepository {
         shadow != null &&
         _recoveryProjection(shadow.readNullable<String>('projection')) !=
             _recoveryProjection(canonicalJson(projection));
-    if (shadow != null &&
-        shadow.read<int>('revision') >= projection['revision'] &&
+    final shadowRevision = shadow?.read<int>('revision');
+    if (shadowRevision != null &&
+        shadowRevision >= projection['revision'] &&
+        !(refreshEqualRevision && shadowRevision == projection['revision']) &&
         !restoredBranch) {
       return;
     }
@@ -955,12 +958,26 @@ extension SynchronizationRepository on WorkoutRepository {
         [id],
       );
     }
+    // Save both leaves the original server revision unchanged. Refresh its
+    // shadow from the authoritative snapshot even if the prior feed already
+    // installed that revision. Pending work still protects the working branch.
+    final pendingCopies = {
+      for (final row
+          in await db
+              .customSelect(
+                "SELECT session_id FROM workout_resolutions WHERE state='pending' "
+                "AND json_extract(request_body,'\$.command')='save_both'",
+              )
+              .get())
+        row.read<String>('session_id'),
+    };
     for (final root in roots) {
       await _installConnectedRemote(
         root,
         external: true,
         generationChanged: generationChanged,
         routineAware: contract == 3,
+        refreshEqualRevision: pendingCopies.contains(root['aggregate_id']),
       );
     }
     for (final row

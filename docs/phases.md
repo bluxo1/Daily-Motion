@@ -193,7 +193,7 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [x] Verify [Keep remote workout resolution](IMPLEMENTATION.md#2026-12-26---connected-keep-remote-verification) with explicit confirmation, acknowledgement-gated archival and contract-1 snapshot recovery.
 - [x] Implement the [Save both server command](API.md#workout-conflict-resolution) with an independent copy and contract-1 snapshot delivery.
 - [x] Implement the [Flutter Save both workflow](SYNC_PROTOCOL.md#conflicts-and-recovery) with an offline queue, authoritative snapshot and transactional conflict clearance.
-- [ ] Run connected end-to-end verification for Save both.
+- [x] Verify [Save both end to end](IMPLEMENTATION.md#2026-12-26---connected-save-both-verification), including contract-1 recovery, retry, and rollback.
 - [x] Verify [foreground sync retries and ordered catch-up](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up) across interruption and restart.
 - [ ] Deliver account export/deletion and permanent workout deletion with qualified erasure-safe restoration.
 - [ ] Complete physical security/accessibility/performance, provider/operator, store/privacy, restore and controlled beta qualification.

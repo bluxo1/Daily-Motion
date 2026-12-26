@@ -136,14 +136,21 @@ void main() {
   String draftSet(Json workout) =>
       allSets(workout).elementAt(1)['set_id'] as String;
 
-  Future<String> queueOffline({bool keepRemote = false}) async {
+  Future<String> queueOffline({
+    WorkoutResolutionChoice choice = WorkoutResolutionChoice.keepLocal,
+  }) async {
     localSync.foreground(false);
     final review = (await local.workoutConflictReview(id))!;
-    if (keepRemote) {
+    if (choice != WorkoutResolutionChoice.keepLocal) {
       await local.saveDraft(draftSet(review.local), {'reps': '11'});
-      await local.queueConfirmedKeepRemote(review);
-    } else {
-      await local.queueKeepLocal(review);
+    }
+    switch (choice) {
+      case WorkoutResolutionChoice.keepLocal:
+        await local.queueKeepLocal(review);
+      case WorkoutResolutionChoice.keepRemote:
+        await local.queueConfirmedKeepRemote(review);
+      case WorkoutResolutionChoice.saveBoth:
+        await local.queueConfirmedSaveBoth(review);
     }
     final request = (await local.pendingWorkoutResolutions()).single;
     await localSync.synchronize(force: true);
@@ -152,7 +159,63 @@ void main() {
     return request;
   }
 
-  Future<void> verifyConvergence(int revision, {Json? replaced}) async {
+  Future<List<Json>> legacySnapshot() async {
+    final snapshot = await legacy.bootstrap(peer.newId());
+    final roots = <Json>[];
+    for (var i = 0; i < snapshot.pageCount; i++) {
+      roots.addAll((await legacy.page(snapshot.token, i)).roots.cast<Json>());
+    }
+    return roots;
+  }
+
+  Json projection(Json workout) => {...workout}
+    ..remove('conflict')
+    ..remove('local_seq');
+
+  Set<String> workoutIds(Json workout) => {
+    workout['aggregate_id'] as String,
+    for (final exercise in (workout['exercises'] as List).cast<Json>())
+      exercise['session_exercise_id'] as String,
+    for (final set in allSets(workout)) set['set_id'] as String,
+  };
+
+  void verifyCopy(Json copy, Json original, Json replaced) {
+    expect(copy['revision'], 1);
+    final existing = workoutIds(original);
+    final copied = workoutIds(copy);
+    expect(copied.intersection(existing), isEmpty);
+    expect(copied.length, existing.length);
+    final expected = copyJson(projection(replaced))
+      ..['aggregate_id'] = copy['aggregate_id']
+      ..['revision'] = 1;
+    final originalExercises = (expected['exercises'] as List).cast<Json>();
+    final copiedExercises = (copy['exercises'] as List).cast<Json>();
+    expect(copiedExercises, hasLength(originalExercises.length));
+    for (final (index, exercise) in originalExercises.indexed) {
+      final newExercise = copiedExercises[index];
+      exercise['session_exercise_id'] = newExercise['session_exercise_id'];
+      final originalSets = (exercise['sets'] as List).cast<Json>();
+      final copiedSets = (newExercise['sets'] as List).cast<Json>();
+      expect(copiedSets, hasLength(originalSets.length));
+      for (final (setIndex, set) in originalSets.indexed) {
+        set['set_id'] = copiedSets[setIndex]['set_id'];
+        final observed = set['observation'] as Json?;
+        if (observed != null) {
+          observed['set_id'] = set['set_id'];
+          observed['session_exercise_id'] = exercise['session_exercise_id'];
+          observed.putIfAbsent('correction_reason', () => null);
+        }
+      }
+    }
+    expect(projection(copy), expected);
+  }
+
+  Future<void> verifyConvergence(
+    int revision, {
+    Json? replaced,
+    String? copyId,
+    Json? originalCloud,
+  }) async {
     final keepRemote = replaced != null;
     final chosenReps = keepRemote ? 9 : 7;
     expect(await local.workoutConflictReview(id), isNull);
@@ -164,6 +227,7 @@ void main() {
     final archived = jsonDecode(archive.read<String>('archived_outbox'));
     if (keepRemote) {
       expect(archived['workout'], replaced);
+      if (copyId != null) expect(archived['copied_workout_id'], copyId);
       expect(archived['outbox'].single['frozen_body'], frozenEdit);
       final draft = archived['drafts'].single as Json;
       expect(draft['set_id'], draftSet(replaced));
@@ -173,6 +237,8 @@ void main() {
       expect(archived.single['frozen_body'], frozenEdit);
     }
     final oldCursor = (await peer.syncMetadata())['cursor'] as String;
+    final oldCount = (await peer.workouts()).length;
+    final peerBefore = (await peer.workout(id))!;
     await expectLater(
       legacy.pull(oldCursor),
       throwsA(
@@ -190,24 +256,44 @@ void main() {
     expect(onPeer['conflict'], false);
     expect(reps(onPeer), chosenReps);
     expect(onLocal['revision'], revision);
-    expect(onLocal['exercises'], onPeer['exercises']);
+    if (copyId == null) {
+      expect(onLocal['exercises'], onPeer['exercises']);
+    } else {
+      expect(onPeer, peerBefore);
+      expect(projection(onLocal), originalCloud);
+    }
 
     final cursor = (await peer.syncMetadata())['cursor'] as String;
-    final snapshot = await legacy.bootstrap(peer.newId());
-    final roots = <Json>[];
-    for (var i = 0; i < snapshot.pageCount; i++) {
-      roots.addAll((await legacy.page(snapshot.token, i)).roots.cast<Json>());
-    }
+    final roots = await legacySnapshot();
     final root = roots.singleWhere((item) => item['aggregate_id'] == id);
     expect(root['revision'], revision);
     expect(reps(root), chosenReps);
-    await local.commit(id, 'complete_session', {});
+    final nextId = copyId ?? id;
+    if (copyId != null) {
+      expect(root, originalCloud);
+      expect(roots, hasLength(oldCount + 1));
+      expect(await peer.workouts(), hasLength(oldCount + 1));
+      final copied = (await local.workout(copyId))!;
+      expect(copied['conflict'], false);
+      final copySnapshot = roots.singleWhere(
+        (item) => item['aggregate_id'] == copyId,
+      );
+      expect(projection(copied), copySnapshot);
+      expect(projection((await peer.workout(copyId))!), copySnapshot);
+      verifyCopy(copied, root, replaced!);
+    }
+    await local.commit(nextId, 'complete_session', {});
     await localSync.synchronize(force: true);
     final after = await legacy.pull(cursor);
     expect(after.changes.single['operation']['command'], 'complete_session');
+    expect(after.changes.single['operation']['aggregate_id'], nextId);
     await peerSync.synchronize(force: true);
-    expect((await peer.workout(id))!['status'], 'completed');
-    expect((await local.workout(id))!['status'], 'completed');
+    expect((await peer.workout(nextId))!['status'], 'completed');
+    expect((await local.workout(nextId))!['status'], 'completed');
+    if (copyId != null) {
+      expect(projection((await local.workout(id))!), originalCloud);
+      expect(await peer.workout(id), peerBefore);
+    }
   }
 
   test(
@@ -242,113 +328,195 @@ void main() {
     await verifyConvergence(3);
   }, skip: !enabled);
 
-  testWidgets(
-    'Keep remote confirms in the app, resumes offline work and converges through contract 1',
-    (tester) async {
-      final before = (await local.workout(id))!;
-      final setId = draftSet(before);
-      await local.saveDraft(setId, {'reps': '11'});
-      localSync.foreground(false);
-      final ui = ProviderContainer(
-        overrides: [repositoryProvider.overrideWithValue(local)],
-      );
-      try {
-        await tester.pumpWidget(
-          UncontrolledProviderScope(
-            container: ui,
-            child: MaterialApp(
-              home: WorkoutConflictReviewScreen(
-                sessionId: id,
-                repository: local,
+  for (final saveBoth in [false, true]) {
+    final choice = saveBoth
+        ? WorkoutResolutionChoice.saveBoth
+        : WorkoutResolutionChoice.keepRemote;
+    final label = saveBoth ? 'Save both' : 'Keep remote';
+    testWidgets(
+      '$label confirms in the app, resumes offline work and converges through contract 1',
+      (tester) async {
+        final before = (await local.workout(id))!;
+        final originalCloud = (await legacySnapshot()).singleWhere(
+          (item) => item['aggregate_id'] == id,
+        );
+        final setId = draftSet(before);
+        await local.saveDraft(setId, {'reps': '11'});
+        localSync.foreground(false);
+        final ui = ProviderContainer(
+          overrides: [repositoryProvider.overrideWithValue(local)],
+        );
+        try {
+          await tester.pumpWidget(
+            UncontrolledProviderScope(
+              container: ui,
+              child: MaterialApp(
+                home: WorkoutConflictReviewScreen(
+                  sessionId: id,
+                  repository: local,
+                ),
               ),
             ),
-          ),
-        );
-        await tester.pumpAndSettle();
-        final button = find.text('Keep remote version');
-        await tester.ensureVisible(button);
-        await tester.tap(button);
-        await tester.pumpAndSettle();
-        expect(find.text('Keep remote version?'), findsOneWidget);
-        expect(await local.pendingWorkoutResolutions(), isEmpty);
-        await tester.tap(find.text('Cancel'));
-        await tester.pumpAndSettle();
-        expect(await local.pendingWorkoutResolutions(), isEmpty);
-        await tester.tap(button);
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Replace local changes'));
-        await tester.pumpAndSettle();
-        expect(find.textContaining('Keep remote is queued.'), findsOneWidget);
-        expect(tester.takeException(), isNull);
-        expect(transport.requests, isEmpty);
+          );
+          await tester.pumpAndSettle();
+          final button = find.text(
+            saveBoth ? 'Save both versions' : 'Keep remote version',
+          );
+          await tester.ensureVisible(button);
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          expect(
+            find.text(
+              saveBoth ? 'Save both versions?' : 'Keep remote version?',
+            ),
+            findsOneWidget,
+          );
+          expect(await local.pendingWorkoutResolutions(), isEmpty);
+          await tester.tap(find.text('Cancel'));
+          await tester.pumpAndSettle();
+          expect(await local.pendingWorkoutResolutions(), isEmpty);
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          await tester.tap(
+            find.text(
+              saveBoth ? 'Save separate workout' : 'Replace local changes',
+            ),
+          );
+          await tester.pumpAndSettle();
+          expect(find.textContaining('$label is queued.'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+          expect(transport.requests, isEmpty);
+          expect(await local.workout(id), before);
+          expect(await local.draft(setId), {'reps': '11'});
+        } finally {
+          await tester.pumpWidget(const SizedBox.shrink());
+          ui.dispose();
+        }
+        final body = (await local.pendingWorkoutResolutions()).single;
+        final request = jsonDecode(body) as Json;
+        final copyId = request['copied_workout_id'] as String?;
+        if (saveBoth) {
+          expect(copyId, isNotNull);
+          expect(copyId, isNot(id));
+          expect(await local.workout(copyId!), isNull);
+        } else {
+          expect(request['confirmed'], true);
+        }
+        await reopen();
+        expect(await local.pendingWorkoutResolutions(), [body]);
         expect(await local.workout(id), before);
         expect(await local.draft(setId), {'reps': '11'});
-      } finally {
-        await tester.pumpWidget(const SizedBox.shrink());
-        ui.dispose();
-      }
-      final body = (await local.pendingWorkoutResolutions()).single;
-      expect(jsonDecode(body)['confirmed'], true);
-      await reopen();
-      expect(await local.pendingWorkoutResolutions(), [body]);
-      expect(await local.workout(id), before);
-      expect(await local.draft(setId), {'reps': '11'});
-      await localSync.synchronize(force: true);
-      expect(transport.requests, [body]);
-      expect(transport.receipts.single['status'], 'accepted');
-      await verifyConvergence(3, replaced: before);
-    },
-    skip: !enabled,
-  );
+        await localSync.synchronize(force: true);
+        expect(transport.requests, [body]);
+        expect(transport.receipts.single['status'], 'accepted');
+        if (saveBoth) {
+          expect(transport.receipts.single['copied_workout_id'], copyId);
+          expect(transport.receipts.single['copied_revision'], 1);
+        }
+        await verifyConvergence(
+          saveBoth ? 2 : 3,
+          replaced: before,
+          copyId: copyId,
+          originalCloud: originalCloud,
+        );
+      },
+      skip: !enabled,
+    );
 
-  test('Keep remote retries lost acknowledgement and rolls back an interrupted local installation', () async {
-    final before = (await local.workout(id))!;
-    final setId = draftSet(before);
-    final body = await queueOffline(keepRemote: true);
-    await reopen();
-    transport.dropNext = true;
-    await localSync.synchronize(force: true);
-    final receipt = transport.receipts.single;
-    expect(receipt['status'], 'accepted');
-    expect(await local.pendingWorkoutResolutions(), [body]);
-    expect(await local.workout(id), before);
-    expect(await local.draft(setId), {'reps': '11'});
+    test(
+      '$label retries lost acknowledgement and rolls back an interrupted local installation',
+      () async {
+        final before = (await local.workout(id))!;
+        final setId = draftSet(before);
+        final originalCloud = (await legacySnapshot()).singleWhere(
+          (item) => item['aggregate_id'] == id,
+        );
+        final body = await queueOffline(choice: choice);
+        final copyId =
+            (jsonDecode(body) as Json)['copied_workout_id'] as String?;
+        await reopen();
+        transport.dropNext = true;
+        await localSync.synchronize(force: true);
+        final receipt = transport.receipts.single;
+        expect(receipt['status'], 'accepted');
+        if (saveBoth) {
+          expect(copyId, isNotNull);
+          expect(receipt['copied_workout_id'], copyId);
+          expect(await local.workout(copyId!), isNull);
+        }
+        expect(await local.pendingWorkoutResolutions(), [body]);
+        expect(await local.workout(id), before);
+        expect(await local.draft(setId), {'reps': '11'});
 
-    await reopen();
-    // Abort the final conflict-clear write after the preceding archive and
-    // replacement writes have run inside the acknowledgement transaction.
-    await localDb.customStatement("""
+        await reopen();
+        if (saveBoth) {
+          final cursor = (await local.syncMetadata())['cursor'];
+          // Fail the copy's insertion during snapshot activation. The new
+          // cursor and copy must only become visible together.
+          await localDb.customStatement("""
+            CREATE TRIGGER fail_copy_snapshot BEFORE INSERT ON sessions
+            WHEN NEW.id='$copyId'
+            BEGIN SELECT RAISE(ABORT, 'interrupted copy snapshot'); END
+          """);
+          await localSync.synchronize(force: true);
+          expect(transport.requests, [body]);
+          expect((await local.syncMetadata())['cursor'], cursor);
+          expect(await local.workout(copyId!), isNull);
+          expect(await local.workout(id), before);
+          expect(await local.draft(setId), {'reps': '11'});
+          expect(await local.pendingWorkoutResolutions(), [body]);
+          await localDb.customStatement('DROP TRIGGER fail_copy_snapshot');
+          await reopen();
+        }
+        // Abort the final conflict-clear write after the preceding archive and
+        // replacement writes have run inside the acknowledgement transaction.
+        await localDb.customStatement("""
         CREATE TRIGGER fail_remote_install BEFORE UPDATE OF has_conflict ON sessions
         WHEN OLD.has_conflict=1 AND NEW.has_conflict=0
         BEGIN SELECT RAISE(ABORT, 'interrupted resolution install'); END
       """);
-    await localSync.synchronize(force: true);
-    expect(transport.receipts.last, {...receipt, 'status': 'duplicate'});
-    expect(await local.pendingWorkoutResolutions(), [body]);
-    expect(await local.workout(id), before);
-    expect(await local.draft(setId), {'reps': '11'});
-    expect(await local.pendingCount(), 1);
-    final row = await localDb
-        .customSelect('SELECT state,archived_outbox FROM workout_resolutions')
-        .getSingle();
-    expect(row.read<String>('state'), 'pending');
-    expect(row.readNullable<String>('archived_outbox'), isNull);
+        await localSync.synchronize(force: true);
+        expect(transport.receipts.last, {...receipt, 'status': 'duplicate'});
+        expect(await local.pendingWorkoutResolutions(), [body]);
+        expect(await local.workout(id), before);
+        expect(await local.draft(setId), {'reps': '11'});
+        expect(await local.pendingCount(), 1);
+        final row = await localDb
+            .customSelect(
+              'SELECT state,archived_outbox FROM workout_resolutions',
+            )
+            .getSingle();
+        expect(row.read<String>('state'), 'pending');
+        expect(row.readNullable<String>('archived_outbox'), isNull);
 
-    await localDb.customStatement('DROP TRIGGER fail_remote_install');
-    await reopen();
-    await localSync.synchronize(force: true);
-    expect(transport.requests, [body, body, body]);
-    expect(transport.receipts.last, {...receipt, 'status': 'duplicate'});
-    await verifyConvergence(3, replaced: before);
-  }, skip: !enabled);
+        await localDb.customStatement('DROP TRIGGER fail_remote_install');
+        await reopen();
+        await localSync.synchronize(force: true);
+        expect(transport.requests, [body, body, body]);
+        expect(transport.receipts.last, {...receipt, 'status': 'duplicate'});
+        await verifyConvergence(
+          saveBoth ? 2 : 3,
+          replaced: before,
+          copyId: copyId,
+          originalCloud: originalCloud,
+        );
+      },
+      skip: !enabled,
+    );
+  }
 
-  for (final keepRemote in [false, true]) {
+  for (final choice in WorkoutResolutionChoice.values) {
+    final label = switch (choice) {
+      WorkoutResolutionChoice.keepLocal => 'Keep local',
+      WorkoutResolutionChoice.keepRemote => 'Keep remote',
+      WorkoutResolutionChoice.saveBoth => 'Save both',
+    };
     for (final generationChanged in [false, true]) {
       test(
-        'Keep ${keepRemote ? 'remote' : 'local'} retains the local branch after a ${generationChanged ? 'server generation change' : 'stale server revision'}',
+        '$label retains the local branch after a ${generationChanged ? 'server generation change' : 'stale server revision'}',
         () async {
           final before = (await local.workout(id))!;
-          final body = await queueOffline(keepRemote: keepRemote);
+          final body = await queueOffline(choice: choice);
           if (generationChanged) {
             final client = HttpClient();
             try {
@@ -389,8 +557,19 @@ void main() {
               .getSingle();
           expect(frozen.read<String>('frozen_body'), frozenEdit);
           expect(await local.pendingCount(), 1);
-          if (keepRemote) {
+          if (choice != WorkoutResolutionChoice.keepLocal) {
             expect(await local.draft(draftSet(before)), {'reps': '11'});
+          }
+          if (choice == WorkoutResolutionChoice.saveBoth) {
+            final copyId =
+                (jsonDecode(body) as Json)['copied_workout_id'] as String;
+            expect(await local.workout(copyId), isNull);
+            expect(
+              (await legacySnapshot()).any(
+                (root) => root['aggregate_id'] == copyId,
+              ),
+              false,
+            );
           }
         },
         skip: !enabled,

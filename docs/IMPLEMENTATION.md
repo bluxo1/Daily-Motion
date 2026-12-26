@@ -84,6 +84,38 @@ device discovery returned no devices, and signed iOS hardware is unavailable.
 The next independent desktop check is submission feedback visibility when a
 correction fails after the user scrolls away from the message.
 
+## 2026-12-26 - Connected Save both verification
+
+The [connected workout resolution harness](../services/api/tests/test_workout_resolution_connected.py)
+exercises Save both and the Keep local and Keep remote regressions against
+loopback FastAPI, PostgreSQL 18.7 under the restricted runtime role, and
+file-backed Flutter SQLite on Windows. All 12 connected cases passed with
+zero skips, four per resolution action. The machine report and source hashes
+are in `.tools/connected-http-results/c49a67db14af414898bca73eb2287b34`.
+
+The real conflict review verifies confirmation and cancellation after concurrent
+edits. The offline queue survives reopen with the same copied workout ID and
+request bytes. The contract-1 peer bootstraps through the existing endpoints,
+finds exactly one additional workout, and receives a subsequent ordinary
+command through pull. The original remote workout retains its identity,
+revision and values. The copy retains the local workout values, exercise
+definitions and observation relationships under distinct workout, exercise and
+set IDs.
+
+The fault case discards a real committed HTTP response, interrupts copy
+snapshot activation and then interrupts conflict clearance. The failed
+activation leaves the old cursor and original workout intact. Failed clearance
+leaves the original local workout and draft intact, with no partial archive.
+Identical retries receive the same receipt and complete one copy and one
+archive. Separate stale revision and generation cases retain the pending edit
+and draft without creating a copy.
+
+Save both leaves the original revision unchanged. The integration run exposed
+a same-revision feed shadow that differed from the authoritative snapshot.
+Snapshot activation now refreshes that shadow while the pending resolution
+protects the working branch. This qualification uses synthetic signed accounts.
+Hosted restore, physical devices and provider readiness remain open.
+
 ## 2026-12-26 - Connected Keep remote verification
 
 The [connected workout resolution harness](../services/api/tests/test_workout_resolution_connected.py)
