@@ -36,7 +36,20 @@ abstract interface class RoutineSyncTransport {
   Future<MeResponse3Dto> validateRoutineSnapshot(String token);
 }
 
-class HttpSyncTransport implements SyncTransport, RoutineSyncTransport {
+abstract interface class WorkoutResolutionTransport {
+  Future<Json> keepLocal(String frozenBody);
+}
+
+class HttpSyncTransport
+    implements SyncTransport, RoutineSyncTransport, WorkoutResolutionTransport {
+  @override
+  Future<Json> keepLocal(String frozenBody) => _request(
+    'POST',
+    '/v4/sync/workout-resolution',
+    body: frozenBody,
+    contract: 4,
+  );
+
   final Uri base;
   final Future<String?> Function() accessToken;
   final Duration timeout;

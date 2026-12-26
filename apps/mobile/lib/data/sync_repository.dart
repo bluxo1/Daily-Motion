@@ -4,24 +4,29 @@ part of 'workout_repository.dart';
 /// transactions as local commands. No transaction spans a network request.
 extension SynchronizationRepository on WorkoutRepository {
   /// Read both versions of a conflicted workout from the same owner snapshot.
-  Future<({Json local, Json? cloud, int? cloudRevision})?>
-  workoutConflictReview(String sessionId) => db.transaction(() async {
-    await _guard();
-    final local = await _read(sessionId);
-    if (local == null || local['conflict'] != true) return null;
-    final shadow = await db
-        .customSelect(
-          'SELECT revision,projection FROM shadows WHERE session_id=?',
-          variables: [Variable(sessionId)],
-        )
-        .getSingleOrNull();
-    final encoded = shadow?.readNullable<String>('projection');
-    return (
-      local: local,
-      cloud: encoded == null ? null : jsonDecode(encoded) as Json,
-      cloudRevision: encoded == null ? null : shadow!.read<int>('revision'),
-    );
-  });
+  Future<WorkoutConflictReview?> workoutConflictReview(String sessionId) =>
+      db.transaction(() async {
+        await _guard();
+        final local = await _read(sessionId);
+        if (local == null || local['conflict'] != true) return null;
+        final shadow = await db
+            .customSelect(
+              'SELECT revision,projection FROM shadows WHERE session_id=?',
+              variables: [Variable(sessionId)],
+            )
+            .getSingleOrNull();
+        final encoded = shadow?.readNullable<String>('projection');
+        final resolution = await _latestWorkoutResolution(sessionId);
+        final generation = (await syncMetadata())['generation'] as String?;
+        return (
+          local: local,
+          generation: generation,
+          resolutionPending: resolution?.read<String>('state') == 'pending',
+          resolutionError: resolution?.readNullable<String>('error_code'),
+          cloud: encoded == null ? null : jsonDecode(encoded) as Json,
+          cloudRevision: encoded == null ? null : shadow!.read<int>('revision'),
+        );
+      });
 
   Future<Json> syncMetadata() => db.transaction(() async {
     await _guard();

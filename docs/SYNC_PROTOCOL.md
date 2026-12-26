@@ -125,8 +125,15 @@ checks the reviewed generation and remote revision under the owner lock. It
 publishes the chosen projection through a snapshot cutoff. Older cursors
 bootstrap before reading new feed events, and snapshot installation preserves
 pending local branches. The resolution event retains both projections for audit
-until workout erasure. Frozen client requests are unchanged. Client queueing
-and acknowledgement handling for the new command remain to be implemented.
+until workout erasure. Frozen client requests are unchanged. The client saves the reviewed branch, generation, revision and mutation ID as
+one immutable SQLite request. The workout remains in conflict while the request
+is queued or awaiting a receipt, and recording changes to that workout pauses
+during this time. Other workouts can still sync. On a matching accepted or
+duplicate receipt, the client archives the superseded journal rows with their
+original bytes and clears the conflict in the same transaction. A stale
+revision or generation retains the editable local branch for another review.
+An accepted receipt superseded by a newer downloaded version also retains the
+conflict. Drafts stay on the device.
 
 No automatic last-write-wins, clock-based selection, or guessed merging of two measured outcomes. A resolution racing another device can conflict again without discarding either branch. A deleted server root cannot be resurrected under its retired ID; recovery creates a new ID.
 

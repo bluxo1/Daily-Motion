@@ -278,7 +278,7 @@ void main() {
           try {
             expect(
               raw.select('PRAGMA user_version').single.values.single,
-              stage == 'after' ? 8 : 6,
+              stage == 'after' ? 9 : 6,
             );
             expect(
               raw.select('PRAGMA integrity_check').single.values.single,
@@ -290,6 +290,7 @@ void main() {
           }
           final persisted = frozenRows(file);
           if (stage == 'after') {
+            expect(persisted.remove('workout_resolutions'), isEmpty);
             expect(persisted.remove('entry_preferences'), isEmpty);
             expect(result!['mutations'], hasLength(3));
             persisted
@@ -385,7 +386,9 @@ void main() {
       await db.close();
     }
     expect(
-      (frozenRows(file)..remove('entry_preferences'))
+      (frozenRows(file)
+          ..remove('workout_resolutions')
+          ..remove('entry_preferences'))
         ..remove('routine_mutations')
         ..remove('routine_sync_state')
         ..remove('routine_cloud_templates'),
@@ -412,7 +415,7 @@ void main() {
   for (final boundary in [
     'INSERT INTO routine_sync_state',
     'INSERT INTO routine_mutations',
-    'PRAGMA user_version=8',
+    'PRAGMA user_version=9',
   ]) {
     test(
       'interrupted migration at $boundary rolls back all new state and safely retries',

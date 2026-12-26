@@ -128,6 +128,20 @@ void main() {
       expect(await local.pendingCount(), count);
       expect(server.pushed, hasLength(requests));
 
+      final keep = find.text('Keep local version');
+      await tester.scrollUntilVisible(
+        keep,
+        -180,
+        scrollable: find.byType(Scrollable),
+      );
+      await tester.tap(keep);
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Keep local is queued.'), findsOneWidget);
+      expect(await local.pendingWorkoutResolutions(), hasLength(1));
+      expect((await local.workout(id))?['conflict'], true);
+      expect(tester.takeException(), isNull);
+      expect(server.pushed, hasLength(requests));
+
       await local.disableRemoteAccount();
       await container.read(workoutsProvider.notifier).refresh();
       await tester.pumpAndSettle();

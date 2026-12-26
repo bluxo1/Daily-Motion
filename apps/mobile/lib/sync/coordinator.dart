@@ -248,6 +248,43 @@ class SyncCoordinator {
       if (!_canTransfer) return;
       // Install all available remote state before preparing queued uploads.
       if (!await _pull()) return;
+      final resolutionChannel = connection;
+      if (resolutionChannel is WorkoutResolutionTransport) {
+        var accepted = false;
+        for (final body in await repository.pendingWorkoutResolutions()) {
+          if (!_canTransfer) return;
+          try {
+            final response =
+                await (resolutionChannel as WorkoutResolutionTransport)
+                    .keepLocal(body);
+            if (!_canTransfer) return;
+            accepted =
+                await repository.acknowledgeWorkoutResolution(body, response) ||
+                accepted;
+          } on SyncFailure catch (error) {
+            if (!const {
+              'body_too_large',
+              'command_capacity',
+              'snapshot_capacity',
+              'snapshot_root_capacity',
+            }.contains(error.code)) {
+              rethrow;
+            }
+            if (!_canTransfer) return;
+            await repository.rejectWorkoutResolution(body, error.code);
+          }
+          await _notifyInstalled();
+        }
+        if (accepted) {
+          if (!_canTransfer) return;
+          if (routineChannel == null) {
+            await _bootstrap();
+          } else {
+            await _bootstrapRoutines(routineChannel);
+          }
+          if (!await _pull()) return;
+        }
+      }
       for (var round = 0; round < 50 && _canTransfer; round++) {
         final roots = await repository.pendingRoots();
         final heads = <String>[];

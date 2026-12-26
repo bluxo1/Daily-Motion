@@ -9,10 +9,7 @@ import 'workout_controller.dart';
 import 'workout_presentation.dart';
 
 final _reviewProvider = FutureProvider.autoDispose
-    .family<({Json local, Json? cloud, int? cloudRevision})?, String>((
-      ref,
-      sessionId,
-    ) {
+    .family<WorkoutConflictReview?, String>((ref, sessionId) {
       ref.watch(workoutsProvider);
       return ref.watch(repositoryProvider).workoutConflictReview(sessionId);
     });
@@ -50,7 +47,7 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
                 ),
                 data: (review) => review == null
                     ? _message('This workout conflict is no longer available.')
-                    : _comparison(context, review.local, review.cloud),
+                    : _comparison(context, ref, review),
               )
         : _message('This account is unavailable.');
     return Scaffold(
@@ -64,7 +61,39 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
     children: [Text(text), ?action],
   );
 
-  Widget _comparison(BuildContext context, Json local, Json? cloud) {
+  Future<void> _keepLocal(
+    BuildContext context,
+    WidgetRef ref,
+    WorkoutConflictReview review,
+  ) async {
+    if (!identical(ref.read(repositoryProvider), repository) ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    try {
+      await repository.queueKeepLocal(review);
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is WorkoutValidation
+                ? error.toString()
+                : 'Keep local could not be queued. Try again.',
+          ),
+        ),
+      );
+    }
+    if (context.mounted) ref.invalidate(_reviewProvider(sessionId));
+  }
+
+  Widget _comparison(
+    BuildContext context,
+    WidgetRef ref,
+    WorkoutConflictReview review,
+  ) {
+    final local = review.local;
+    final cloud = review.cloud;
     final localSets = _sets(local);
     final cloudSets = cloud == null ? <String, _SetEntry>{} : _sets(cloud);
     final changedIds = cloud == null
@@ -93,6 +122,26 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
               else ...[
                 Text('Last downloaded cloud version · ${cloud['status']}'),
                 Text(recordedCounts(cloud)),
+                const SizedBox(height: 12),
+                if (review.resolutionPending)
+                  const Text(
+                    'Keep local is queued. This workout will stay in conflict until the server confirms it.',
+                    semanticsLabel: 'Keep local is queued and awaiting server confirmation.',
+                  )
+                else ...[
+                  if (review.resolutionError != null)
+                    Text(switch (review.resolutionError) {
+                      'revision_conflict' ||
+                      'generation_conflict' ||
+                      'resolution_superseded' => 'The cloud version changed. Review both versions again.',
+                      _ => 'Keep local could not be applied. Your workout is still saved on this device.',
+                    }),
+                  if (review.generation != null)
+                    FilledButton(
+                      onPressed: () => _keepLocal(context, ref, review),
+                      child: const Text('Keep local version'),
+                    ),
+                ],
                 const SizedBox(height: 12),
                 if (changedIds.isEmpty)
                   const Text('The displayed set values match.')
