@@ -1,0 +1,27 @@
+// Rust-compatible subset for running the same source through two frontends.
+// Receipt classes are supplied by the owner-scoped transaction.
+pub fn gate(receipt: u8, retired: bool, expected: u64, current: u64) -> u8 {
+    if receipt == 1 { return 1; } // Accepted receipt becomes Duplicate.
+    if receipt == 2 { return 2; } // Replay the stored terminal response.
+    if receipt == 3 { return 3; } // Body equality was false.
+    if receipt != 0 { return 6; } // Invalid classifier input.
+    if retired { return 4; }
+    if expected != current { return 5; }
+    0 // Dispatch for domain validation, not an acceptance receipt.
+}
+
+// One ordered change from _installPull, after wire and owner checks.
+pub fn cursor_step(current: u64, next: u64) -> u8 {
+    if next <= current { return 1; } // Non-monotonic.
+    if next - current != 1 { return 2; } // Gap, requires bootstrap.
+    0 // Contiguous.
+}
+
+// Numeric part of steppedReps for the actual one-rep shortcuts.
+// 1000 represents null. The upper guard makes all additions fit u16.
+pub fn rep_step(reps: u16, increment: bool) -> u16 {
+    if reps >= 1000 { return 1000; }
+    if increment { return reps + 1; }
+    if reps == 0 { return 1000; }
+    reps - 1
+}

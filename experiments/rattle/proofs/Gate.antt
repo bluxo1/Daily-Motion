@@ -1,0 +1,57 @@
+from std.Path use refl, ◌≡◌
+
+pub data Flag : Type 0 where
+  no yes : Flag
+
+pub data Receipt : Type 0 where
+  absent accepted terminal different : Receipt
+
+pub data Decision : Type 0 where
+  dispatch duplicate replay mismatch retired stale : Decision
+
+abbrev pub decide : Receipt → Flag → Flag → Decision
+decide accepted _ _ = duplicate
+decide terminal _ _ = replay
+decide different _ _ = mismatch
+decide absent yes _ = retired
+decide absent no no = stale
+decide absent no yes = dispatch
+
+-- The two flags are retirement and revision agreement. Receipt outcomes
+-- cannot depend on either, even if the root was subsequently retired.
+pub accepted_retry : (r e : Flag) → decide accepted r e ≡ duplicate
+accepted_retry _ _ = refl
+
+pub terminal_retry : (r e : Flag) → decide terminal r e ≡ replay
+terminal_retry _ _ = refl
+
+pub mismatched_retry : (r e : Flag) → decide different r e ≡ mismatch
+mismatched_retry _ _ = refl
+
+pub retired_fresh : (e : Flag) → decide absent yes e ≡ retired
+retired_fresh _ = refl
+
+abbrev may_dispatch : Decision → Flag
+may_dispatch dispatch = yes
+may_dispatch duplicate = no
+may_dispatch replay = no
+may_dispatch mismatch = no
+may_dispatch retired = no
+may_dispatch stale = no
+
+abbrev valid_base : Receipt → Flag → Flag → Flag
+valid_base absent no yes = yes
+valid_base absent no no = no
+valid_base absent yes _ = no
+valid_base accepted _ _ = no
+valid_base terminal _ _ = no
+valid_base different _ _ = no
+
+pub dispatch_only_fresh : (receipt : Receipt) (retirement agreement : Flag)
+    → may_dispatch (decide receipt retirement agreement) ≡ valid_base receipt retirement agreement
+dispatch_only_fresh absent no yes = refl
+dispatch_only_fresh absent no no = refl
+dispatch_only_fresh absent yes _ = refl
+dispatch_only_fresh accepted _ _ = refl
+dispatch_only_fresh terminal _ _ = refl
+dispatch_only_fresh different _ _ = refl

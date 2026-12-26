@@ -1,0 +1,33 @@
+from std.Path use refl, ◌≡◌
+
+-- Model installed positions as unbounded naturals. The executable uses
+-- guarded subtraction on u64; proving that connection is a separate step.
+pub data Position : Type 0 where
+  zero : Position
+  suc : Position → Position
+
+pub data Step : Type 0 where
+  contiguous nonmonotonic gap : Step
+
+abbrev pub classify : Position → Position → Step
+classify zero zero = nonmonotonic
+classify zero (suc zero) = contiguous
+classify zero (suc (suc _)) = gap
+classify (suc _) zero = nonmonotonic
+classify (suc current) (suc next) = classify current next
+
+pub successor_advances : (p : Position) → classify p (suc p) ≡ contiguous
+successor_advances zero = refl
+successor_advances (suc p) = successor_advances p
+
+pub replay_does_not_advance : (p : Position) → classify p p ≡ nonmonotonic
+replay_does_not_advance zero = refl
+replay_does_not_advance (suc p) = replay_does_not_advance p
+
+abbrev after_gap : Position → Position → Position
+after_gap zero additional = suc (suc additional)
+after_gap (suc p) additional = suc (after_gap p additional)
+
+pub gaps_require_bootstrap : (p additional : Position) → classify p (after_gap p additional) ≡ gap
+gaps_require_bootstrap zero _ = refl
+gaps_require_bootstrap (suc p) additional = gaps_require_bootstrap p additional
