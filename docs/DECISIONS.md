@@ -291,3 +291,16 @@ bundle. Operator login/billing/SMTP and hardware remain independent blockers.
 **Revisit when:** Moving to production, reviewing processor arrangements or actual
 cross-region latency/cost. This exception does not authorize Phase 1 or close the
 physical/provider qualification gates before evidence exists.
+
+
+## Account training preference setup and conflicts
+
+New accounts must complete setup before training. Existing accounts can skip
+setup. Units and focus use the existing kg/lb and strength/hypertrophy choices.
+Selecting an effort scale is optional. Operating defaults are separate from
+confirmed choices.
+
+Existing device-local preferences stay on the device until the owner confirms
+account choices. A stale account save preserves both sets of choices. The owner
+can use the account values or review and resubmit their edits against the
+current revision. Account preference timing does not determine the winner.

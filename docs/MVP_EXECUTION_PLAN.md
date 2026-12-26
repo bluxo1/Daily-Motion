@@ -2,28 +2,25 @@
 
 ## Current implementation checkpoint
 
-Merged baseline is `47bc719` (PR #38). PR #22 delivered measured records;
-PR #23 delivered editable draft reuse. PR #25 fixed finish navigation, PR #26
-ordered set autosaves, and PR #27 delivered device-local entry preferences.
-The review group numbers below describe the original proposal and can differ
-from actual pull request numbers.
+PR #45 merged at `30f1d5f` with connected verification for all three workout
+conflict actions. Entry preferences are available on this device. The next
+milestone is account training preferences. The approved
+[setup and conflict rules](DECISIONS.md#account-training-preference-setup-and-conflicts)
+are implemented in the server API and migration on the current candidate.
+Flutter onboarding and durable account preference synchronization remain open.
 
-PR #28 protects reviewed corrections, PR #29 orders drafts across editor
-reopen, PR #30 scopes editor actions to their routes, and PR #31 adds inline
-draft recovery. PR #32 confirms before discarding correction edits, PR #33
-adds local rest adjustments, PR #34 adds quick rep entry, and PR #35 adds
-[quick load entry](IMPLEMENTATION.md#2026-12-19---quick-load-entry). PR #36
-adds [set keyboard navigation](IMPLEMENTATION.md#2026-12-20---explicit-set-keyboard-navigation),
-and PR #37 keeps [correction save reachable](IMPLEMENTATION.md#2026-12-20---correction-save-with-the-keyboard-open)
-with the keyboard open. PR #38 reveals
-[correction failure feedback](IMPLEMENTATION.md#2026-12-20---visible-correction-failure-feedback).
-This PRD-07/18 slice adds [field-specific correction validation](IMPLEMENTATION.md#2026-12-20---field-specific-correction-validation).
-Routine admission, account-wide onboarding, conflict resolution, expanded
-session editing, undo, supersets and erasure still require the decisions below.
+The [completion matrix](MVP_COMPLETION_MATRIX.md) tracks feature coverage.
+Public routine admission, expanded session editing, undo, supersets and
+verified erasure remain open. Provider, physical-device and operator checks
+still gate release.
 
-The PRD-16 [sync checkpoint](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up)
-covers retry coalescing, authorization changes and ordered catch-up. It builds
-on PR #38 while PRs #39 and #40 are open.
+## Earlier checkpoints
+
+PRs #22 through #38 delivered measured records, editable draft reuse,
+device-local preferences, and workout entry and correction improvements.
+[Implementation evidence](IMPLEMENTATION.md) records those results. The
+[PRD-16 sync checkpoint](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up)
+covers retry coalescing, authorization changes and ordered catch-up.
 
 ## Original plan after PR21
 
@@ -64,8 +61,9 @@ No O3 decision or implementation is approved by this plan.
 | Grouping/notes PRs, kept separate when review size warrants | routine/session editors, grouping/note domain, snapshot/history DTOs | Explicit ordered memberships; bounded private notes; compatibility design first | Simple supersets only; no inferred rest, physiological claims or AI processing of notes | Preserve old ungrouped order and old snapshots; no implicit pairing of neighbors | Repeated exercises, traversal/delayed logging, immutable templates, substitutions, notes privacy/size/error checks, source-level and connected parity |
 | Entry UX PR: editable duplication/undo | SetEditor, drafts/controller and explicit correction/undo domain | Draft-only duplication may need none; undo-to-pending requires reviewed command semantics | Never turn copied targets/effort into performed work; confirm undo retention/lifecycle | Preserve old observations and frozen bytes; no destructive row reset | Restarted draft remains uncompleted, repeated taps, write failures, correction/undo after completion, owner replacement and timer unaffected |
 
-**The exact next three implementation PRs after this candidate are PR23 profile
-onboarding, PR24 admission/capability control, and PR25 conflict resolution.**
+The original sequence proposed PR23 profile onboarding, PR24 admission and
+capability control, and PR25 conflict resolution. The current checkpoint above
+records the actual order and next work.
 Each has the explicit preconditions above; a blocked decision does not prevent
 independent test or design preparation. Privacy decisions and infrastructure/device
 qualification run in parallel and are P0 launch blockers, not low-priority extras.

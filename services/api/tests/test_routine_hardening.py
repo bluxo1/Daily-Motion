@@ -404,7 +404,7 @@ def test_owner_tokens_receipts_and_duplicate_root_ids_remain_scoped(
 def test_additive_migration_failure_is_atomic_and_retryable(
     admin_engine: Engine, boundary: str
 ) -> None:
-    # The enclosing transaction is rolled back to the fixture's schema 0005;
+    # The enclosing transaction is rolled back to the fixture's schema 0006;
     # all destructive setup is confined to the disposable local test database.
     config = Config(str(Path(__file__).parents[1] / "alembic.ini"))
     config.set_main_option("script_location", str(Path(__file__).parents[1] / "migrations"))
@@ -446,7 +446,7 @@ def test_additive_migration_failure_is_atomic_and_retryable(
             try:
                 with pytest.raises(RuntimeError, match="Controlled routine migration"):
                     with db.begin_nested():
-                        command.upgrade(config, "head")
+                        command.upgrade(config, "0005")
             finally:
                 event.remove(db, "before_cursor_execute", fail_ddl)
             assert db.scalar(text("SELECT version_num FROM public.alembic_version")) == "0004"
@@ -455,8 +455,8 @@ def test_additive_migration_failure_is_atomic_and_retryable(
                 dict(db.execute(text("SELECT * FROM training.owner_state")).one()._mapping)
                 == old_row
             )
-            command.upgrade(config, "head")
-            command.upgrade(config, "head")
+            command.upgrade(config, "0005")
+            command.upgrade(config, "0005")
             assert db.scalar(text("SELECT version_num FROM public.alembic_version")) == "0005"
             upgraded = dict(db.execute(text("SELECT * FROM training.owner_state")).one()._mapping)
             assert upgraded.pop("minimum_sync_contract") == 1

@@ -38,6 +38,19 @@ class Profile(Base):
     unit: Mapped[str] = mapped_column(String(2), default="kg")
 
 
+class TrainingPreferences(Base):
+    __tablename__ = "training_preferences"
+    __table_args__ = {"schema": "training"}
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[int] = mapped_column(BigInteger)
+    setup: Mapped[str]
+    unit: Mapped[str | None]
+    focus: Mapped[str | None]
+    effort_scale: Mapped[str | None]
+    last_mutation_id: Mapped[UUID | None]
+    last_digest: Mapped[str | None]
+
+
 class AccountRetirement(Base):
     __tablename__ = "account_retirements"
     __table_args__ = {"schema": "training"}

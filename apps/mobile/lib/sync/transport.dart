@@ -245,6 +245,22 @@ class HttpSyncTransport
         await _request('POST', '/v1/account/initialize', body: '{}'),
       );
 
+  Future<TrainingPreferencesStateDto> trainingPreferences() async =>
+      TrainingPreferencesStateDto.fromJson(
+        await _request('GET', '/v4/account/training-preferences', contract: 4),
+      );
+
+  Future<TrainingPreferencesResultDto> saveTrainingPreferences(
+    String body,
+  ) async => TrainingPreferencesResultDto.fromJson(
+    await _request(
+      'PUT',
+      '/v4/account/training-preferences',
+      body: body,
+      contract: 4,
+    ),
+  );
+
   @override
   Future<PushResponseDto> push(String frozenBatch) async =>
       PushResponseDto.fromJson(

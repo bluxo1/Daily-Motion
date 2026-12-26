@@ -2428,6 +2428,108 @@
         "title": "SaveBothResolution",
         "type": "object"
       },
+      "SaveTrainingPreferences": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "save",
+            "title": "Action",
+            "type": "string"
+          },
+          "effort_scale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rir",
+                  "rpe"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort Scale"
+          },
+          "expected_generation": {
+            "format": "uuid",
+            "title": "Expected Generation",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "focus": {
+            "enum": [
+              "strength",
+              "hypertrophy"
+            ],
+            "title": "Focus",
+            "type": "string"
+          },
+          "mutation_id": {
+            "format": "uuid",
+            "title": "Mutation Id",
+            "type": "string"
+          },
+          "unit": {
+            "enum": [
+              "kg",
+              "lb"
+            ],
+            "title": "Unit",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mutation_id",
+          "expected_generation",
+          "expected_revision",
+          "action",
+          "unit",
+          "focus",
+          "effort_scale"
+        ],
+        "title": "SaveTrainingPreferences",
+        "type": "object"
+      },
+      "SkipTrainingPreferences": {
+        "additionalProperties": false,
+        "properties": {
+          "action": {
+            "const": "skip",
+            "title": "Action",
+            "type": "string"
+          },
+          "expected_generation": {
+            "format": "uuid",
+            "title": "Expected Generation",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "mutation_id": {
+            "format": "uuid",
+            "title": "Mutation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mutation_id",
+          "expected_generation",
+          "expected_revision",
+          "action"
+        ],
+        "title": "SkipTrainingPreferences",
+        "type": "object"
+      },
       "SnapshotPage": {
         "additionalProperties": false,
         "properties": {
@@ -2486,6 +2588,115 @@
           "retired_ids"
         ],
         "title": "SnapshotPage3",
+        "type": "object"
+      },
+      "TrainingPreferencesResult": {
+        "additionalProperties": false,
+        "properties": {
+          "preferences": {
+            "$ref": "#/components/schemas/TrainingPreferencesState"
+          },
+          "status": {
+            "enum": [
+              "accepted",
+              "duplicate",
+              "conflict"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "preferences"
+        ],
+        "title": "TrainingPreferencesResult",
+        "type": "object"
+      },
+      "TrainingPreferencesState": {
+        "additionalProperties": false,
+        "properties": {
+          "effort_scale": {
+            "anyOf": [
+              {
+                "enum": [
+                  "rir",
+                  "rpe"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Effort Scale"
+          },
+          "focus": {
+            "anyOf": [
+              {
+                "enum": [
+                  "strength",
+                  "hypertrophy"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Focus"
+          },
+          "generation": {
+            "format": "uuid",
+            "title": "Generation",
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "revision": {
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "setup": {
+            "enum": [
+              "optional",
+              "required",
+              "complete",
+              "skipped"
+            ],
+            "title": "Setup",
+            "type": "string"
+          },
+          "unit": {
+            "anyOf": [
+              {
+                "enum": [
+                  "kg",
+                  "lb"
+                ],
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit"
+          }
+        },
+        "required": [
+          "owner_id",
+          "generation",
+          "revision",
+          "setup",
+          "unit",
+          "focus",
+          "effort_scale"
+        ],
+        "title": "TrainingPreferencesState",
         "type": "object"
       },
       "ValidationError": {
@@ -3145,6 +3356,85 @@
           }
         ],
         "summary": "Push3"
+      }
+    },
+    "/v4/account/training-preferences": {
+      "get": {
+        "operationId": "training_preferences_v4_account_training_preferences_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingPreferencesState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Training Preferences"
+      },
+      "put": {
+        "operationId": "edit_training_preferences_v4_account_training_preferences_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "discriminator": {
+                  "mapping": {
+                    "save": "#/components/schemas/SaveTrainingPreferences",
+                    "skip": "#/components/schemas/SkipTrainingPreferences"
+                  },
+                  "propertyName": "action"
+                },
+                "oneOf": [
+                  {
+                    "$ref": "#/components/schemas/SaveTrainingPreferences"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SkipTrainingPreferences"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TrainingPreferencesResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Edit Training Preferences"
       }
     },
     "/v4/sync/workout-resolution": {

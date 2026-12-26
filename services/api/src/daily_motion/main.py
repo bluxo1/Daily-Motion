@@ -27,6 +27,9 @@ from daily_motion.contracts import (
     PushResponse,
     RecordSet,
     SnapshotPage,
+    TrainingPreferencesCommand,
+    TrainingPreferencesResult,
+    TrainingPreferencesState,
     WorkoutResolution,
     WorkoutResolutionResult,
 )
@@ -41,6 +44,7 @@ from daily_motion.routine_contracts import (
     SnapshotPage3,
 )
 from daily_motion.sync import accept, bootstrap, me, pull, snapshot_page, validate_snapshot
+from daily_motion.training_preferences import read_preferences, write_preferences
 from daily_motion.workout_resolution import resolve
 
 
@@ -168,6 +172,16 @@ def initialize(
 ) -> dict[str, Any]:
     current_provider_identity(owner, credentials.credentials)
     return initialize_account(owner)
+
+
+@app.get("/v4/account/training-preferences", response_model=TrainingPreferencesState)
+def training_preferences(owner: Owner) -> dict[str, Any]:
+    return read_preferences(owner)
+
+
+@app.put("/v4/account/training-preferences", response_model=TrainingPreferencesResult)
+def edit_training_preferences(request: TrainingPreferencesCommand, owner: Owner) -> dict[str, Any]:
+    return write_preferences(owner, request)
 
 
 @app.post("/v4/sync/workout-resolution", response_model=WorkoutResolutionResult)
