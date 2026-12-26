@@ -9,10 +9,7 @@ import 'workout_controller.dart';
 import 'workout_presentation.dart';
 
 final _reviewProvider = FutureProvider.autoDispose
-    .family<({Json local, Json? cloud, int? cloudRevision})?, String>((
-      ref,
-      sessionId,
-    ) {
+    .family<WorkoutConflictReview?, String>((ref, sessionId) {
       ref.watch(workoutsProvider);
       return ref.watch(repositoryProvider).workoutConflictReview(sessionId);
     });
@@ -50,7 +47,7 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
                 ),
                 data: (review) => review == null
                     ? _message('This workout conflict is no longer available.')
-                    : _comparison(context, review.local, review.cloud),
+                    : _comparison(context, ref, review),
               )
         : _message('This account is unavailable.');
     return Scaffold(
@@ -64,7 +61,85 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
     children: [Text(text), ?action],
   );
 
-  Widget _comparison(BuildContext context, Json local, Json? cloud) {
+  Future<void> _resolve(
+    BuildContext context,
+    WidgetRef ref,
+    WorkoutConflictReview review, {
+    required WorkoutResolutionChoice choice,
+  }) async {
+    if (!identical(ref.read(repositoryProvider), repository) ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    try {
+      if (choice != WorkoutResolutionChoice.keepLocal) {
+        final saveBoth = choice == WorkoutResolutionChoice.saveBoth;
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            scrollable: true,
+            title: Text(
+              saveBoth ? 'Save both versions?' : 'Keep remote version?',
+            ),
+            content: Text(
+              saveBoth
+                  ? 'The cloud workout will stay in place. The server will save '
+                        'your recorded workout as a separate workout. Set drafts '
+                        'will be kept in the local resolution archive.'
+                  : 'After the server confirms, the downloaded version will replace '
+                        'this workout on this device. Pending changes and set drafts '
+                        'will be kept in the local resolution archive.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.of(dialog).pop(false),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.of(dialog).pop(true),
+                child: Text(
+                  saveBoth ? 'Save separate workout' : 'Replace local changes',
+                ),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true ||
+            !context.mounted ||
+            !identical(ref.read(repositoryProvider), repository) ||
+            ModalRoute.of(context)?.isCurrent != true) {
+          return;
+        }
+        if (saveBoth) {
+          await repository.queueConfirmedSaveBoth(review);
+        } else {
+          await repository.queueConfirmedKeepRemote(review);
+        }
+      } else {
+        await repository.queueKeepLocal(review);
+      }
+    } catch (error) {
+      if (!context.mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            error is WorkoutValidation
+                ? error.toString()
+                : 'The resolution could not be queued. Try again.',
+          ),
+        ),
+      );
+    }
+    if (context.mounted) ref.invalidate(_reviewProvider(sessionId));
+  }
+
+  Widget _comparison(
+    BuildContext context,
+    WidgetRef ref,
+    WorkoutConflictReview review,
+  ) {
+    final local = review.local;
+    final cloud = review.cloud;
     final localSets = _sets(local);
     final cloudSets = cloud == null ? <String, _SetEntry>{} : _sets(cloud);
     final changedIds = cloud == null
@@ -93,6 +168,56 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
               else ...[
                 Text('Last downloaded cloud version · ${cloud['status']}'),
                 Text(recordedCounts(cloud)),
+                const SizedBox(height: 12),
+                if (review.resolutionPending)
+                  Text(switch (review.resolutionCommand) {
+                    'keep_remote' => 'Keep remote is queued. The local workout will stay in place until the server confirms it.',
+                    'save_both' => 'Save both is queued. Your workout will stay in place until the server confirms the copy.',
+                    _ => 'Keep local is queued. This workout will stay in conflict until the server confirms it.',
+                  })
+                else ...[
+                  if (review.resolutionError != null)
+                    Text(switch (review.resolutionError) {
+                      'revision_conflict' ||
+                      'generation_conflict' ||
+                      'resolution_superseded' => 'The cloud version changed. Review both versions again.',
+                      _ => 'The resolution could not be applied. Your workout is still saved on this device.',
+                    }),
+                  if (review.generation != null)
+                    Wrap(
+                      spacing: 8,
+                      runSpacing: 8,
+                      children: [
+                        FilledButton(
+                          onPressed: () => _resolve(
+                            context,
+                            ref,
+                            review,
+                            choice: WorkoutResolutionChoice.keepLocal,
+                          ),
+                          child: const Text('Keep local version'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () => _resolve(
+                            context,
+                            ref,
+                            review,
+                            choice: WorkoutResolutionChoice.keepRemote,
+                          ),
+                          child: const Text('Keep remote version'),
+                        ),
+                        OutlinedButton(
+                          onPressed: () => _resolve(
+                            context,
+                            ref,
+                            review,
+                            choice: WorkoutResolutionChoice.saveBoth,
+                          ),
+                          child: const Text('Save both versions'),
+                        ),
+                      ],
+                    ),
+                ],
                 const SizedBox(height: 12),
                 if (changedIds.isEmpty)
                   const Text('The displayed set values match.')

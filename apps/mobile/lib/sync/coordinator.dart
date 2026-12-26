@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:convert';
 import 'dart:math';
 
 import '../data/workout_repository.dart';
@@ -248,6 +249,61 @@ class SyncCoordinator {
       if (!_canTransfer) return;
       // Install all available remote state before preparing queued uploads.
       if (!await _pull()) return;
+      final resolutionChannel = connection;
+      if (resolutionChannel is WorkoutResolutionTransport) {
+        var accepted = false;
+        for (final body in await repository.pendingWorkoutResolutions()) {
+          if (!_canTransfer) return;
+          final Json response;
+          try {
+            response = await (resolutionChannel as WorkoutResolutionTransport)
+                .resolveWorkout(body);
+          } on SyncFailure catch (error) {
+            if (!const {
+              'body_too_large',
+              'command_capacity',
+              'snapshot_capacity',
+              'snapshot_root_capacity',
+            }.contains(error.code)) {
+              rethrow;
+            }
+            if (!_canTransfer) return;
+            await repository.rejectWorkoutResolution(body, error.code);
+            await _notifyInstalled();
+            continue;
+          }
+          if (!_canTransfer) return;
+          final needsSnapshot =
+              (jsonDecode(body) as Json)['command'] != 'keep_local';
+          if (needsSnapshot &&
+              ['accepted', 'duplicate'].contains(response['status'])) {
+            // The accepted snapshot supplies the authoritative projection.
+            // Installing its shadow preserves the conflicted working branch
+            // until the acknowledgement transaction can replace it.
+            if (routineChannel == null) {
+              await _bootstrap();
+            } else {
+              await _bootstrapRoutines(routineChannel);
+            }
+            if (!_canTransfer) return;
+          }
+          final applied = await repository.acknowledgeWorkoutResolution(
+            body,
+            response,
+          );
+          accepted = accepted || (!needsSnapshot && applied);
+          await _notifyInstalled();
+        }
+        if (accepted) {
+          if (!_canTransfer) return;
+          if (routineChannel == null) {
+            await _bootstrap();
+          } else {
+            await _bootstrapRoutines(routineChannel);
+          }
+          if (!await _pull()) return;
+        }
+      }
       for (var round = 0; round < 50 && _canTransfer; round++) {
         final roots = await repository.pendingRoots();
         final heads = <String>[];

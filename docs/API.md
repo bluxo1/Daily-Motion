@@ -8,6 +8,51 @@ Status: accepted planning baseline. Updated: 2026-10-13. The Phase 0 service imp
 
 Keep a small versioned HTTP/JSON surface around domain capabilities. FastAPI owns authorization and authoritative cloud mutations; mobile domain controllers own immediate local actions. Numerical prediction and assistant interfaces are planned now but implemented only in their roadmap phases.
 
+## Workout conflict resolution
+
+`POST /v4/sync/workout-resolution` accepts `KeepLocalResolution`,
+`KeepRemoteResolution` or `SaveBothResolution`. For Keep local, send
+`command: "keep_local"`, a new `mutation_id`, the reviewed
+`expected_generation` and `expected_revision`, and the reviewed local
+`RootProjection` in `local`. The projection identifies the target workout.
+The server preserves its identity and prescription and applies the submitted
+lifecycle and set observations as one new workout revision. Missing or
+retired workouts and incompatible prescriptions cannot be restored through
+this command.
+
+For Keep remote, send `command: "keep_remote"`, `aggregate_id`, a new
+`mutation_id`, the reviewed `expected_generation` and `expected_revision`,
+and `confirmed: true`. The app asks for explicit confirmation before queueing.
+The server checks the reviewed revision under the same owner lock. It keeps the
+authoritative workout values and advances the revision to acknowledge the
+decision. The request carries no local workout payload.
+
+For Save both, send `command: "save_both"`, a new `mutation_id`, the reviewed
+`expected_generation` and `expected_revision`, the reviewed local
+`RootProjection` in `local`, and a fresh, client-assigned `copied_workout_id`.
+Keep the new ID and request unchanged when retrying. The server checks the
+source workout and validates the local branch against its immutable
+prescription. It keeps the original workout and revision and creates a
+separate workout at revision 1. The copy retains the local lifecycle,
+timestamps, session name and timezone, exercise definitions, set plans and
+observations. It receives fresh exercise and set IDs, including the references
+inside observations. Catalog variant references remain intact. The copy's
+audit entry links it to the reviewed source identity and revision.
+
+The accepted Save both response identifies the reviewed original in
+`aggregate_id` and its unchanged revision in `accepted_revision`. It also
+returns `copied_workout_id` and `copied_revision`. An exact retry returns the
+same IDs and revisions. A used or retired destination ID is rejected.
+
+The owner-scoped response uses the existing mutation result shape. An exact
+accepted retry within the same generation returns `duplicate` and the same
+receipt. A stale revision returns `conflict`. A different generation returns
+`generation_conflict` and requires a new review. Before acknowledging a
+resolution, the server verifies snapshot capacity and advances the feed cutoff
+in the same transaction. Contract-1 and contract-3 clients continue through
+their existing bootstrap and pull endpoints. The resolution does not raise
+the owner's minimum contract.
+
 ## Boundaries and conventions
 
 Process liveness is `GET /healthz`. The staging deployment now also prepares

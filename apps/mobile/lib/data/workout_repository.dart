@@ -16,6 +16,7 @@ import '../sync/transport_limits.dart';
 import 'database.dart';
 
 part 'sync_repository.dart';
+part 'workout_resolution_repository.dart';
 part 'recovery_repository.dart';
 part 'routine_repository.dart';
 part 'routine_sync_repository.dart';
@@ -351,6 +352,12 @@ class WorkoutRepository {
             null,
         'This ID has been permanently retired.',
       );
+      if ((await _latestWorkoutResolution(id))?.read<String>('state') ==
+          'pending') {
+        throw const WorkoutValidation(
+          'This workout is waiting for a resolution to sync. Your edits can be saved after it finishes.',
+        );
+      }
       final previous = await _read(id);
       if (reviewedObservation != null) {
         final current = previous == null
@@ -716,6 +723,10 @@ class WorkoutRepository {
   /// Freezing precedes HTTP. A dependent uses its own predecessor receipt, even after newer pulls.
   Future<String?> prepareHead(String id) => db.transaction(() async {
     await _guard();
+    final resolution = await _latestWorkoutResolution(id);
+    if (resolution != null && resolution.read<String>('state') != 'accepted') {
+      return null;
+    }
     // The local-only marker survives further logging, including on a phone
     // that originally downloaded this root and has no historical outbox rows.
     final session = await db

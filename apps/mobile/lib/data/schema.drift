@@ -197,3 +197,13 @@ CREATE TABLE entry_preferences (
   effort_scale TEXT CHECK(effort_scale IS NULL OR effort_scale IN ('rir','rpe')),
   focus TEXT CHECK(focus IS NULL OR focus IN ('strength','hypertrophy'))
 );
+
+CREATE TABLE workout_resolutions (
+  mutation_id TEXT NOT NULL PRIMARY KEY,
+  session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
+  request_body TEXT NOT NULL,
+  local_seq INTEGER NOT NULL,
+  state TEXT NOT NULL CHECK(state IN ('pending','accepted','failed')),
+  archived_outbox TEXT,
+  error_code TEXT
+);

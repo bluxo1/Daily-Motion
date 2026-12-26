@@ -4,24 +4,34 @@ part of 'workout_repository.dart';
 /// transactions as local commands. No transaction spans a network request.
 extension SynchronizationRepository on WorkoutRepository {
   /// Read both versions of a conflicted workout from the same owner snapshot.
-  Future<({Json local, Json? cloud, int? cloudRevision})?>
-  workoutConflictReview(String sessionId) => db.transaction(() async {
-    await _guard();
-    final local = await _read(sessionId);
-    if (local == null || local['conflict'] != true) return null;
-    final shadow = await db
-        .customSelect(
-          'SELECT revision,projection FROM shadows WHERE session_id=?',
-          variables: [Variable(sessionId)],
-        )
-        .getSingleOrNull();
-    final encoded = shadow?.readNullable<String>('projection');
-    return (
-      local: local,
-      cloud: encoded == null ? null : jsonDecode(encoded) as Json,
-      cloudRevision: encoded == null ? null : shadow!.read<int>('revision'),
-    );
-  });
+  Future<WorkoutConflictReview?> workoutConflictReview(String sessionId) =>
+      db.transaction(() async {
+        await _guard();
+        final local = await _read(sessionId);
+        if (local == null || local['conflict'] != true) return null;
+        final shadow = await db
+            .customSelect(
+              'SELECT revision,projection FROM shadows WHERE session_id=?',
+              variables: [Variable(sessionId)],
+            )
+            .getSingleOrNull();
+        final encoded = shadow?.readNullable<String>('projection');
+        final resolution = await _latestWorkoutResolution(sessionId);
+        final generation = (await syncMetadata())['generation'] as String?;
+        return (
+          local: local,
+          generation: generation,
+          resolutionPending: resolution?.read<String>('state') == 'pending',
+          resolutionCommand: resolution == null
+              ? null
+              : (jsonDecode(resolution.read<String>('request_body'))
+                        as Json)['command']
+                    as String,
+          resolutionError: resolution?.readNullable<String>('error_code'),
+          cloud: encoded == null ? null : jsonDecode(encoded) as Json,
+          cloudRevision: encoded == null ? null : shadow!.read<int>('revision'),
+        );
+      });
 
   Future<Json> syncMetadata() => db.transaction(() async {
     await _guard();
@@ -487,6 +497,7 @@ extension SynchronizationRepository on WorkoutRepository {
     required bool external,
     bool generationChanged = false,
     bool routineAware = false,
+    bool refreshEqualRevision = false,
   }) async {
     validateTransport('RootProjection', projection);
     projection = contractDefaults(
@@ -642,8 +653,10 @@ extension SynchronizationRepository on WorkoutRepository {
         shadow != null &&
         _recoveryProjection(shadow.readNullable<String>('projection')) !=
             _recoveryProjection(canonicalJson(projection));
-    if (shadow != null &&
-        shadow.read<int>('revision') >= projection['revision'] &&
+    final shadowRevision = shadow?.read<int>('revision');
+    if (shadowRevision != null &&
+        shadowRevision >= projection['revision'] &&
+        !(refreshEqualRevision && shadowRevision == projection['revision']) &&
         !restoredBranch) {
       return;
     }
@@ -945,12 +958,26 @@ extension SynchronizationRepository on WorkoutRepository {
         [id],
       );
     }
+    // Save both leaves the original server revision unchanged. Refresh its
+    // shadow from the authoritative snapshot even if the prior feed already
+    // installed that revision. Pending work still protects the working branch.
+    final pendingCopies = {
+      for (final row
+          in await db
+              .customSelect(
+                "SELECT session_id FROM workout_resolutions WHERE state='pending' "
+                "AND json_extract(request_body,'\$.command')='save_both'",
+              )
+              .get())
+        row.read<String>('session_id'),
+    };
     for (final root in roots) {
       await _installConnectedRemote(
         root,
         external: true,
         generationChanged: generationChanged,
         routineAware: contract == 3,
+        refreshEqualRevision: pendingCopies.contains(root['aggregate_id']),
       );
     }
     for (final row

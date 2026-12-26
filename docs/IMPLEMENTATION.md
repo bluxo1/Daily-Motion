@@ -84,6 +84,98 @@ device discovery returned no devices, and signed iOS hardware is unavailable.
 The next independent desktop check is submission feedback visibility when a
 correction fails after the user scrolls away from the message.
 
+## 2026-12-26 - Connected Save both verification
+
+The [connected workout resolution harness](../services/api/tests/test_workout_resolution_connected.py)
+exercises Save both and the Keep local and Keep remote regressions against
+loopback FastAPI, PostgreSQL 18.7 under the restricted runtime role, and
+file-backed Flutter SQLite on Windows. All 12 connected cases passed with
+zero skips, four per resolution action. The machine report and source hashes
+are in `.tools/connected-http-results/c49a67db14af414898bca73eb2287b34`.
+
+The real conflict review verifies confirmation and cancellation after concurrent
+edits. The offline queue survives reopen with the same copied workout ID and
+request bytes. The contract-1 peer bootstraps through the existing endpoints,
+finds exactly one additional workout, and receives a subsequent ordinary
+command through pull. The original remote workout retains its identity,
+revision and values. The copy retains the local workout values, exercise
+definitions and observation relationships under distinct workout, exercise and
+set IDs.
+
+The fault case discards a real committed HTTP response, interrupts copy
+snapshot activation and then interrupts conflict clearance. The failed
+activation leaves the old cursor and original workout intact. Failed clearance
+leaves the original local workout and draft intact, with no partial archive.
+Identical retries receive the same receipt and complete one copy and one
+archive. Separate stale revision and generation cases retain the pending edit
+and draft without creating a copy.
+
+Save both leaves the original revision unchanged. The integration run exposed
+a same-revision feed shadow that differed from the authoritative snapshot.
+Snapshot activation now refreshes that shadow while the pending resolution
+protects the working branch. This qualification uses synthetic signed accounts.
+Hosted restore, physical devices and provider readiness remain open.
+
+## 2026-12-26 - Connected Keep remote verification
+
+The [connected workout resolution harness](../services/api/tests/test_workout_resolution_connected.py)
+ran eight Flutter cases against loopback FastAPI, PostgreSQL 18.7 with the
+restricted runtime role, and file-backed SQLite on Windows. All four Keep
+remote and four Keep local cases passed with zero skips. The harness records
+machine output and source hashes under `.tools/connected-http-results/`. This
+run recorded evidence in `53a37736301640cf89fc84955ff5a539`.
+
+Concurrent edits created the conflict. The real review screen required
+confirmation and queued nothing on Cancel. After confirmation with sync paused,
+the local workout and draft stayed intact across a file reopen. An accepted
+server receipt installed the remote workout and archived the local draft and
+frozen journal. A second case discarded a committed HTTP response, attempted
+installation after an identical retry, and injected SQLite failure at the
+final conflict-clear write. The archive, workout and draft changes rolled back
+together. A further identical retry received the same duplicate receipt and
+completed installation.
+
+Stale revision and feed generation receipts preserved the working branch,
+draft and frozen journal. A contract-1 peer bootstrapped through the existing
+snapshot endpoints and pulled a subsequent ordinary workout edit. Both
+installations converged on the chosen workout revision and set data.
+
+The real API exposed a representation difference between the reviewed shadow
+from incremental pull and the post-resolution snapshot. Keep remote now
+downloads the authoritative accepted snapshot into the shadow before the
+acknowledgement transaction clears the conflict. These checks use synthetic
+signed accounts and leave hosted restore and physical-device qualification open.
+
+## 2026-12-26 - Connected Keep local verification
+
+The [Keep local connected suite](../apps/mobile/test/workout_resolution_connected_http_test.dart)
+passed all four cases with zero skips using Flutter 3.47.7 on Windows,
+file-backed SQLite, loopback FastAPI and PostgreSQL 18.7 with the restricted
+test runtime role. The [Python harness](../services/api/tests/test_workout_resolution_connected.py)
+runs with `DM_RUN_CONNECTED=1` and records the machine report and source hashes
+under `.tools/connected-http-results/`. This run recorded evidence in
+`8735e3fdeed04ae88f25996c01401bda`.
+
+Two installations produced a conflict through concurrent edits. The resolving
+installation queued Keep local offline, reopened the SQLite file and cleared
+the conflict after receiving the real server acknowledgement. One case
+discarded the delivered response after the server committed. The reopened
+client sent identical request bytes, received the original receipt with
+`duplicate` status and converged at the same revision. The old contract-1
+cursor required bootstrap. Its existing snapshot and pull endpoints then
+delivered the resolved workout and a subsequent ordinary workout edit.
+
+Separate stale-revision and generation-change cases received real server
+rejections and preserved the local workout and its frozen journal bytes. The
+generation case uses a loopback-only test control that changes the actual
+PostgreSQL feed generation. The run uses synthetic signed credentials and does
+not qualify hosted restore or physical-device behavior.
+
+The initial run found that the resolving client omitted a nullable observation
+field that snapshot clients received. Acknowledgement now materializes the same
+projection defaults as the server snapshot while preserving frozen request
+bytes. Both convergence cases compare the resulting exercise and set data.
+
 ## 2026-12-21 - Read-only workout conflict review
 
 On main `47bc719`, conflicted workouts displayed a sync warning. The warning
@@ -101,6 +193,10 @@ network requests or writes, and verifies that retirement hides the values.
 The Windows six-file suite passed 44 tests. The final focused rerun passed
 all three new tests after the navigation guard. Both runs had zero skips.
 Analysis, formatting and independent review passed.
+
+History marks completed workouts whose sync conflicts need review. The
+[offline widget journey](../apps/mobile/test/workout_conflict_review_test.dart)
+opens the marked workout from History and compares its two retained versions.
 
 Conflict inspection is available. Resolution still needs an approved policy
 for selecting or copying a branch.

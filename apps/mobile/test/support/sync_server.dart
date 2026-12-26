@@ -17,6 +17,7 @@ class SyncServer implements SyncTransport {
   String generation = testGeneration;
   int epoch = 0;
   int position = 0;
+  int minimumPosition = 0;
   final roots = <String, Json>{};
   final receipts = <String, Json>{};
   final digests = <String, String>{};
@@ -41,7 +42,7 @@ class SyncServer implements SyncTransport {
   Json get identity => {
     ...context,
     'position': position,
-    'minimum_position': 0,
+    'minimum_position': minimumPosition,
     'account_status': 'active',
     'command_limit': 262144,
     'batch_limit': 1048576,
@@ -181,7 +182,8 @@ class SyncServer implements SyncTransport {
   Future<PullResponseDto> pull(String? cursor) async {
     await boundary('pull');
     final from = cursor == null ? 0 : int.parse(cursor.split(':').last);
-    if (cursor != null && !cursor.startsWith('$generation:')) {
+    if (from < minimumPosition ||
+        (cursor != null && !cursor.startsWith('$generation:'))) {
       throw const SyncFailure('bootstrap_required');
     }
     final changes = feed

@@ -93,6 +93,44 @@ void main() {
     return manifest;
   }
 
+  test(
+    'contract 1 snapshot preserves a pending branch after a feed cutoff',
+    () async {
+      final id = await repo.startFoundationWorkout();
+      await sync.synchronize(force: true);
+      await repo.commit(
+        id,
+        'record_set',
+        recordPayload((await repo.workout(id))!, reps: 7),
+      );
+      final frozen = (await repo.prepareHead(id))!;
+      final pending = jsonDecode(frozen) as Json;
+      final cloud = server.roots[id]!;
+      // Model a newer server revision published solely through the snapshot.
+      server.roots[id] = applyOperation(cloud, {
+        ...pending,
+        'mutation_id': repo.newId(),
+        'payload': recordPayload(cloud, reps: 9),
+      }, revision: 2)!;
+      server.minimumPosition = ++server.position;
+
+      await reopen();
+      await sync.synchronize(force: true);
+      final review = (await repo.workoutConflictReview(id))!;
+      expect(review.cloudRevision, 2);
+      expect(allSets(review.cloud!).first['observation']['actual']['reps'], 9);
+      expect(allSets(review.local).first['observation']['actual']['reps'], 7);
+      expect(await repo.pendingCount(), 1);
+      final row = await db
+          .customSelect(
+            "SELECT frozen_body, state FROM outbox WHERE state='conflict'",
+          )
+          .getSingle();
+      expect(row.read<String>('frozen_body'), frozen);
+      expect((await repo.syncMetadata())['position'], server.minimumPosition);
+    },
+  );
+
   test('bootstrap preserves a completed workout corrected to skipped after file restart', () async {
     final id = await repo.startFoundationWorkout();
     await expectLater(
