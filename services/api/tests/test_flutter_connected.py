@@ -52,7 +52,12 @@ def unique_json_object(pairs: list[tuple[str, object]]) -> dict[str, object]:
     return value
 
 
-def connected_passed(output: str) -> bool:
+def connected_passed(
+    output: str,
+    *,
+    test_file: str = "connected_http_test.dart",
+    expected_cases: set[str] = CONNECTED_CASES,
+) -> bool:
     events = []
     for line in output.splitlines():
         if not line.strip():
@@ -116,7 +121,7 @@ def connected_passed(output: str) -> bool:
                 if type(identity) is not int or identity in suites:
                     return False
                 filename = suite["path"].replace("\\", "/")
-                if not filename.endswith("/apps/mobile/test/connected_http_test.dart"):
+                if not filename.endswith(f"/apps/mobile/test/{test_file}"):
                     return False
                 suites[identity] = filename
             elif kind == "testStart":
@@ -146,7 +151,7 @@ def connected_passed(output: str) -> bool:
                 completed.add(identity)
                 if not event["hidden"]:
                     name = started[identity]
-                    if name not in CONNECTED_CASES or name in passed:
+                    if name not in expected_cases or name in passed:
                         return False
                     passed.add(name)
             elif kind == "allSuites":
@@ -162,7 +167,7 @@ def connected_passed(output: str) -> bool:
         len(suites) == 1
         and suite_count == len(suites)
         and completed == set(started)
-        and passed == CONNECTED_CASES
+        and passed == expected_cases
     )
 
 
@@ -525,6 +530,7 @@ def run_flutter_http(
     case_count: int,
     timeout: int = 180,
     with_retirement_control: bool = False,
+    with_generation_control: bool = False,
 ) -> None:
     if os.environ.get("DM_RUN_CONNECTED") != "1":
         pytest.skip("Set DM_RUN_CONNECTED=1 to run the Flutter ↔ HTTP ↔ PostgreSQL suite")
@@ -598,16 +604,32 @@ def run_flutter_http(
     sock.bind(("127.0.0.1", 0))
     port = sock.getsockname()[1]
     http_app = app
-    if with_retirement_control:
+    if with_retirement_control or with_generation_control:
         # A loopback-only test driver, never installed on the production app.
         # It uses the real JWT subject and actual retirement primitive. A
         # dedicated third owner keeps test order independent of A/B journeys.
         http_app = FastAPI(openapi_url=None, docs_url=None, redoc_url=None)
 
-        @http_app.post("/__test__/retire")
-        def retire_test_owner(subject: Annotated[UUID, Depends(verified_owner)]) -> dict[str, bool]:
-            accounts.mark_account_retired(subject)
-            return {"retired": True}
+        if with_retirement_control:
+
+            @http_app.post("/__test__/retire")
+            def retire_test_owner(
+                subject: Annotated[UUID, Depends(verified_owner)],
+            ) -> dict[str, bool]:
+                accounts.mark_account_retired(subject)
+                return {"retired": True}
+
+        if with_generation_control:
+            from daily_motion.sync import next_transaction, owner_guard
+
+            @http_app.post("/__test__/rotate-generation")
+            def rotate_test_generation(
+                subject: Annotated[UUID, Depends(verified_owner)],
+            ) -> dict[str, str]:
+                with next_transaction(subject) as db:
+                    state = owner_guard(db, subject)
+                    state.generation = uuid4()
+                    return {"generation": str(state.generation)}
 
         http_app.mount("/", app)
     server = uvicorn.Server(uvicorn.Config(http_app, log_level="error", access_log=False))
@@ -655,6 +677,17 @@ def run_flutter_http(
             "services/api/src/daily_motion/routines.py",
             "contracts/openapi.json",
         ]
+        if with_generation_control:
+            sources.extend(
+                [
+                    "apps/mobile/lib/data/workout_resolution_repository.dart",
+                    "apps/mobile/lib/data/schema.drift",
+                    "services/api/src/daily_motion/main.py",
+                    "services/api/src/daily_motion/workout_resolution.py",
+                    "services/api/tests/test_workout_resolution_connected.py",
+                    "services/api/tests/test_flutter_connected.py",
+                ]
+            )
         (evidence / "execution.json").write_text(
             json.dumps(
                 {

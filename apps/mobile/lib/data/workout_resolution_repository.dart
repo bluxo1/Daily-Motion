@@ -75,79 +75,92 @@ extension WorkoutResolutionRepository on WorkoutRepository {
 
   /// Returns true for a server acceptance, including an exact replay whose
   /// receipt is older than the shadow already installed on this device.
-  Future<bool> acknowledgeWorkoutResolution(String body, Json result) =>
-      db.transaction(() async {
-        await _guard();
-        final request = jsonDecode(body) as Json;
-        final mutation = request['mutation_id'];
-        final local = request['local'] as Json;
-        final id = local['aggregate_id'] as String;
-        final row = await _latestWorkoutResolution(id);
-        if (row == null || row.read<String>('state') != 'pending') return false;
-        if (row.read<String>('request_body') != body ||
-            result['mutation_id'] != mutation ||
-            result['aggregate_id'] != id) {
-          throw const ContractViolation();
-        }
-        final status = result['status'];
-        final expected = request['expected_revision'] as int;
-        if (status == 'conflict' || status == 'rejected') {
-          validateTransport(
-            status == 'conflict' ? 'ConflictResult' : 'RejectedResult',
-            result,
-          );
-          if (status == 'conflict' &&
-              (result['expected_revision'] != expected ||
-                  result['current_revision'] == expected)) {
-            throw const ContractViolation();
-          }
-          await _failWorkoutResolution(mutation, result['error']['code']);
-          return false;
-        }
-        validateTransport('AcceptedResult', result);
-        final revision = result['accepted_revision'] as int;
-        if (revision != expected + 1) throw const ContractViolation();
-        final current = await workoutConflictReview(id);
-        if (current == null ||
-            current.generation != request['expected_generation'] ||
-            current.local['local_seq'] != row.read<int>('local_seq') ||
-            (current.cloudRevision ?? 0) > revision) {
-          await _failWorkoutResolution(mutation, 'resolution_superseded');
-          return true;
-        }
-        final resolved = {...local, 'revision': revision};
-        final archived = [
-          for (final old
-              in await db
-                  .customSelect(
-                    "SELECT * FROM outbox WHERE session_id=? AND state!='acknowledged' ORDER BY local_seq",
-                    variables: [Variable(id)],
-                  )
-                  .get())
-            old.data,
-        ];
-        await db.customStatement(
-          "UPDATE workout_resolutions SET state='accepted',archived_outbox=? WHERE mutation_id=?",
-          [canonicalJson(archived), mutation],
-        );
-        await db.customStatement(
-          "DELETE FROM outbox WHERE session_id=? AND state!='acknowledged'",
-          [id],
-        );
-        await db.customStatement(
-          'INSERT INTO shadows(session_id,revision,projection) VALUES(?,?,?) '
-          'ON CONFLICT(session_id) DO UPDATE SET revision=excluded.revision,'
-          'projection=excluded.projection,recovery_context=NULL',
-          [id, revision, canonicalJson(resolved)],
-        );
-        await _write(resolved, row.read<int>('local_seq') + 1);
-        await db.customStatement(
-          "UPDATE sessions SET has_conflict=0,branch_base=NULL,"
-          "metadata=json_remove(metadata,'\$._restore_conflict') WHERE id=?",
-          [id],
-        );
-        return true;
-      });
+  Future<bool> acknowledgeWorkoutResolution(
+    String body,
+    Json result,
+  ) => db.transaction(() async {
+    await _guard();
+    final request = jsonDecode(body) as Json;
+    final mutation = request['mutation_id'];
+    final local = request['local'] as Json;
+    final id = local['aggregate_id'] as String;
+    final row = await _latestWorkoutResolution(id);
+    if (row == null || row.read<String>('state') != 'pending') return false;
+    if (row.read<String>('request_body') != body ||
+        result['mutation_id'] != mutation ||
+        result['aggregate_id'] != id) {
+      throw const ContractViolation();
+    }
+    final status = result['status'];
+    final expected = request['expected_revision'] as int;
+    if (status == 'conflict' || status == 'rejected') {
+      validateTransport(
+        status == 'conflict' ? 'ConflictResult' : 'RejectedResult',
+        result,
+      );
+      if (status == 'conflict' &&
+          (result['expected_revision'] != expected ||
+              result['current_revision'] == expected)) {
+        throw const ContractViolation();
+      }
+      await _failWorkoutResolution(mutation, result['error']['code']);
+      return false;
+    }
+    validateTransport('AcceptedResult', result);
+    final revision = result['accepted_revision'] as int;
+    if (revision != expected + 1) throw const ContractViolation();
+    final current = await workoutConflictReview(id);
+    if (current == null ||
+        current.generation != request['expected_generation'] ||
+        current.local['local_seq'] != row.read<int>('local_seq') ||
+        (current.cloudRevision ?? 0) > revision) {
+      await _failWorkoutResolution(mutation, 'resolution_superseded');
+      return true;
+    }
+    // Materialize the same defaults as a peer installing the server snapshot.
+    // The frozen request remains byte-identical for receipt replay.
+    final resolved = contractDefaults(
+      {...local, 'revision': revision},
+      transportSchemas['RootProjection'] as Json,
+      transportSchemas,
+    ) as Json;
+    // OpenAPI omits this nullable default, while the resolved snapshot includes it.
+    for (final item in allSets(resolved)) {
+      final observation = item['observation'] as Json?;
+      observation?.putIfAbsent('correction_reason', () => null);
+    }
+    final archived = [
+      for (final old
+          in await db
+              .customSelect(
+                "SELECT * FROM outbox WHERE session_id=? AND state!='acknowledged' ORDER BY local_seq",
+                variables: [Variable(id)],
+              )
+              .get())
+        old.data,
+    ];
+    await db.customStatement(
+      "UPDATE workout_resolutions SET state='accepted',archived_outbox=? WHERE mutation_id=?",
+      [canonicalJson(archived), mutation],
+    );
+    await db.customStatement(
+      "DELETE FROM outbox WHERE session_id=? AND state!='acknowledged'",
+      [id],
+    );
+    await db.customStatement(
+      'INSERT INTO shadows(session_id,revision,projection) VALUES(?,?,?) '
+      'ON CONFLICT(session_id) DO UPDATE SET revision=excluded.revision,'
+      'projection=excluded.projection,recovery_context=NULL',
+      [id, revision, canonicalJson(resolved)],
+    );
+    await _write(resolved, row.read<int>('local_seq') + 1);
+    await db.customStatement(
+      "UPDATE sessions SET has_conflict=0,branch_base=NULL,"
+      "metadata=json_remove(metadata,'\$._restore_conflict') WHERE id=?",
+      [id],
+    );
+    return true;
+  });
 
   Future<void> rejectWorkoutResolution(String body, String code) =>
       db.transaction(() async {

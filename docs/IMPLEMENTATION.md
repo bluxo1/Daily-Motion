@@ -84,6 +84,36 @@ device discovery returned no devices, and signed iOS hardware is unavailable.
 The next independent desktop check is submission feedback visibility when a
 correction fails after the user scrolls away from the message.
 
+## 2026-12-26 - Connected Keep local verification
+
+The [Keep local connected suite](../apps/mobile/test/workout_resolution_connected_http_test.dart)
+passed all four cases with zero skips using Flutter 3.47.7 on Windows,
+file-backed SQLite, loopback FastAPI and PostgreSQL 18.7 with the restricted
+test runtime role. The [Python harness](../services/api/tests/test_workout_resolution_connected.py)
+runs with `DM_RUN_CONNECTED=1` and records the machine report and source hashes
+under `.tools/connected-http-results/`. This run recorded evidence in
+`8735e3fdeed04ae88f25996c01401bda`.
+
+Two installations produced a conflict through concurrent edits. The resolving
+installation queued Keep local offline, reopened the SQLite file and cleared
+the conflict after receiving the real server acknowledgement. One case
+discarded the delivered response after the server committed. The reopened
+client sent identical request bytes, received the original receipt with
+`duplicate` status and converged at the same revision. The old contract-1
+cursor required bootstrap. Its existing snapshot and pull endpoints then
+delivered the resolved workout and a subsequent ordinary workout edit.
+
+Separate stale-revision and generation-change cases received real server
+rejections and preserved the local workout and its frozen journal bytes. The
+generation case uses a loopback-only test control that changes the actual
+PostgreSQL feed generation. The run uses synthetic signed credentials and does
+not qualify hosted restore or physical-device behavior.
+
+The initial run found that the resolving client omitted a nullable observation
+field that snapshot clients received. Acknowledgement now materializes the same
+projection defaults as the server snapshot while preserving frozen request
+bytes. Both convergence cases compare the resulting exercise and set data.
+
 ## 2026-12-21 - Read-only workout conflict review
 
 On main `47bc719`, conflicted workouts displayed a sync warning. The warning

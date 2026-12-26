@@ -189,7 +189,8 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [x] Demonstrate the internal offline routine-to-history journey with expired credentials and restart (PR18/21 desktop/connected evidence).
 - [ ] Add versioned production admission, all-device upgrade/rollback policy and a verified-user release first-start path.
 - [x] Show the two retained workout versions in [read-only conflict review](IMPLEMENTATION.md#2026-12-21---read-only-workout-conflict-review).
-- [ ] Add explicit sync-conflict resolution; inspection is insufficient.
+- [x] Verify [Keep local workout resolution](IMPLEMENTATION.md#2026-12-26---connected-keep-local-verification) across SQLite, FastAPI and PostgreSQL, including contract-1 snapshot catch-up.
+- [ ] Complete the remaining explicit workout conflict actions, including Keep remote and Save both.
 - [x] Verify [foreground sync retries and ordered catch-up](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up) across interruption and restart.
 - [ ] Deliver account export/deletion and permanent workout deletion with qualified erasure-safe restoration.
 - [ ] Complete physical security/accessibility/performance, provider/operator, store/privacy, restore and controlled beta qualification.
