@@ -31,6 +31,15 @@ class OwnerState(Base):
     minimum_sync_contract: Mapped[int] = mapped_column(default=1)
 
 
+class WorkoutEditingOwner(Base):
+    __tablename__ = "workout_editing_owners"
+    __table_args__ = (
+        ForeignKeyConstraint(["owner_id"], ["training.owner_state.owner_id"], ondelete="CASCADE"),
+        {"schema": "training"},
+    )
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+
+
 class Profile(Base):
     __tablename__ = "profiles"
     __table_args__ = {"schema": "training"}

@@ -192,7 +192,7 @@ def verify_isolation(runtime: Engine) -> dict[str, object]:
                 WHERE n.nspname='training' AND c.relkind IN ('r','p')
             """)
             ).one()
-            if tables[0] != 16 or tables[1] is not True:
+            if tables[0] != 17 or tables[1] is not True:
                 raise ValueError("Expected training schema/forced RLS is missing")
         except HTTPException:
             raise ValueError("Runtime role is unsafe") from None
@@ -206,7 +206,7 @@ def verify_isolation(runtime: Engine) -> dict[str, object]:
             raise ValueError("Pooled owner context leaked")
     return {
         "migration_revision": revisions[0],
-        "training_tables": 16,
+        "training_tables": 17,
         "forced_rls": True,
         "owner_isolation": True,
         "probe_rolled_back": True,

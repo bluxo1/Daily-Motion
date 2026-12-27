@@ -176,7 +176,7 @@ def test_provision_staging_is_repeatable_and_probe_rolls_back(
     try:
         report = verify_isolation(runtime)
         assert report["migration_revision"] == "0007"
-        assert report["training_tables"] == 16
+        assert report["training_tables"] == 17
         assert report["probe_rolled_back"] is True
         with admin_engine.connect() as connection:
             assert connection.scalar(text("SELECT count(*) FROM training.owner_state")) == 0

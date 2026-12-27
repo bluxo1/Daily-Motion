@@ -228,7 +228,7 @@ def test_recovery_and_retirement_downgrade_is_refused_without_data_loss(
     root = Path(__file__).parents[1]
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "migrations"))
-    with pytest.raises(RuntimeError, match="Preference history must be retained"):
+    with pytest.raises(RuntimeError, match="Workout editing data requires a forward fix"):
         with admin.begin() as connection:
             config.attributes["connection"] = connection
             alembic_command.downgrade(config, "0002")
