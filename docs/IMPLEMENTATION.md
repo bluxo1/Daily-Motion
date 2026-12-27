@@ -2888,3 +2888,31 @@ and the subsequent qualification run passed six cases including one new
 320-pixel, 200% text control. Both runs had zero skips. Analysis, formatting,
 docs checks and independent review passed. Physical timer and notification
 qualification remain open.
+
+## 2026-12-27 - Account onboarding and synchronized training preferences
+
+PR #46 merged at `62c6e06` after required API, Linux and macOS checks passed.
+The Flutter candidate adds required setup for new accounts, optional setup for
+existing accounts, explicit promotion of device choices and an owner-scoped
+SQLite10 cache and outbox. Revision and generation conflicts retain the
+original edit until the owner chooses the account values or resubmits a
+reviewed edit. Account values restore on a fresh installation and supply
+defaults for new blank entries. Historical measurements, drafts and frozen
+workout commands retain their values.
+
+[Connected preferences verification](../apps/mobile/test/training_preferences_connected_http_test.dart)
+used FastAPI and PostgreSQL with file-backed Flutter stores. It covered
+required setup, offline persistence across reopen, a dropped acknowledgement
+and byte-identical retry, restoration in a second store, concurrent edits and
+owner isolation. That connected case and all 12 connected workout resolution
+regressions passed with zero skips. The focused API and contract suite passed
+48 cases with zero skips. OpenAPI export reproduced the checked schema. The
+Windows Flutter regression run passed 95 cases with zero skips, including
+file-backed migrations and process-kill coverage. The final 11 focused
+cases passed with zero skips, including a 320 px/200% text onboarding check
+and an editor using restored account defaults. Flutter analysis, Dart
+formatting and documentation checks passed.
+
+[Rollback and qualification](PROFILE_PREFERENCES.md#flutter-onboarding-and-offline-edits)
+require retaining SQLite10 and PostgreSQL migration 0006. Physical-device
+durability, hosted provider acceptance and operator qualification remain open.

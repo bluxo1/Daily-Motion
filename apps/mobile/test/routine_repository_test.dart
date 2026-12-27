@@ -846,7 +846,7 @@ void main() {
             .data
             .values
             .single,
-        9,
+        10,
       );
       final saved = await save();
       await reopen();

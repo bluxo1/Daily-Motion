@@ -45,6 +45,10 @@ extension EntryPreferenceRepository on WorkoutRepository {
     }
     final revision = current.revision + 1;
     await db.customStatement(
+      'UPDATE account_training_preferences SET use_account=0 WHERE owner_id=?',
+      [ownerId],
+    );
+    await db.customStatement(
       'INSERT INTO entry_preferences(owner_id,local_revision,unit,effort_scale,focus) VALUES(?,?,?,?,?) '
       'ON CONFLICT(owner_id) DO UPDATE SET local_revision=excluded.local_revision,unit=excluded.unit,effort_scale=excluded.effort_scale,focus=excluded.focus',
       [ownerId, revision, unit, effortScale, focus],

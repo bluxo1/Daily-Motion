@@ -4,6 +4,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/workout_repository.dart';
 import '../domain/entry_preferences.dart';
 import '../sync/coordinator.dart';
+import '../sync/transport.dart';
+import 'account_preferences_screen.dart';
 import 'sync_provider.dart';
 import 'workout_controller.dart';
 
@@ -25,13 +27,21 @@ class EntryPreferencesScreen extends ConsumerWidget {
     return _PreferencesEditor(
       key: ObjectKey(repository),
       repository: repository,
+      accountAvailable:
+          ref.watch(syncCoordinatorProvider)?.transport
+              is TrainingPreferencesTransport,
     );
   }
 }
 
 class _PreferencesEditor extends StatefulWidget {
   final WorkoutRepository repository;
-  const _PreferencesEditor({super.key, required this.repository});
+  final bool accountAvailable;
+  const _PreferencesEditor({
+    super.key,
+    required this.repository,
+    required this.accountAvailable,
+  });
   @override
   State<_PreferencesEditor> createState() => _PreferencesEditorState();
 }
@@ -188,6 +198,15 @@ class _PreferencesEditorState extends State<_PreferencesEditor> {
             : ListView(
                 padding: const EdgeInsets.all(16),
                 children: [
+                  if (widget.accountAvailable)
+                    OutlinedButton(
+                      onPressed: () => Navigator.of(context).push<void>(
+                        MaterialPageRoute(
+                          builder: (_) => const AccountPreferencesScreen(),
+                        ),
+                      ),
+                      child: const Text('Account preferences'),
+                    ),
                   const Text(
                     'Settings for this account on this device. Not synchronized. Choose settings again on another device.',
                   ),

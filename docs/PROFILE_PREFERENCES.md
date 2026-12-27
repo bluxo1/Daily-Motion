@@ -1,9 +1,8 @@
-# Device-local training preferences
+# Training preferences
 
 The Phase 0 candidate brings the previously reviewed preference implementation
 onto main `d8478d2`, which already includes measured records and editable draft
-reuse. Its scope is manual preferences on this device. Account onboarding and
-cloud preference policy remain open. See the
+reuse. The device-local editor remains available. See the
 [architecture investigation](PROFILE_ARCHITECTURE_REVIEW.md).
 
 ## Implemented behavior
@@ -91,11 +90,35 @@ keeps its existing shape and operating unit. Retirement erases account
 preferences under the existing owner guard. Rolling back the application should
 retain migration `0006` and its data.
 
-Flutter HTTP transport can read and submit the new DTOs. The onboarding gate,
-owner-scoped offline cache and durable edit queue, conflict review UI, and
-reinstall restoration into the app's actual editor defaults remain open.
-Legacy clients continue using their device-local settings. The account APIs
-do not enroll users in routine sync or change the workout contract.
+## Flutter onboarding and offline edits
+
+SQLite10 adds an owner-scoped account preference cache and a single durable,
+frozen edit. It leaves SQLite8 device choices and SQLite9 workout conflict
+records in place. The v4 endpoints participate in authenticated foreground
+sync without changing the workout or routine envelopes.
+
+A new installation waits for account setup status before opening Train.
+A new account must explicitly choose units and focus. RIR/RPE is optional.
+Previously established account stores remain usable offline and can skip an
+optional prompt. A confirmed local setup save can open Train while the
+server acknowledgement is pending. Sign-out locks the file, and authoritative
+account disable deletes the cache and edit in the existing SQLite transaction.
+
+Loading choices from this device fills the editor. Saving account preferences
+is the separate action that queues them. Revision and generation conflicts
+keep the frozen edit and display the account choices. The owner can use the
+account values or review and resubmit with a fresh mutation ID. An identical
+retry keeps its original bytes. A newer authenticated read restores account
+choices after reinstall. Existing device defaults take precedence until an
+owner confirms account choices on that device. A later device-only edit can
+choose local defaults again.
+
+Account defaults apply only when a blank entry opens. Active drafts, existing
+editors, observations, corrections and prior sync commands retain their
+original units and effort scale. Rolling back requires a SQLite10-capable
+reader and a server compatible with migration 0006. Keep pending edits and use
+a forward fix. Native durability, hosted provider acceptance and production
+admission remain separate release gates.
 
 ## 2026-12-17 verification
 

@@ -549,7 +549,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
       String? preferredUnit, preferredScale;
       if (!widget.correction) {
         try {
-          final preferences = await target.entryPreferences();
+          final preferences = await target.effectiveEntryPreferences();
           preferredUnit = preferences.unit;
           preferredScale = preferences.effortScale;
         } catch (_) {

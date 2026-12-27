@@ -6,12 +6,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'account_preferences_test.dart' show preferences;
 import 'entry_preferences_async_test.dart' show PreferenceBarrierDatabase;
 import 'repository_test.dart' show owner, fixture;
 
 void main() {
   for (final source in [
     'blank',
+    'restored account',
     'prescription',
     'draft',
     'partial draft',
@@ -24,12 +26,24 @@ void main() {
         final db = PreferenceBarrierDatabase();
         final repo = WorkoutRepository(db, owner);
         await repo.initialize();
-        await repo.saveLocalEntryPreferences(
-          expectedRevision: 0,
-          unit: 'lb',
-          effortScale: 'rpe',
-          focus: 'strength',
-        );
+        if (source == 'restored account') {
+          await repo.installAccountPreferences(
+            preferences(
+              setup: 'complete',
+              unit: 'lb',
+              focus: 'strength',
+              effort: 'rpe',
+              revision: 1,
+            ),
+          );
+        } else {
+          await repo.saveLocalEntryPreferences(
+            expectedRevision: 0,
+            unit: 'lb',
+            effortScale: 'rpe',
+            focus: 'strength',
+          );
+        }
         final op = fixture();
         final id = op['aggregate_id'] as String;
         if (source != 'prescription' && source != 'correction') {
@@ -106,7 +120,9 @@ void main() {
           ),
         );
         await tester.pumpAndSettle();
-        final unit = source == 'blank' ? 'lb' : 'kg';
+        final usePreferenceDefaults =
+            source == 'blank' || source == 'restored account';
+        final unit = usePreferenceDefaults ? 'lb' : 'kg';
         final load = find.byWidgetPredicate(
           (w) =>
               w is TextField &&
@@ -141,11 +157,11 @@ void main() {
             findsOneWidget,
           );
         }
-        if (source == 'blank') {
+        if (usePreferenceDefaults) {
           expect(find.text('RPE · half steps 1–10'), findsOneWidget);
           // An already open editor is not reactively relabelled by a new choice.
           await repo.saveLocalEntryPreferences(
-            expectedRevision: 1,
+            expectedRevision: source == 'blank' ? 1 : 0,
             unit: 'kg',
             effortScale: 'rir',
             focus: 'hypertrophy',

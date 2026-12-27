@@ -347,6 +347,7 @@ extension SynchronizationRepository on WorkoutRepository {
       throw const ContractViolation('wrong_owner');
     }
     for (final table in [
+      'account_training_preferences',
       'entry_preferences',
       'custom_exercise_definitions',
       'routine_starts',
