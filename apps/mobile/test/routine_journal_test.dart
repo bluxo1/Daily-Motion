@@ -278,7 +278,7 @@ void main() {
           try {
             expect(
               raw.select('PRAGMA user_version').single.values.single,
-              stage == 'after' ? 10 : 6,
+              stage == 'after' ? 11 : 6,
             );
             expect(
               raw.select('PRAGMA integrity_check').single.values.single,
@@ -417,7 +417,7 @@ void main() {
   for (final boundary in [
     'INSERT INTO routine_sync_state',
     'INSERT INTO routine_mutations',
-    'PRAGMA user_version=10',
+    'PRAGMA user_version=11',
   ]) {
     test(
       'interrupted migration at $boundary rolls back all new state and safely retries',

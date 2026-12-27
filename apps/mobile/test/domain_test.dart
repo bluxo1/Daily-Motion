@@ -3,6 +3,8 @@ import 'dart:io';
 
 import 'package:crypto/crypto.dart';
 import 'package:daily_motion/domain/workout.dart';
+import 'package:daily_motion/sync/contract_validation.dart';
+import 'package:daily_motion/sync/transport_contract.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'repository_test.dart' show fixture;
@@ -32,6 +34,36 @@ void main() {
     final state = applyOperation(null, fixture())!;
     expect(allSets(state).every((s) => s['observation'] == null), isTrue);
     expect(completionSequence(state), 0);
+  });
+
+  test('empty creation is explicit and cannot complete without an attempt', () {
+    final operation = fixture();
+    (operation['payload'] as Json)['exercises'] = [];
+    expect(
+      () => validateTransport('Operation', operation),
+      throwsA(isA<ContractViolation>()),
+    );
+    operation['command'] = 'create_empty_session';
+    validateTransport('EditWorkoutOperation', operation);
+    final empty = applyOperation(null, operation, revision: 1)!;
+    expect(empty['exercises'], isEmpty);
+    final finish = {
+      ...operation,
+      'expected_revision': 1,
+      'payload': <String, dynamic>{},
+    };
+    expect(
+      () => applyOperation(empty, {...finish, 'command': 'complete_session'}),
+      throwsA(isA<WorkoutValidation>()),
+    );
+    expect(
+      applyOperation(empty, {
+        ...finish,
+        'command': 'abandon_session',
+      })!['status'],
+      'abandoned',
+    );
+    expect(empty['status'], 'active');
   });
 
   test('zero and missing effort retain their meanings', () {

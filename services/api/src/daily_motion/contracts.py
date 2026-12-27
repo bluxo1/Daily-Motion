@@ -155,12 +155,23 @@ class EmptyPayload(StrictModel):
     pass
 
 
-class Operation(StrictModel):
+class WorkoutOperationEnvelope(StrictModel):
     mutation_id: UUID
     installation_id: UUID
     aggregate_type: Literal["workout_session"]
     aggregate_id: UUID
     expected_revision: Annotated[int, Field(strict=True, ge=0)]
+
+    @field_validator("occurred_at", "recorded_at", check_fields=False)
+    @classmethod
+    def utc_instant(cls, value: str) -> str:
+        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z", value):
+            raise ValueError("Use a UTC RFC3339 instant ending in Z")
+        datetime.fromisoformat(value)
+        return value
+
+
+class Operation(WorkoutOperationEnvelope):
     command: Literal[
         "create_session",
         "record_set",
@@ -183,14 +194,6 @@ class Operation(StrictModel):
             }
         }
     )
-
-    @field_validator("occurred_at", "recorded_at")
-    @classmethod
-    def utc_instant(cls, value: str) -> str:
-        if not re.fullmatch(r"\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(\.\d{1,6})?Z", value):
-            raise ValueError("Use a UTC RFC3339 instant ending in Z")
-        datetime.fromisoformat(value)
-        return value
 
     @model_validator(mode="after")
     def validate_command(self) -> "Operation":

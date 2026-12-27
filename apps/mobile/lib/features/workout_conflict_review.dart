@@ -73,23 +73,29 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
     }
     try {
       if (choice != WorkoutResolutionChoice.keepLocal) {
-        final saveBoth = choice == WorkoutResolutionChoice.saveBoth;
         final confirmed = await showDialog<bool>(
           context: context,
           builder: (dialog) => AlertDialog(
             scrollable: true,
-            title: Text(
-              saveBoth ? 'Save both versions?' : 'Keep remote version?',
-            ),
-            content: Text(
-              saveBoth
-                  ? 'The cloud workout will stay in place. The server will save '
-                        'your recorded workout as a separate workout. Set drafts '
-                        'will be kept in the local resolution archive.'
-                  : 'After the server confirms, the downloaded version will replace '
-                        'this workout on this device. Pending changes and set drafts '
-                        'will be kept in the local resolution archive.',
-            ),
+            title: Text(switch (choice) {
+              WorkoutResolutionChoice.keepLocalWithBackup =>
+                'Replace the cloud workout?',
+              WorkoutResolutionChoice.saveBoth => 'Save both versions?',
+              _ => 'Keep remote version?',
+            }),
+            content: Text(switch (choice) {
+              WorkoutResolutionChoice.keepLocalWithBackup =>
+                'Your workout will replace the cloud workout after the server confirms. '
+                    'The current cloud workout will be saved as a separate copy.',
+              WorkoutResolutionChoice.saveBoth =>
+                'The cloud workout will stay in place. The server will save '
+                    'your recorded workout as a separate workout. Set drafts '
+                    'will be kept in the local resolution archive.',
+              _ =>
+                'After the server confirms, the downloaded version will replace '
+                    'this workout on this device. Pending changes and set drafts '
+                    'will be kept in the local resolution archive.',
+            }),
             actions: [
               TextButton(
                 onPressed: () => Navigator.of(dialog).pop(false),
@@ -97,9 +103,12 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
               ),
               FilledButton(
                 onPressed: () => Navigator.of(dialog).pop(true),
-                child: Text(
-                  saveBoth ? 'Save separate workout' : 'Replace local changes',
-                ),
+                child: Text(switch (choice) {
+                  WorkoutResolutionChoice.keepLocalWithBackup =>
+                    'Keep local and save cloud copy',
+                  WorkoutResolutionChoice.saveBoth => 'Save separate workout',
+                  _ => 'Replace local changes',
+                }),
               ),
             ],
           ),
@@ -110,10 +119,15 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
             ModalRoute.of(context)?.isCurrent != true) {
           return;
         }
-        if (saveBoth) {
-          await repository.queueConfirmedSaveBoth(review);
-        } else {
-          await repository.queueConfirmedKeepRemote(review);
+        switch (choice) {
+          case WorkoutResolutionChoice.keepLocalWithBackup:
+            await repository.queueConfirmedStructuralKeepLocal(review);
+          case WorkoutResolutionChoice.saveBoth:
+            await repository.queueConfirmedSaveBoth(review);
+          case WorkoutResolutionChoice.keepRemote:
+            await repository.queueConfirmedKeepRemote(review);
+          case WorkoutResolutionChoice.keepLocal:
+            return;
         }
       } else {
         await repository.queueKeepLocal(review);
@@ -140,6 +154,9 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
   ) {
     final local = review.local;
     final cloud = review.cloud;
+    final structural = review.hasStructuralDifference;
+    final canReplaceStructure =
+        ref.watch(syncCoordinatorProvider)?.structuralWorkoutConnection != null;
     final localSets = _sets(local);
     final cloudSets = cloud == null ? <String, _SetEntry>{} : _sets(cloud);
     final changedIds = cloud == null
@@ -169,9 +186,17 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
                 Text('Last downloaded cloud version · ${cloud['status']}'),
                 Text(recordedCounts(cloud)),
                 const SizedBox(height: 12),
+                if (structural) ...[
+                  Text('Exercise order on this device', style: heading),
+                  Text(_exerciseOrder(local)),
+                  Text('Exercise order in the cloud', style: heading),
+                  Text(_exerciseOrder(cloud)),
+                  const SizedBox(height: 12),
+                ],
                 if (review.resolutionPending)
                   Text(switch (review.resolutionCommand) {
                     'keep_remote' => 'Keep remote is queued. The local workout will stay in place until the server confirms it.',
+                    'keep_local_with_backup' => 'Keep local is queued. The cloud copy will be available after the server confirms.',
                     'save_both' => 'Save both is queued. Your workout will stay in place until the server confirms the copy.',
                     _ => 'Keep local is queued. This workout will stay in conflict until the server confirms it.',
                   })
@@ -189,39 +214,46 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
                       runSpacing: 8,
                       children: [
                         FilledButton(
-                          onPressed: () => _resolve(
-                            context,
-                            ref,
-                            review,
-                            choice: WorkoutResolutionChoice.keepLocal,
-                          ),
+                          onPressed: structural && !canReplaceStructure
+                              ? null
+                              : () => _resolve(
+                                  context,
+                                  ref,
+                                  review,
+                                  choice: structural
+                                      ? WorkoutResolutionChoice
+                                            .keepLocalWithBackup
+                                      : WorkoutResolutionChoice.keepLocal,
+                                ),
                           child: const Text('Keep local version'),
                         ),
-                        OutlinedButton(
-                          onPressed: () => _resolve(
-                            context,
-                            ref,
-                            review,
-                            choice: WorkoutResolutionChoice.keepRemote,
+                        if (!structural || !canReplaceStructure)
+                          OutlinedButton(
+                            onPressed: () => _resolve(
+                              context,
+                              ref,
+                              review,
+                              choice: WorkoutResolutionChoice.keepRemote,
+                            ),
+                            child: const Text('Keep remote version'),
                           ),
-                          child: const Text('Keep remote version'),
-                        ),
-                        OutlinedButton(
-                          onPressed: () => _resolve(
-                            context,
-                            ref,
-                            review,
-                            choice: WorkoutResolutionChoice.saveBoth,
+                        if (!structural || !canReplaceStructure)
+                          OutlinedButton(
+                            onPressed: () => _resolve(
+                              context,
+                              ref,
+                              review,
+                              choice: WorkoutResolutionChoice.saveBoth,
+                            ),
+                            child: const Text('Save both versions'),
                           ),
-                          child: const Text('Save both versions'),
-                        ),
                       ],
                     ),
                 ],
                 const SizedBox(height: 12),
-                if (changedIds.isEmpty)
+                if (changedIds.isEmpty && !structural)
                   const Text('The displayed set values match.')
-                else
+                else if (changedIds.isNotEmpty)
                   Text('Set differences', style: heading),
               ],
             ],
@@ -281,3 +313,12 @@ String _setDetails(_SetEntry? entry) => entry == null
     ? 'Set unavailable in this version.'
     : '${entry.set['set_class']} · ${entry.set['set_purpose']}\n'
           '${exerciseConvention(entry.exercise)}\n${setSummary(entry.set)}';
+
+String _exerciseOrder(Json workout) {
+  final exercises = (workout['exercises'] as List).cast<Json>();
+  if (exercises.isEmpty) return 'No exercises';
+  return [
+    for (final exercise in exercises)
+      '${exercise['name']}${exercise['skipped'] == true ? ' (remaining sets skipped)' : ''}',
+  ].join('\n');
+}

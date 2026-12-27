@@ -293,6 +293,16 @@ cross-region latency/cost. This exception does not authorize Phase 1 or close th
 physical/provider qualification gates before evidence exists.
 
 
+## Structural workout conflict resolution
+
+When exercise structure differs, Keep local may replace the workout under its
+original identity after explicit owner confirmation. The reviewed server
+workout is retained as a separate workout in the same transaction. It has
+fresh child identities and retains its observations, original lifecycle and
+substitution lineage. Shared exercise and set identities retain their planned
+definitions. A stale revision or generation requires another review.
+Clients keep their pending branch until the server acknowledges the decision.
+
 ## Account training preference setup and conflicts
 
 New accounts must complete setup before training. Existing accounts can skip

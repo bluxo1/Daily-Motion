@@ -5,6 +5,7 @@ from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Respo
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
+from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
@@ -45,6 +46,17 @@ from daily_motion.routine_contracts import (
 )
 from daily_motion.sync import accept, bootstrap, me, pull, snapshot_page, validate_snapshot
 from daily_motion.training_preferences import read_preferences, write_preferences
+from daily_motion.workout_editing_contracts import (
+    EDIT_PAYLOADS,
+    BootstrapManifest5,
+    EditWorkoutOperation,
+    MeResponse5,
+    PullResponse5,
+    PushRequest5,
+    PushResponse5,
+    ReplaceWorkoutStructure,
+    SnapshotPage5,
+)
 from daily_motion.workout_resolution import resolve
 
 
@@ -108,14 +120,16 @@ def sync_openapi() -> dict[str, Any]:
         schema = get_openapi(title=app.title, version=app.version, routes=app.routes)
         components = schema["components"]["schemas"]
         # Describe command-specific payloads while keeping raw receipt/echo bytes.
-        for model in (
+        models: tuple[type[BaseModel], ...] = (
             CreateSession,
             RecordSet,
             EmptyPayload,
             OperationV2,
             PushRequestV2,
             PublishRoutineTemplate,
-        ):
+            *EDIT_PAYLOADS.values(),
+        )
+        for model in models:
             definition = model.model_json_schema(ref_template="#/components/schemas/{model}")
             components.update(definition.pop("$defs", {}))
             components[model.__name__] = definition
@@ -128,9 +142,9 @@ app.openapi = sync_openapi  # type: ignore[method-assign]
 
 @app.middleware("http")
 async def private_responses(request: Request, call_next: Any) -> Response:
-    expected = {"v3": "3", "v4": "4"}.get(request.url.path.split("/")[1], "1")
+    expected = {"v3": "3", "v4": "4", "v5": "5"}.get(request.url.path.split("/")[1], "1")
     if (
-        request.url.path.startswith(("/v1/", "/v3/", "/v4/"))
+        request.url.path.startswith(("/v1/", "/v3/", "/v4/", "/v5/"))
         and request.headers.get("X-DM-Contract", expected) != expected
     ):
         return Response(
@@ -262,3 +276,54 @@ def get_page3(owner: Owner, token: str, page: Annotated[int, Path(ge=0)]) -> dic
 @app.get("/v3/sync/bootstrap/validate", response_model=MeResponse3)
 def validate3(owner: Owner, token: str) -> dict[str, Any]:
     return validate_snapshot(owner, token, 3)
+
+
+@app.get("/v5/me", response_model=MeResponse5)
+def get_me5(owner: Owner) -> dict[str, Any]:
+    return me(owner, 5)
+
+
+@app.post("/v5/sync/push", response_model=PushResponse5)
+def push5(request: PushRequest5, owner: Owner) -> dict[str, Any]:
+    if settings().environment not in {"development", "test"} and any(
+        isinstance(op, EditWorkoutOperation) for op in request.operations
+    ):
+        raise HTTPException(426, detail={"code": "upgrade_required"})
+    results = [accept(owner, op, 5) for op in request.operations]
+    context = me(owner, 5)
+    return {
+        key: context[key] for key in ["schema_version", "owner_id", "generation", "erasure_epoch"]
+    } | {"results": results}
+
+
+@app.get("/v5/sync/pull", response_model=PullResponse5)
+def get_pull5(
+    owner: Owner, cursor: str | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 100
+) -> dict[str, Any]:
+    return pull(owner, cursor, limit, 5)
+
+
+@app.post("/v5/sync/bootstrap", response_model=BootstrapManifest5)
+def post_bootstrap5(request: BootstrapRequest, owner: Owner) -> dict[str, Any]:
+    return bootstrap(owner, request.installation_id, 5)
+
+
+@app.get(
+    "/v5/sync/bootstrap/pages/{page}",
+    response_model=SnapshotPage5,
+    response_model_exclude_unset=True,
+)
+def get_page5(owner: Owner, token: str, page: Annotated[int, Path(ge=0)]) -> dict[str, Any]:
+    return snapshot_page(owner, token, page, 5)
+
+
+@app.get("/v5/sync/bootstrap/validate", response_model=MeResponse5)
+def validate5(owner: Owner, token: str) -> dict[str, Any]:
+    return validate_snapshot(owner, token, 5)
+
+
+@app.post("/v5/sync/workout-resolution", response_model=WorkoutResolutionResult)
+def replace_workout_structure(request: ReplaceWorkoutStructure, owner: Owner) -> dict[str, Any]:
+    if settings().environment not in {"development", "test"}:
+        raise HTTPException(426, detail={"code": "upgrade_required"})
+    return resolve(owner, request)

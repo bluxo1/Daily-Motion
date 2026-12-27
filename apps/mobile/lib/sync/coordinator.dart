@@ -107,6 +107,14 @@ class SyncCoordinator {
     return null;
   }
 
+  StructuralWorkoutTransport? get structuralWorkoutConnection {
+    final candidate = connection;
+    if (candidate case final StructuralWorkoutTransport channel) {
+      return channel.structuralWorkoutSyncEnabled ? channel : null;
+    }
+    return null;
+  }
+
   SyncCoordinator(
     this.repository,
     this.transport, {
@@ -220,9 +228,16 @@ class SyncCoordinator {
       _cycle = await transport.beginCycle();
       if (!_canTransfer) return;
       final routineChannel = routineConnection;
+      final structuralChannel = structuralWorkoutConnection;
+      final mixed = routineChannel != null || structuralChannel != null;
       // A validated context-only view for common lifecycle fields. Requests,
       // receipts and staged snapshots retain their original contract and bytes.
-      final identity = routineChannel == null
+      final identity = structuralChannel != null
+          ? MeResponseDto.fromJson({
+              ...(await structuralChannel.workoutMe()).json,
+              'schema_version': 1,
+            })
+          : routineChannel == null
           ? await connection.me()
           : MeResponseDto.fromJson({
               ...(await routineChannel.routineMe()).json,
@@ -242,25 +257,38 @@ class SyncCoordinator {
           meta['generation'] != identity.generation ||
           meta['erasure_epoch'] != identity.erasureEpoch ||
           (meta['position'] as int) < identity.minimumPosition) {
-        if (routineChannel == null) {
-          await _bootstrap();
-        } else {
-          await _bootstrapRoutines(routineChannel);
-        }
+        await _bootstrapActive();
       }
       if (!_canTransfer) return;
       // Install all available remote state before preparing queued uploads.
       if (!await _pull()) return;
       final resolutionChannel = connection;
-      if (resolutionChannel is WorkoutResolutionTransport) {
+      if (resolutionChannel is WorkoutResolutionTransport ||
+          structuralChannel != null) {
         var accepted = false;
         for (final body in await repository.pendingWorkoutResolutions()) {
           if (!_canTransfer) return;
+          final command = (jsonDecode(body) as Json)['command'];
+          final structural = command == 'keep_local_with_backup';
+          if (structural
+              ? structuralChannel == null
+              : resolutionChannel is! WorkoutResolutionTransport) {
+            continue;
+          }
           final Json response;
           try {
-            response = await (resolutionChannel as WorkoutResolutionTransport)
-                .resolveWorkout(body);
+            response = structural
+                ? await structuralChannel!.resolveWorkoutStructure(body)
+                : await (resolutionChannel as WorkoutResolutionTransport)
+                      .resolveWorkout(body);
           } on SyncFailure catch (error) {
+            // A legacy frozen resolution cannot be restamped for contract 5.
+            // Preserve it while independent structural commands can proceed.
+            if (!structural &&
+                structuralChannel != null &&
+                error.code == 'upgrade_required') {
+              continue;
+            }
             if (!const {
               'body_too_large',
               'command_capacity',
@@ -275,18 +303,22 @@ class SyncCoordinator {
             continue;
           }
           if (!_canTransfer) return;
-          final needsSnapshot =
-              (jsonDecode(body) as Json)['command'] != 'keep_local';
+          final needsSnapshot = command != 'keep_local';
           if (needsSnapshot &&
               ['accepted', 'duplicate'].contains(response['status'])) {
             // The accepted snapshot supplies the authoritative projection.
             // Installing its shadow preserves the conflicted working branch
             // until the acknowledgement transaction can replace it.
-            if (routineChannel == null) {
-              await _bootstrap();
-            } else {
-              await _bootstrapRoutines(routineChannel);
+            if (structural) {
+              await _bootstrapWorkoutEdits(
+                structuralChannel!,
+                resolutionBody: body,
+                result: response,
+              );
+              if (!_canTransfer) return;
+              continue;
             }
+            await _bootstrapActive();
             if (!_canTransfer) return;
           }
           final applied = await repository.acknowledgeWorkoutResolution(
@@ -298,11 +330,7 @@ class SyncCoordinator {
         }
         if (accepted) {
           if (!_canTransfer) return;
-          if (routineChannel == null) {
-            await _bootstrap();
-          } else {
-            await _bootstrapRoutines(routineChannel);
-          }
+          await _bootstrapActive();
           if (!await _pull()) return;
         }
       }
@@ -321,10 +349,14 @@ class SyncCoordinator {
         }
         final batch = packFrozenHeads(
           heads,
-          schemaVersion: routineChannel == null ? 1 : 3,
+          schemaVersion: structuralChannel != null
+              ? 5
+              : mixed
+              ? 3
+              : 1,
         );
         for (final mutation in batch.oversized) {
-          if (routineChannel == null) {
+          if (!mixed) {
             await repository.markOversized(mutation);
           } else {
             await repository.markMixedOversized(mutation);
@@ -332,13 +364,19 @@ class SyncCoordinator {
         }
         if (batch.operations.isEmpty) break;
         if (!_canTransfer) return;
-        if (routineChannel == null) {
+        if (!mixed) {
           await repository.markAttempts(batch.mutations);
         } else {
           await repository.markMixedAttempts(batch.mutations);
         }
         if (!_canTransfer) return;
-        if (routineChannel == null) {
+        if (structuralChannel != null) {
+          final response = await structuralChannel.pushWorkoutEdits(batch.body);
+          await repository.installWorkoutEditAcknowledgements(
+            response,
+            batch.mutations,
+          );
+        } else if (routineChannel == null) {
           final response = await connection.push(batch.body);
           await repository.installAcknowledgements(response, batch.mutations);
         } else {
@@ -490,8 +528,17 @@ class SyncCoordinator {
       final meta = await repository.syncMetadata();
       final cursor = meta['cursor'] as String?;
       if (!_canTransfer) return false;
+      final structuralChannel = structuralWorkoutConnection;
       final routineChannel = routineConnection;
-      if (routineChannel == null) {
+      if (structuralChannel != null) {
+        final result = await structuralChannel.pullWorkoutEdits(cursor);
+        await repository.installWorkoutEditPull(
+          result,
+          requestedCursor: cursor,
+        );
+        if (result.changes.isNotEmpty) await _notifyInstalled();
+        if (!result.hasMore) return _canTransfer;
+      } else if (routineChannel == null) {
         final result = await connection.pull(cursor);
         await repository.installPull(result, requestedCursor: cursor);
         if (result.changes.isNotEmpty) await _notifyInstalled();
@@ -512,6 +559,55 @@ class SyncCoordinator {
       }
     }
     return false;
+  }
+
+  Future<void> _bootstrapActive() {
+    final structural = structuralWorkoutConnection;
+    final routines = routineConnection;
+    if (structural != null) return _bootstrapWorkoutEdits(structural);
+    return routines == null ? _bootstrap() : _bootstrapRoutines(routines);
+  }
+
+  Future<void> _bootstrapWorkoutEdits(
+    StructuralWorkoutTransport channel, {
+    String? resolutionBody,
+    Json? result,
+  }) async {
+    var manifest = await repository.stagedWorkoutEditBootstrap();
+    if (manifest != null &&
+        (resolutionBody != null ||
+            !DateTime.parse(manifest.expiresAt).isAfter(now().toUtc()))) {
+      // An accepted decision makes previously staged projections obsolete.
+      await repository.discardBootstrap();
+      manifest = null;
+    }
+    if (manifest == null) {
+      final meta = await repository.syncMetadata();
+      if (!_canTransfer) return;
+      manifest = await channel.bootstrapWorkoutEdits(
+        meta['installation_id'] as String,
+      );
+      await repository.stageWorkoutEditBootstrap(manifest);
+    }
+    final downloaded = await repository.stagedPageIndices();
+    for (var index = 0; index < manifest.pageCount; index++) {
+      if (!_canTransfer) return;
+      if (!downloaded.contains(index)) {
+        await repository.stageWorkoutEditPage(
+          index,
+          await channel.workoutEditPage(manifest.token, index),
+        );
+      }
+    }
+    if (!_canTransfer) return;
+    final context = await channel.validateWorkoutEditSnapshot(manifest.token);
+    if (!_canTransfer) return;
+    await repository.activateWorkoutEditBootstrap(
+      context,
+      resolutionBody: resolutionBody,
+      result: result,
+    );
+    await _notifyInstalled();
   }
 
   Future<void> _bootstrap() async {

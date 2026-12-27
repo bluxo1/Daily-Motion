@@ -1,5 +1,13 @@
 part of 'workout_repository.dart';
 
+String _syncSchema(String schema, int contract) =>
+    contract == 1 ? schema : '$schema$contract';
+
+String _workoutOperationSchema(Json operation) =>
+    isWorkoutEditCommand(operation['command'])
+    ? 'EditWorkoutOperation'
+    : 'Operation';
+
 /// All synchronization installations use the same SQLite connection and short
 /// transactions as local commands. No transaction spans a network request.
 extension SynchronizationRepository on WorkoutRepository {
@@ -102,7 +110,9 @@ extension SynchronizationRepository on WorkoutRepository {
       final frozen = row.read<String>('frozen_body');
       final operation = jsonDecode(frozen) as Json;
       validateTransport(
-        operation['schema_version'] == 2 ? 'OperationV2' : 'Operation',
+        operation['schema_version'] == 2
+            ? 'OperationV2'
+            : _workoutOperationSchema(operation),
         operation,
       );
       validateEnvelope(_withoutRecoveryFields(operation));
@@ -142,7 +152,8 @@ extension SynchronizationRepository on WorkoutRepository {
   });
 
   void _ownerContext(Json response, {int contract = 1}) {
-    if (![1, 3].contains(contract) || response['schema_version'] != contract) {
+    if (![1, 3, 5].contains(contract) ||
+        response['schema_version'] != contract) {
       throw const ContractViolation('upgrade_required');
     }
     if (response['owner_id'] != ownerId) {
@@ -160,16 +171,18 @@ extension SynchronizationRepository on WorkoutRepository {
     List<String> sent,
   ) => _installAcknowledgements(response.json, sent, 3);
 
+  Future<void> installWorkoutEditAcknowledgements(
+    PushResponse5Dto response,
+    List<String> sent,
+  ) => _installAcknowledgements(response.json, sent, 5);
+
   Future<void> _installAcknowledgements(
     Json response,
     List<String> sent,
     int contract,
   ) => db.transaction(() async {
     await _guard();
-    validateTransport(
-      contract == 3 ? 'PushResponse3' : 'PushResponse',
-      response,
-    );
+    validateTransport(_syncSchema('PushResponse', contract), response);
     _ownerContext(response, contract: contract);
     final metadata = await syncMetadata();
     if (metadata['generation'] != null &&
@@ -186,11 +199,11 @@ extension SynchronizationRepository on WorkoutRepository {
       throw const ContractViolation();
     }
     for (final result in results) {
-      if (contract == 3 &&
+      if (contract != 1 &&
           await _isRoutineMutation(result['mutation_id'] as String)) {
         await _installRoutineAck(result);
       } else {
-        await _installAck(result, routineAware: contract == 3);
+        await _installAck(result, routineAware: contract != 1);
       }
     }
   });
@@ -378,120 +391,128 @@ extension SynchronizationRepository on WorkoutRepository {
     required String? requestedCursor,
   }) => _installPull(page.json, requestedCursor, 3);
 
-  Future<void> _installPull(
-    Json page,
-    String? requestedCursor,
-    int contract,
-  ) => db.transaction(() async {
-    await _guard();
-    await _requireLegacySync();
-    validateTransport(contract == 3 ? 'PullResponse3' : 'PullResponse', page);
-    _ownerContext(page, contract: contract);
-    final meta = await syncMetadata();
-    if (meta['cursor'] != requestedCursor) {
-      throw const ContractViolation('stale_page');
-    }
-    if (meta['generation'] != null &&
-        meta['generation'] != page['generation']) {
-      throw const ContractViolation('bootstrap_required');
-    }
-    if (meta['erasure_epoch'] != page['erasure_epoch']) {
-      throw const ContractViolation('bootstrap_required');
-    }
-    var position = meta['position'] as int;
-    for (final change in (page['changes'] as List).cast<Json>()) {
-      final next = change['position'] as int;
-      if (next <= position) throw const ContractViolation('non_monotonic_page');
-      if (next != position + 1) {
-        throw const ContractViolation('bootstrap_required');
-      }
-      if (change['redacted'] == true) {
-        await _eraseRemote(
-          change['aggregate_id'] as String,
-          (change['retired_ids'] as List).cast<String>(),
-          routineAware: contract == 3,
-        );
-      } else {
-        final op = change['operation'] as Json;
-        if (contract == 3 && op['aggregate_type'] == 'routine') {
-          await _installRoutineEcho(op, change['revision'] as int);
-        } else {
-          validateTransport('Operation', op);
-          final id = op['aggregate_id'] as String;
-          final revision = change['revision'] as int;
-          if (revision != op['expected_revision'] + 1) {
-            throw const ContractViolation();
-          }
-          final retired = await db
-              .customSelect(
-                'SELECT id FROM retired_ids WHERE id=?',
-                variables: [Variable(id)],
-              )
-              .getSingleOrNull();
-          if (retired == null) {
-            final own = await db
-                .customSelect(
-                  'SELECT frozen_body FROM outbox WHERE mutation_id=?',
-                  variables: [Variable(op['mutation_id'] as String)],
-                )
-                .getSingleOrNull();
-            if (own != null) {
-              if (own.readNullable<String>('frozen_body') !=
-                  canonicalJson(op)) {
-                throw const ContractViolation('mutation_digest_mismatch');
-              }
-              await _installAck({
-                'mutation_id': op['mutation_id'],
-                'aggregate_id': id,
-                'status': 'accepted',
-                'accepted_revision': revision,
-              }, routineAware: contract == 3);
-            }
-            final shadow = await db
-                .customSelect(
-                  'SELECT * FROM shadows WHERE session_id=?',
-                  variables: [Variable(id)],
-                )
-                .getSingleOrNull();
-            if (shadow == null || shadow.read<int>('revision') < revision) {
-              if ((shadow?.read<int>('revision') ?? 0) !=
-                  op['expected_revision']) {
-                throw const ContractViolation('bootstrap_required');
-              }
-              final before = shadow?.readNullable<String>('projection');
-              final projection = applyRemoteOperation(
-                before == null ? null : jsonDecode(before) as Json,
-                op,
-                transportSchemas,
-                revision: revision,
-              );
-              if (projection == null) {
-                await _eraseRemote(id, [], routineAware: contract == 3);
-              } else {
-                await _installConnectedRemote(
-                  projection,
-                  external: own == null,
-                  routineAware: contract == 3,
-                );
-              }
-            }
-          }
+  Future<void> installWorkoutEditPull(
+    PullResponse5Dto page, {
+    required String? requestedCursor,
+  }) => _installPull(page.json, requestedCursor, 5);
+
+  Future<void> _installPull(Json page, String? requestedCursor, int contract) =>
+      db.transaction(() async {
+        await _guard();
+        await _requireLegacySync();
+        validateTransport(_syncSchema('PullResponse', contract), page);
+        _ownerContext(page, contract: contract);
+        final meta = await syncMetadata();
+        if (meta['cursor'] != requestedCursor) {
+          throw const ContractViolation('stale_page');
         }
-      }
-      position = next;
-    }
-    if (page['next_position'] != position ||
-        page['has_more'] && (page['changes'] as List).isEmpty) {
-      throw const ContractViolation();
-    }
-    await db.customStatement('UPDATE local_identity SET cursor=?', [
-      page['next_cursor'],
-    ]);
-    await db.customStatement(
-      'UPDATE sync_metadata SET generation=?,position=?,erasure_epoch=?',
-      [page['generation'], position, page['erasure_epoch']],
-    );
-  });
+        if (meta['generation'] != null &&
+            meta['generation'] != page['generation']) {
+          throw const ContractViolation('bootstrap_required');
+        }
+        if (meta['erasure_epoch'] != page['erasure_epoch']) {
+          throw const ContractViolation('bootstrap_required');
+        }
+        var position = meta['position'] as int;
+        for (final change in (page['changes'] as List).cast<Json>()) {
+          final next = change['position'] as int;
+          if (next <= position) {
+            throw const ContractViolation('non_monotonic_page');
+          }
+          if (next != position + 1) {
+            throw const ContractViolation('bootstrap_required');
+          }
+          if (change['redacted'] == true) {
+            await _eraseRemote(
+              change['aggregate_id'] as String,
+              (change['retired_ids'] as List).cast<String>(),
+              routineAware: contract != 1,
+            );
+          } else {
+            final op = change['operation'] as Json;
+            if (contract != 1 && op['aggregate_type'] == 'routine') {
+              await _installRoutineEcho(op, change['revision'] as int);
+            } else {
+              validateTransport(
+                contract == 5 ? _workoutOperationSchema(op) : 'Operation',
+                op,
+              );
+              final id = op['aggregate_id'] as String;
+              final revision = change['revision'] as int;
+              if (revision != op['expected_revision'] + 1) {
+                throw const ContractViolation();
+              }
+              final retired = await db
+                  .customSelect(
+                    'SELECT id FROM retired_ids WHERE id=?',
+                    variables: [Variable(id)],
+                  )
+                  .getSingleOrNull();
+              if (retired == null) {
+                final own = await db
+                    .customSelect(
+                      'SELECT frozen_body FROM outbox WHERE mutation_id=?',
+                      variables: [Variable(op['mutation_id'] as String)],
+                    )
+                    .getSingleOrNull();
+                if (own != null) {
+                  if (own.readNullable<String>('frozen_body') !=
+                      canonicalJson(op)) {
+                    throw const ContractViolation('mutation_digest_mismatch');
+                  }
+                  await _installAck({
+                    'mutation_id': op['mutation_id'],
+                    'aggregate_id': id,
+                    'status': 'accepted',
+                    'accepted_revision': revision,
+                  }, routineAware: contract != 1);
+                }
+                final shadow = await db
+                    .customSelect(
+                      'SELECT * FROM shadows WHERE session_id=?',
+                      variables: [Variable(id)],
+                    )
+                    .getSingleOrNull();
+                if (shadow == null || shadow.read<int>('revision') < revision) {
+                  if ((shadow?.read<int>('revision') ?? 0) !=
+                      op['expected_revision']) {
+                    throw const ContractViolation('bootstrap_required');
+                  }
+                  final before = shadow?.readNullable<String>('projection');
+                  final projection = applyRemoteOperation(
+                    before == null ? null : jsonDecode(before) as Json,
+                    op,
+                    transportSchemas,
+                    revision: revision,
+                  );
+                  if (projection == null) {
+                    await _eraseRemote(id, [], routineAware: contract != 1);
+                  } else {
+                    await _installConnectedRemote(
+                      projection,
+                      external: own == null,
+                      routineAware: contract != 1,
+                      structural: contract == 5,
+                    );
+                  }
+                }
+              }
+            }
+          }
+          position = next;
+        }
+        if (page['next_position'] != position ||
+            page['has_more'] && (page['changes'] as List).isEmpty) {
+          throw const ContractViolation();
+        }
+        await db.customStatement('UPDATE local_identity SET cursor=?', [
+          page['next_cursor'],
+        ]);
+        await db.customStatement(
+          'UPDATE sync_metadata SET generation=?,position=?,erasure_epoch=?',
+          [page['generation'], position, page['erasure_epoch']],
+        );
+      });
 
   Future<void> _installConnectedRemote(
     Json projection, {
@@ -499,11 +520,13 @@ extension SynchronizationRepository on WorkoutRepository {
     bool generationChanged = false,
     bool routineAware = false,
     bool refreshEqualRevision = false,
+    bool structural = false,
   }) async {
-    validateTransport('RootProjection', projection);
+    final schema = structural ? 'RootProjection5' : 'RootProjection';
+    validateTransport(schema, projection);
     projection = contractDefaults(
       projection,
-      transportSchemas['RootProjection'] as Json,
+      transportSchemas[schema] as Json,
       transportSchemas,
     ) as Json;
     final unique = <String>{projection['aggregate_id'] as String};
@@ -652,8 +675,11 @@ extension SynchronizationRepository on WorkoutRepository {
     final restoredBranch =
         generationChanged &&
         shadow != null &&
-        _recoveryProjection(shadow.readNullable<String>('projection')) !=
-            _recoveryProjection(canonicalJson(projection));
+        _recoveryProjection(
+              shadow.readNullable<String>('projection'),
+              schema: schema,
+            ) !=
+            _recoveryProjection(canonicalJson(projection), schema: schema);
     final shadowRevision = shadow?.read<int>('revision');
     if (shadowRevision != null &&
         shadowRevision >= projection['revision'] &&
@@ -690,7 +716,33 @@ extension SynchronizationRepository on WorkoutRepository {
         if (generationChanged) await _pauseRestoredBranch(id);
       }
     } else {
+      if (structural && previous != null) {
+        await _removeAbsentWorkoutChildren(previous, projection);
+      }
       await _write(projection, (previous?['local_seq'] as int? ?? 0) + 1);
+    }
+  }
+
+  Future<void> _removeAbsentWorkoutChildren(Json previous, Json next) async {
+    final exercises = {
+      for (final exercise in (next['exercises'] as List).cast<Json>())
+        exercise['session_exercise_id'],
+    };
+    final sets = {for (final item in allSets(next)) item['set_id']};
+    for (final item in allSets(previous)) {
+      if (!sets.contains(item['set_id'])) {
+        await db.customStatement('DELETE FROM workout_sets WHERE id=?', [
+          item['set_id'],
+        ]);
+      }
+    }
+    for (final exercise in (previous['exercises'] as List).cast<Json>()) {
+      final identifier = exercise['session_exercise_id'];
+      if (!exercises.contains(identifier)) {
+        await db.customStatement('DELETE FROM exercises WHERE id=?', [
+          identifier,
+        ]);
+      }
     }
   }
 
@@ -707,11 +759,14 @@ extension SynchronizationRepository on WorkoutRepository {
     );
   }
 
-  String _recoveryProjection(String? encoded) {
+  String _recoveryProjection(
+    String? encoded, {
+    String schema = 'RootProjection',
+  }) {
     if (encoded == null) return canonicalJson(null);
     final normalized = contractDefaults(
       jsonDecode(encoded),
-      transportSchemas['RootProjection'] as Json,
+      transportSchemas[schema] as Json,
       transportSchemas,
     ) as Json;
     for (final item in allSets(normalized)) {
@@ -729,7 +784,7 @@ extension SynchronizationRepository on WorkoutRepository {
         .getSingleOrNull();
     if (row == null) return null;
     final raw = jsonDecode(row.read<String>('manifest')) as Json;
-    if (![1, 3].contains(raw['schema_version'])) {
+    if (![1, 3, 5].contains(raw['schema_version'])) {
       throw const ContractViolation('upgrade_required');
     }
     if (raw['schema_version'] != contract) {
@@ -741,10 +796,7 @@ extension SynchronizationRepository on WorkoutRepository {
   });
 
   BootstrapManifestDto _manifestView(Json raw, int contract) {
-    validateTransport(
-      contract == 3 ? 'BootstrapManifest3' : 'BootstrapManifest',
-      raw,
-    );
+    validateTransport(_syncSchema('BootstrapManifest', contract), raw);
     _ownerContext(raw, contract: contract);
     // Context-only view of identical common fields. Stored manifest/pages and
     // all frozen operations retain their exact original version and content.
@@ -761,6 +813,11 @@ extension SynchronizationRepository on WorkoutRepository {
     return raw == null ? null : BootstrapManifest3Dto.fromJson(raw);
   }
 
+  Future<BootstrapManifest5Dto?> stagedWorkoutEditBootstrap() async {
+    final raw = await _stagedManifest(5);
+    return raw == null ? null : BootstrapManifest5Dto.fromJson(raw);
+  }
+
   Future<void> discardBootstrap() => db.transaction(() async {
     await _guard();
     await db.customStatement('DELETE FROM bootstrap_pages');
@@ -771,6 +828,9 @@ extension SynchronizationRepository on WorkoutRepository {
       _stageBootstrap(manifest.json, 1);
   Future<void> stageRoutineBootstrap(BootstrapManifest3Dto manifest) =>
       _stageBootstrap(manifest.json, 3);
+
+  Future<void> stageWorkoutEditBootstrap(BootstrapManifest5Dto manifest) =>
+      _stageBootstrap(manifest.json, 5);
 
   Future<void> _stageBootstrap(Json raw, int contract) =>
       db.transaction(() async {
@@ -803,45 +863,58 @@ extension SynchronizationRepository on WorkoutRepository {
   Future<void> stageRoutineBootstrapPage(int index, SnapshotPage3Dto page) =>
       _stageBootstrapPage(index, page.json, 3);
 
-  Future<void> _stageBootstrapPage(
-    int index,
-    Json raw,
-    int contract,
-  ) => db.transaction(() async {
-    await _guard();
-    await _requireLegacySync();
-    validateTransport(contract == 3 ? 'SnapshotPage3' : 'SnapshotPage', raw);
-    final staged = await _stagedManifest(contract);
-    final manifest = staged == null ? null : _manifestView(staged, contract);
-    if (manifest == null || index < 0 || index >= manifest.pageCount) {
-      throw const ContractViolation();
-    }
-    final bytes = utf8.encode(canonicalJson(raw));
-    if (bytes.length > transportPageLimit ||
-        sha256.convert(bytes).toString() != manifest.checksums[index]) {
-      throw const ContractViolation('snapshot_checksum');
-    }
-    final otherBytes =
-        (await db
-                .customSelect(
-                  'SELECT coalesce(sum(length(CAST(body AS BLOB))),0) AS size FROM bootstrap_pages WHERE page_index != ?',
-                  variables: [Variable(index)],
-                )
-                .getSingle())
-            .read<int>('size');
-    if (otherBytes + bytes.length > transportSnapshotLimit) {
-      throw const ContractViolation('snapshot_capacity');
-    }
-    await db.customStatement(
-      'INSERT INTO bootstrap_pages(page_index,body) VALUES(?,?) ON CONFLICT(page_index) DO UPDATE SET body=excluded.body',
-      [index, canonicalJson(raw)],
-    );
-  });
+  Future<void> stageWorkoutEditPage(int index, SnapshotPage5Dto page) =>
+      _stageBootstrapPage(index, page.json, 5);
+
+  Future<void> _stageBootstrapPage(int index, Json raw, int contract) =>
+      db.transaction(() async {
+        await _guard();
+        await _requireLegacySync();
+        validateTransport(_syncSchema('SnapshotPage', contract), raw);
+        final staged = await _stagedManifest(contract);
+        final manifest = staged == null
+            ? null
+            : _manifestView(staged, contract);
+        if (manifest == null || index < 0 || index >= manifest.pageCount) {
+          throw const ContractViolation();
+        }
+        final bytes = utf8.encode(canonicalJson(raw));
+        if (bytes.length > transportPageLimit ||
+            sha256.convert(bytes).toString() != manifest.checksums[index]) {
+          throw const ContractViolation('snapshot_checksum');
+        }
+        final otherBytes =
+            (await db
+                    .customSelect(
+                      'SELECT coalesce(sum(length(CAST(body AS BLOB))),0) AS size FROM bootstrap_pages WHERE page_index != ?',
+                      variables: [Variable(index)],
+                    )
+                    .getSingle())
+                .read<int>('size');
+        if (otherBytes + bytes.length > transportSnapshotLimit) {
+          throw const ContractViolation('snapshot_capacity');
+        }
+        await db.customStatement(
+          'INSERT INTO bootstrap_pages(page_index,body) VALUES(?,?) ON CONFLICT(page_index) DO UPDATE SET body=excluded.body',
+          [index, canonicalJson(raw)],
+        );
+      });
 
   Future<void> activateBootstrap(MeResponseDto current) =>
       _activateBootstrap(current.json, 1);
   Future<void> activateRoutineBootstrap(MeResponse3Dto current) =>
       _activateBootstrap(current.json, 3);
+
+  Future<void> activateWorkoutEditBootstrap(
+    MeResponse5Dto current, {
+    String? resolutionBody,
+    Json? result,
+  }) => db.transaction(() async {
+    await _activateBootstrap(current.json, 5);
+    if (resolutionBody != null) {
+      await acknowledgeWorkoutResolution(resolutionBody, result!);
+    }
+  });
 
   Future<void> _activateBootstrap(
     Json rawCurrent,
@@ -849,7 +922,7 @@ extension SynchronizationRepository on WorkoutRepository {
   ) => db.transaction(() async {
     await _guard();
     await _requireLegacySync();
-    validateTransport(contract == 3 ? 'MeResponse3' : 'MeResponse', rawCurrent);
+    validateTransport(_syncSchema('MeResponse', contract), rawCurrent);
     _ownerContext(rawCurrent, contract: contract);
     final current = MeResponseDto.fromJson({
       ...rawCurrent,
@@ -872,7 +945,7 @@ extension SynchronizationRepository on WorkoutRepository {
         !DateTime.parse(manifest.expiresAt).isAfter(now().toUtc())) {
       throw const ContractViolation('snapshot_expired');
     }
-    if (contract == 3 &&
+    if (contract != 1 &&
         !generationChanged &&
         manifest.position < (meta['position'] as int)) {
       // A completed newer pull has already installed authoritative state. A
@@ -892,14 +965,14 @@ extension SynchronizationRepository on WorkoutRepository {
     for (var i = 0; i < rows.length; i++) {
       if (rows[i].read<int>('page_index') != i) throw const ContractViolation();
       final page = jsonDecode(rows[i].read<String>('body')) as Json;
-      validateTransport(contract == 3 ? 'SnapshotPage3' : 'SnapshotPage', page);
+      validateTransport(_syncSchema('SnapshotPage', contract), page);
       final bytes = utf8.encode(canonicalJson(page));
       if (sha256.convert(bytes).toString() != manifest.checksums[i]) {
         throw const ContractViolation('snapshot_checksum');
       }
       size += bytes.length;
       roots.addAll((page['roots'] as List).cast<Json>());
-      if (contract == 3) {
+      if (contract != 1) {
         routineFragments.addAll((page['routines'] as List).cast<Json>());
       }
       retired.addAll((page['retired_ids'] as List).cast<String>());
@@ -938,7 +1011,7 @@ extension SynchronizationRepository on WorkoutRepository {
         }
       }
     }
-    if (contract == 3) await _guardWorkoutRoutineIdentities(retired);
+    if (contract != 1) await _guardWorkoutRoutineIdentities(retired);
     // Find a local root even when the server retires one of its child identities.
     for (final row in await db.customSelect('SELECT id FROM sessions').get()) {
       final id = row.read<String>('id');
@@ -950,7 +1023,7 @@ extension SynchronizationRepository on WorkoutRepository {
         for (final s in allSets(state)) s['set_id'] as String,
       };
       if (ids.any(retired.contains)) {
-        await _eraseRemote(id, retired.toList(), routineAware: contract == 3);
+        await _eraseRemote(id, retired.toList(), routineAware: contract != 1);
       }
     }
     for (final id in retired) {
@@ -977,8 +1050,9 @@ extension SynchronizationRepository on WorkoutRepository {
         root,
         external: true,
         generationChanged: generationChanged,
-        routineAware: contract == 3,
+        routineAware: contract != 1,
         refreshEqualRevision: pendingCopies.contains(root['aggregate_id']),
+        structural: contract == 5,
       );
     }
     for (final row
@@ -1002,7 +1076,7 @@ extension SynchronizationRepository on WorkoutRepository {
       }
       await db.customStatement('DELETE FROM shadows WHERE session_id=?', [id]);
     }
-    if (contract == 3) {
+    if (contract != 1) {
       for (final root in routineRoots) {
         await _installRoutineShadow(root, generationChanged: generationChanged);
       }

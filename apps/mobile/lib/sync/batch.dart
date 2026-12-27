@@ -22,7 +22,7 @@ class PackedBatch {
 /// Envelopes remain byte-identical. Skip heads that cannot fit this request,
 /// allowing smaller independent roots to proceed, without truncating any head.
 PackedBatch packFrozenHeads(Iterable<String> heads, {int schemaVersion = 1}) {
-  if (![1, 3].contains(schemaVersion)) {
+  if (![1, 3, 5].contains(schemaVersion)) {
     throw const ContractViolation('upgrade_required');
   }
   final bodies = <String>[];
@@ -47,7 +47,7 @@ PackedBatch packFrozenHeads(Iterable<String> heads, {int schemaVersion = 1}) {
       continue;
     }
     roots.add(root);
-    if (schemaVersion == 3 && mutations.contains(mutation)) {
+    if (schemaVersion != 1 && mutations.contains(mutation)) {
       throw const ContractViolation('identity_collision');
     }
     bodies.add(body);

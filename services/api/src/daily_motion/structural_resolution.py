@@ -1,0 +1,193 @@
+"""Validate and install a confirmed structural resolution without dropping either branch."""
+
+from copy import deepcopy
+from typing import Any
+from uuid import UUID, uuid4
+
+from sqlalchemy import delete
+from sqlalchemy.orm import Session
+
+from daily_motion.models import Exercise, Workout, WorkoutSet
+from daily_motion.sync import DomainError, require_unused_ids, validate_record_conventions
+from daily_motion.workout_editing_contracts import ReplaceWorkoutStructure, RootProjection5
+
+
+def _exercise_definition(exercise: dict[str, Any]) -> dict[str, Any]:
+    return {
+        key: value
+        for key, value in exercise.items()
+        if key not in {"sets", "skipped", "replaces_exercise_id", "substitution_reason"}
+    }
+
+
+def _prescription(item: dict[str, Any]) -> dict[str, Any]:
+    return {key: value for key, value in item.items() if key != "observation"}
+
+
+def _validate_structure(request: ReplaceWorkoutStructure, before: RootProjection5) -> set[UUID]:
+    local = request.local
+    if (
+        local.revision > request.expected_revision
+        or (local.status == "active") != (local.ended_at is None)
+        or (local.name, local.timezone, local.started_at)
+        != (before.name, before.timezone, before.started_at)
+    ):
+        raise DomainError("invalid_resolution_branch")
+    ids = {local.aggregate_id}
+    originals = {item.session_exercise_id: item for item in before.exercises}
+    original_sets = {
+        item.set_id: (exercise.session_exercise_id, item)
+        for exercise in before.exercises
+        for item in exercise.sets
+    }
+    exercises = {item.session_exercise_id: item for item in local.exercises}
+    replaces: dict[UUID, UUID] = {}
+    completion_order: set[int] = set()
+    attempted = False
+
+    for exercise in local.exercises:
+        identifier = exercise.session_exercise_id
+        if identifier in ids or identifier in original_sets:
+            raise DomainError("duplicate_id")
+        ids.add(identifier)
+        definition = _exercise_definition(exercise.model_dump(mode="json"))
+        original = originals.get(identifier)
+        if original is not None and (
+            _exercise_definition(original.model_dump(mode="json")) != definition
+            or original.replaces_exercise_id != exercise.replaces_exercise_id
+            or original.substitution_reason != exercise.substitution_reason
+            or [item.set_id for item in original.sets] != [item.set_id for item in exercise.sets]
+        ):
+            raise DomainError("invalid_resolution_branch")
+
+        parent = exercise.replaces_exercise_id
+        if (parent is None) != (exercise.substitution_reason is None):
+            raise DomainError("invalid_substitution_lineage")
+        if parent is not None:
+            if parent not in exercises or not exercises[parent].skipped:
+                raise DomainError("invalid_substitution_lineage")
+            replaces[identifier] = parent
+
+        for item in exercise.sets:
+            if item.set_id in ids or item.set_id in originals:
+                raise DomainError("duplicate_id")
+            ids.add(item.set_id)
+            previous = original_sets.get(item.set_id)
+            if previous is not None and (
+                previous[0] != identifier
+                or _prescription(previous[1].model_dump(mode="json"))
+                != _prescription(item.model_dump(mode="json"))
+            ):
+                raise DomainError("invalid_resolution_branch")
+            observed = item.observation
+            if observed is None:
+                continue
+            if (
+                observed.set_id != item.set_id
+                or observed.session_exercise_id != identifier
+                or observed.completion_seq in completion_order
+            ):
+                raise DomainError("invalid_resolution_branch")
+            validate_record_conventions(observed, definition)
+            completion_order.add(observed.completion_seq)
+            attempted |= (
+                observed.execution_status != "skipped" or observed.correction_reason is not None
+            )
+
+    if len(set(replaces.values())) != len(replaces):
+        raise DomainError("invalid_substitution_lineage")
+    for child in replaces:
+        seen: set[UUID] = set()
+        while child in replaces:
+            if child in seen:
+                raise DomainError("invalid_substitution_lineage")
+            seen.add(child)
+            child = replaces[child]
+
+    if completion_order != set(range(1, len(completion_order) + 1)) or (
+        local.status == "completed" and not attempted
+    ):
+        raise DomainError("invalid_resolution_branch")
+    return ids - {local.aggregate_id, *originals, *original_sets}
+
+
+def _write_children(db: Session, owner: UUID, workout_id: UUID, branch: dict[str, Any]) -> None:
+    for position, exercise in enumerate(branch["exercises"]):
+        exercise_id = UUID(exercise["session_exercise_id"])
+        db.add(
+            Exercise(
+                owner_id=owner,
+                id=exercise_id,
+                session_id=workout_id,
+                ordinal=position,
+                definition={
+                    key: value
+                    for key, value in exercise.items()
+                    if key != "sets" and value is not None
+                },
+            )
+        )
+        db.flush()
+        for ordinal, item in enumerate(exercise["sets"]):
+            db.add(
+                WorkoutSet(
+                    owner_id=owner,
+                    id=UUID(item["set_id"]),
+                    exercise_id=exercise_id,
+                    ordinal=ordinal,
+                    prescription=_prescription(item),
+                    observation=item["observation"],
+                )
+            )
+
+
+def install_structural_branch(
+    db: Session,
+    owner: UUID,
+    workout: Workout,
+    request: ReplaceWorkoutStructure,
+    before: dict[str, Any],
+) -> None:
+    new_ids = _validate_structure(request, RootProjection5.model_validate(before))
+    copied = deepcopy(before)
+    exercise_ids = {exercise["session_exercise_id"]: uuid4() for exercise in copied["exercises"]}
+    copy_ids = [request.copied_workout_id, *exercise_ids.values()]
+    for exercise in copied["exercises"]:
+        exercise_id = str(exercise_ids[exercise["session_exercise_id"]])
+        exercise["session_exercise_id"] = exercise_id
+        parent = exercise.get("replaces_exercise_id")
+        if parent is not None:
+            exercise["replaces_exercise_id"] = str(exercise_ids[parent])
+        for item in exercise["sets"]:
+            set_id = uuid4()
+            copy_ids.append(set_id)
+            item["set_id"] = str(set_id)
+            observation = item["observation"]
+            if observation is not None:
+                observation.update(session_exercise_id=exercise_id, set_id=str(set_id))
+
+    require_unused_ids(db, owner, [*new_ids, *copy_ids])
+    db.add(
+        Workout(
+            owner_id=owner,
+            id=request.copied_workout_id,
+            revision=1,
+            name=workout.name,
+            timezone=workout.timezone,
+            started_at=workout.started_at,
+            ended_at=workout.ended_at,
+            status=workout.status,
+        )
+    )
+    db.flush()
+    _write_children(db, owner, request.copied_workout_id, copied)
+
+    # Preserve historical observation revisions. Only the current exercise/set
+    # projection is replaced, under the same savepoint as the retained copy.
+    db.execute(
+        delete(Exercise).where(Exercise.owner_id == owner, Exercise.session_id == workout.id)
+    )
+    _write_children(db, owner, workout.id, request.local.model_dump(mode="json"))
+    workout.status = request.local.status
+    workout.ended_at = request.local.ended_at
+    workout.revision += 1

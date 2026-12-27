@@ -151,6 +151,10 @@ void main() {
         await local.queueConfirmedKeepRemote(review);
       case WorkoutResolutionChoice.saveBoth:
         await local.queueConfirmedSaveBoth(review);
+      case WorkoutResolutionChoice.keepLocalWithBackup:
+        throw UnsupportedError(
+          'Structural resolution uses the contract-5 harness.',
+        );
     }
     final request = (await local.pendingWorkoutResolutions()).single;
     await localSync.synchronize(force: true);
@@ -505,11 +509,18 @@ void main() {
     );
   }
 
-  for (final choice in WorkoutResolutionChoice.values) {
+  for (final choice in const [
+    WorkoutResolutionChoice.keepLocal,
+    WorkoutResolutionChoice.keepRemote,
+    WorkoutResolutionChoice.saveBoth,
+  ]) {
     final label = switch (choice) {
       WorkoutResolutionChoice.keepLocal => 'Keep local',
       WorkoutResolutionChoice.keepRemote => 'Keep remote',
       WorkoutResolutionChoice.saveBoth => 'Save both',
+      WorkoutResolutionChoice.keepLocalWithBackup => throw UnsupportedError(
+        'Contract 5',
+      ),
     };
     for (final generationChanged in [false, true]) {
       test(

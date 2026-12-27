@@ -175,8 +175,11 @@ Object? contractDefaults(Object? value, Json schema, Json definitions) {
 
 Json domainTransportOperation(Json operation, Json definitions) {
   final result = copyJson(operation);
+  final schema = isWorkoutEditCommand(operation['command'])
+      ? 'EditWorkoutOperation'
+      : 'Operation';
   final commandSchema =
-      ((definitions['Operation']
+      ((definitions[schema]
               as Json)['properties']['payload']['x-command-schemas']
           as Json)[operation['command']];
   if (commandSchema == null) throw const ContractViolation();

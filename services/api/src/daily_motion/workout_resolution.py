@@ -16,6 +16,7 @@ from daily_motion.contracts import (
     canonical_json,
 )
 from daily_motion.models import Change, Receipt, RetiredId, Workout, WorkoutSet
+from daily_motion.structural_resolution import install_structural_branch
 from daily_motion.sync import (
     DomainError,
     insert_workout,
@@ -25,6 +26,7 @@ from daily_motion.sync import (
     snapshot_contents,
     validate_record_conventions,
 )
+from daily_motion.workout_editing_contracts import ReplaceWorkoutStructure
 
 
 def _validate_branch(request: LocalBranchResolution, before: dict[str, Any]) -> dict[str, Any]:
@@ -115,14 +117,14 @@ def _save_copy(
     return branch
 
 
-def resolve(owner: UUID, request: WorkoutResolution) -> dict[str, Any]:
+def resolve(owner: UUID, request: WorkoutResolution | ReplaceWorkoutStructure) -> dict[str, Any]:
     encoded = canonical_json(request.model_dump(mode="json")).encode()
     if len(encoded) > COMMAND_LIMIT:
         raise HTTPException(413, detail={"code": "command_capacity"})
     digest = hashlib.sha256(encoded).hexdigest()
     root = (
         request.local.aggregate_id
-        if isinstance(request, LocalBranchResolution)
+        if isinstance(request, (LocalBranchResolution, ReplaceWorkoutStructure))
         else request.aggregate_id
     )
     mutation = request.mutation_id
@@ -132,7 +134,9 @@ def resolve(owner: UUID, request: WorkoutResolution) -> dict[str, Any]:
         return {**base, "status": "rejected", "error": {"code": code, "retryable": False}}
 
     with next_transaction(owner) as db:
-        state = owner_guard(db, owner, contract=3)
+        state = owner_guard(
+            db, owner, contract=5 if isinstance(request, ReplaceWorkoutStructure) else 3
+        )
         if state.generation != request.expected_generation:
             return rejected("generation_conflict")
         receipt = db.get(Receipt, (owner, mutation))
@@ -159,8 +163,19 @@ def resolve(owner: UUID, request: WorkoutResolution) -> dict[str, Any]:
             try:
                 with db.begin_nested():
                     event_root = root
-                    copied = {}
-                    if isinstance(request, SaveBothResolution):
+                    copied: dict[str, Any] = {}
+                    event: dict[str, Any]
+                    if isinstance(request, ReplaceWorkoutStructure):
+                        install_structural_branch(db, owner, workout, request, before)
+                        state.minimum_sync_contract = 5
+                        # Snapshots carry both projections. The cutoff entry needs
+                        # no copy of private workout data outside either root.
+                        event = {"source_revision": request.expected_revision}
+                        copied = {
+                            "copied_workout_id": str(request.copied_workout_id),
+                            "copied_revision": 1,
+                        }
+                    elif isinstance(request, SaveBothResolution):
                         after = _save_copy(db, owner, request, before)
                         event_root = request.copied_workout_id
                         event = {

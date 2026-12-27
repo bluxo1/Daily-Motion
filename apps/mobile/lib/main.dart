@@ -70,6 +70,9 @@ Future<void> main() async {
           configuration.api,
           token,
           allowLoopbackHttp: configuration.development,
+          structuralWorkoutSyncEnabled:
+              !kReleaseMode &&
+              const bool.fromEnvironment('DM_STRUCTURAL_WORKOUT_SYNC'),
           routineSyncEnabled: internalRoutineAccess(
             const bool.fromEnvironment('DM_LOCAL_ROUTINES'),
           ),
@@ -124,6 +127,9 @@ Future<void> main() async {
               Uri.parse(apiUrl),
               () async => token.isEmpty ? null : token,
               allowLoopbackHttp: !kReleaseMode,
+              structuralWorkoutSyncEnabled:
+                  !kReleaseMode &&
+                  const bool.fromEnvironment('DM_STRUCTURAL_WORKOUT_SYNC'),
               routineSyncEnabled: internalRoutineAccess(
                 const bool.fromEnvironment('DM_LOCAL_ROUTINES'),
               ),

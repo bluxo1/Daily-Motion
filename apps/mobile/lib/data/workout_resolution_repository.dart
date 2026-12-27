@@ -10,8 +10,40 @@ typedef WorkoutConflictReview = ({
   String? resolutionError,
 });
 
+extension WorkoutResolutionReview on WorkoutConflictReview {
+  bool get hasStructuralDifference =>
+      cloud != null && _workoutStructure(local) != _workoutStructure(cloud!);
+}
+
+String _workoutStructure(Json workout) {
+  final normalized = contractDefaults(
+    workout,
+    transportSchemas['RootProjection5'] as Json,
+    transportSchemas,
+  ) as Json;
+  return canonicalJson([
+    for (final exercise in (normalized['exercises'] as List).cast<Json>())
+      {
+        for (final entry in exercise.entries)
+          if (entry.key != 'sets' && entry.value != null)
+            entry.key: entry.value,
+        'sets': [
+          for (final item in (exercise['sets'] as List).cast<Json>())
+            {
+              ...item,
+              'planned': {
+                for (final entry in (item['planned'] as Json).entries)
+                  if (entry.value != null) entry.key: entry.value,
+              },
+            }..remove('observation'),
+        ],
+      },
+  ]);
+}
+
 enum WorkoutResolutionChoice {
   keepLocal('keep_local', 'KeepLocalResolution'),
+  keepLocalWithBackup('keep_local_with_backup', 'ReplaceWorkoutStructure'),
   keepRemote('keep_remote', 'KeepRemoteResolution'),
   saveBoth('save_both', 'SaveBothResolution');
 
@@ -30,6 +62,13 @@ extension WorkoutResolutionRepository on WorkoutRepository {
 
   Future<void> queueKeepLocal(WorkoutConflictReview reviewed) =>
       _queueWorkoutResolution(reviewed, WorkoutResolutionChoice.keepLocal);
+
+  Future<void> queueConfirmedStructuralKeepLocal(
+    WorkoutConflictReview reviewed,
+  ) => _queueWorkoutResolution(
+    reviewed,
+    WorkoutResolutionChoice.keepLocalWithBackup,
+  );
 
   Future<void> queueConfirmedKeepRemote(WorkoutConflictReview reviewed) =>
       _queueWorkoutResolution(reviewed, WorkoutResolutionChoice.keepRemote);
@@ -51,12 +90,19 @@ extension WorkoutResolutionRepository on WorkoutRepository {
           reviewed.generation == null ||
           current.cloudRevision != reviewed.cloudRevision ||
           current.generation != reviewed.generation ||
-          canonicalJson(current.local) != canonicalJson(reviewed.local)) {
+          canonicalJson(current.local) != canonicalJson(reviewed.local) ||
+          canonicalJson(current.cloud) != canonicalJson(reviewed.cloud)) {
         throw const WorkoutValidation(
           'The workout changed. Review the latest versions before resolving this conflict.',
         );
       }
       if (current.resolutionPending) return;
+      if (choice == WorkoutResolutionChoice.keepLocalWithBackup) {
+        require(
+          current.hasStructuralDifference,
+          'Review the current exercise structure.',
+        );
+      }
       final local = Map<String, dynamic>.of(current.local)
         ..remove('local_seq')
         ..remove('conflict');
@@ -71,7 +117,10 @@ extension WorkoutResolutionRepository on WorkoutRepository {
           'confirmed': true,
         } else
           'local': local,
-        if (choice == WorkoutResolutionChoice.saveBoth)
+        if (choice == WorkoutResolutionChoice.keepLocalWithBackup)
+          'confirmed': true,
+        if (choice == WorkoutResolutionChoice.saveBoth ||
+            choice == WorkoutResolutionChoice.keepLocalWithBackup)
           'copied_workout_id': newId(),
       };
       validateTransport(choice.schema, request);
@@ -113,6 +162,8 @@ extension WorkoutResolutionRepository on WorkoutRepository {
     final mutation = request['mutation_id'];
     final keepRemote = request['command'] == 'keep_remote';
     final saveBoth = request['command'] == 'save_both';
+    final structural = request['command'] == 'keep_local_with_backup';
+    final needsCopy = saveBoth || structural;
     final replaceOriginal = keepRemote || saveBoth;
     final id = _resolutionWorkoutId(request);
     final row = await _latestWorkoutResolution(id);
@@ -138,13 +189,13 @@ extension WorkoutResolutionRepository on WorkoutRepository {
       return false;
     }
     validateTransport(
-      saveBoth ? 'SaveBothAcceptedResult' : 'AcceptedResult',
+      needsCopy ? 'SaveBothAcceptedResult' : 'AcceptedResult',
       result,
     );
     final revision = result['accepted_revision'] as int;
     final copyId = request['copied_workout_id'] as String?;
     if (revision != (saveBoth ? expected : expected + 1) ||
-        (saveBoth &&
+        (needsCopy &&
             (copyId == null ||
                 copyId == id ||
                 result['copied_workout_id'] != copyId))) {
@@ -160,7 +211,15 @@ extension WorkoutResolutionRepository on WorkoutRepository {
       await _failWorkoutResolution(mutation, 'resolution_superseded');
       return true;
     }
-    if (saveBoth) {
+    if (structural && (current.cloudRevision ?? 0) < revision) {
+      throw const ContractViolation('bootstrap_required');
+    }
+    if (structural &&
+        _workoutStructure(current.cloud!) !=
+            _workoutStructure(request['local'] as Json)) {
+      throw const ContractViolation('invalid_remote_state');
+    }
+    if (needsCopy) {
       final copy = await db
           .customSelect(
             'SELECT revision FROM shadows WHERE session_id=? AND projection IS NOT NULL',
@@ -187,10 +246,13 @@ extension WorkoutResolutionRepository on WorkoutRepository {
     // The frozen request remains byte-identical for receipt replay.
     final resolved = contractDefaults(
       {
-        ...(replaceOriginal ? current.cloud! : request['local'] as Json),
+        ...(replaceOriginal || structural
+            ? current.cloud!
+            : request['local'] as Json),
         'revision': saveBoth ? current.cloudRevision : revision,
       },
-      transportSchemas['RootProjection'] as Json,
+      transportSchemas[structural ? 'RootProjection5' : 'RootProjection']
+          as Json,
       transportSchemas,
     ) as Json;
     if (!replaceOriginal) {
@@ -228,6 +290,8 @@ extension WorkoutResolutionRepository on WorkoutRepository {
                 draft.data,
             ],
           }
+        : structural
+        ? {'outbox': archived, 'copied_workout_id': copyId}
         : archived;
     await db.customStatement(
       "UPDATE workout_resolutions SET state='accepted',archived_outbox=? WHERE mutation_id=?",

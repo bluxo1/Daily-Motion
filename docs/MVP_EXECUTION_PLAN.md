@@ -9,8 +9,11 @@ The Flutter candidate implements the approved
 with owner-scoped onboarding, durable offline edits and reinstall restoration.
 
 The [completion matrix](MVP_COMPLETION_MATRIX.md) tracks feature coverage.
-The next approved workout milestone is true empty workouts and active exercise
-editing, starting with old-client contract compatibility. Public routine
+The [active workout editing compatibility slice](API.md#active-workout-editing-compatibility)
+implements the contract-5 server boundary and matching Flutter reducer.
+Flutter structural conflict review and offline Keep local use the v5 sync
+path in internal builds. The catalog, empty start and active exercise editor
+remain open, along with verification of their complete two-device flow. Public routine
 admission still requires its product policy. Provider, physical-device and
 operator checks still gate release.
 
