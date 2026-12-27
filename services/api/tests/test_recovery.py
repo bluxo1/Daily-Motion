@@ -131,13 +131,14 @@ def backup(lab: RecoveryLab) -> dict[str, Any]:
             bootstrap(owner_b)
             baseline = fingerprint(admin)
             assert baseline["revision"] == "0007"
-            assert len(baseline["rows"]) == 16
+            assert len(baseline["rows"]) == 17
+            assert baseline["rows"]["workout_editing_owners"]["count"] == 0
             # Legacy recovery still covers all 11 original tables nonempty.
-            # V2 attempts/holds have separate explicit admission tests.
+            # V2 attempts and contract-5 admission have separate coverage.
             assert all(
                 table["count"] > 0
                 for name, table in baseline["rows"].items()
-                if name not in {"recovery_owners", "recovery_attempts"}
+                if name not in {"recovery_owners", "recovery_attempts", "workout_editing_owners"}
             )
             archive = lab.dump()
             assert fingerprint(admin) == baseline
