@@ -78,6 +78,7 @@ class SyncCoordinator {
   final DateTime Function() now;
   final double Function() jitter;
   final Future<void> Function()? onInstalled;
+  final bool accountPreferencesEnabled;
   final _statuses = StreamController<SyncStatus>.broadcast();
   final _installations = StreamController<void>.broadcast();
   Stream<void> get installations => _installations.stream;
@@ -112,6 +113,7 @@ class SyncCoordinator {
     DateTime Function()? clock,
     double Function()? jitter,
     this.onInstalled,
+    this.accountPreferencesEnabled = false,
   }) : now = clock ?? DateTime.now,
        jitter = jitter ?? Random().nextDouble;
 
@@ -351,6 +353,14 @@ class SyncCoordinator {
         if (round == 49) _again = true;
       }
       if (!await _pull()) return;
+      final preferencesChannel = connection;
+      if (accountPreferencesEnabled &&
+          preferencesChannel is TrainingPreferencesTransport) {
+        await _syncAccountPreferences(
+          preferencesChannel as TrainingPreferencesTransport,
+        );
+      }
+      if (!_canTransfer) return;
       await repository.clearSyncFailure();
       if (!_canTransfer) return;
       final phase = _again
@@ -442,6 +452,35 @@ class SyncCoordinator {
   void _schedule(Duration delay) {
     if (_canRun) {
       _retry = Timer(delay, () => unawaited(synchronize()));
+    }
+  }
+
+  Future<void> _syncAccountPreferences(
+    TrainingPreferencesTransport channel,
+  ) async {
+    // A frozen command is submitted before the read so a lost reply can
+    // replay against the server's most recently accepted mutation.
+    final pending = (await repository.accountPreferences()).uploadBody;
+    if (!_canTransfer) return;
+    if (pending != null) {
+      final result = await channel.saveTrainingPreferences(pending);
+      if (!_canTransfer) return;
+      await repository.installAccountPreferenceResult(pending, result.json);
+      await _notifyInstalled();
+    }
+    if (!_canTransfer) return;
+    try {
+      final cloud = await channel.trainingPreferences();
+      if (!_canTransfer) return;
+      if (await repository.installAccountPreferences(cloud.json)) {
+        await _notifyInstalled();
+      }
+    } on SyncFailure catch (error) {
+      if (error.code != 'http_404' ||
+          !_canTransfer ||
+          (await repository.accountPreferences()).discover) {
+        rethrow;
+      }
     }
   }
 

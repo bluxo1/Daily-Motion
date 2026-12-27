@@ -9348,6 +9348,440 @@ class WorkoutResolutionsCompanion extends UpdateCompanion<WorkoutResolution> {
   }
 }
 
+class AccountTrainingPreferences extends Table
+    with TableInfo<AccountTrainingPreferences, AccountTrainingPreference> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  AccountTrainingPreferences(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY REFERENCES local_identity(owner_id)ON DELETE CASCADE',
+  );
+  static const VerificationMeta _cloudMeta = const VerificationMeta('cloud');
+  late final GeneratedColumn<String> cloud = GeneratedColumn<String>(
+    'cloud',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _pendingBodyMeta = const VerificationMeta(
+    'pendingBody',
+  );
+  late final GeneratedColumn<String> pendingBody = GeneratedColumn<String>(
+    'pending_body',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _conflictedMeta = const VerificationMeta(
+    'conflicted',
+  );
+  late final GeneratedColumn<int> conflicted = GeneratedColumn<int>(
+    'conflicted',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (conflicted IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
+  static const VerificationMeta _discoverMeta = const VerificationMeta(
+    'discover',
+  );
+  late final GeneratedColumn<int> discover = GeneratedColumn<int>(
+    'discover',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (discover IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
+  static const VerificationMeta _useAccountMeta = const VerificationMeta(
+    'useAccount',
+  );
+  late final GeneratedColumn<int> useAccount = GeneratedColumn<int>(
+    'use_account',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (use_account IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerId,
+    cloud,
+    pendingBody,
+    conflicted,
+    discover,
+    useAccount,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'account_training_preferences';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<AccountTrainingPreference> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerIdMeta);
+    }
+    if (data.containsKey('cloud')) {
+      context.handle(
+        _cloudMeta,
+        cloud.isAcceptableOrUnknown(data['cloud']!, _cloudMeta),
+      );
+    }
+    if (data.containsKey('pending_body')) {
+      context.handle(
+        _pendingBodyMeta,
+        pendingBody.isAcceptableOrUnknown(
+          data['pending_body']!,
+          _pendingBodyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('conflicted')) {
+      context.handle(
+        _conflictedMeta,
+        conflicted.isAcceptableOrUnknown(data['conflicted']!, _conflictedMeta),
+      );
+    }
+    if (data.containsKey('discover')) {
+      context.handle(
+        _discoverMeta,
+        discover.isAcceptableOrUnknown(data['discover']!, _discoverMeta),
+      );
+    }
+    if (data.containsKey('use_account')) {
+      context.handle(
+        _useAccountMeta,
+        useAccount.isAcceptableOrUnknown(data['use_account']!, _useAccountMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerId};
+  @override
+  AccountTrainingPreference map(
+    Map<String, dynamic> data, {
+    String? tablePrefix,
+  }) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return AccountTrainingPreference(
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
+      cloud: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cloud'],
+      ),
+      pendingBody: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pending_body'],
+      ),
+      conflicted: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}conflicted'],
+      )!,
+      discover: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}discover'],
+      )!,
+      useAccount: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}use_account'],
+      )!,
+    );
+  }
+
+  @override
+  AccountTrainingPreferences createAlias(String alias) {
+    return AccountTrainingPreferences(attachedDatabase, alias);
+  }
+
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class AccountTrainingPreference extends DataClass
+    implements Insertable<AccountTrainingPreference> {
+  final String ownerId;
+  final String? cloud;
+  final String? pendingBody;
+  final int conflicted;
+  final int discover;
+  final int useAccount;
+  const AccountTrainingPreference({
+    required this.ownerId,
+    this.cloud,
+    this.pendingBody,
+    required this.conflicted,
+    required this.discover,
+    required this.useAccount,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_id'] = Variable<String>(ownerId);
+    if (!nullToAbsent || cloud != null) {
+      map['cloud'] = Variable<String>(cloud);
+    }
+    if (!nullToAbsent || pendingBody != null) {
+      map['pending_body'] = Variable<String>(pendingBody);
+    }
+    map['conflicted'] = Variable<int>(conflicted);
+    map['discover'] = Variable<int>(discover);
+    map['use_account'] = Variable<int>(useAccount);
+    return map;
+  }
+
+  AccountTrainingPreferencesCompanion toCompanion(bool nullToAbsent) {
+    return AccountTrainingPreferencesCompanion(
+      ownerId: Value(ownerId),
+      cloud: cloud == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cloud),
+      pendingBody: pendingBody == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pendingBody),
+      conflicted: Value(conflicted),
+      discover: Value(discover),
+      useAccount: Value(useAccount),
+    );
+  }
+
+  factory AccountTrainingPreference.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return AccountTrainingPreference(
+      ownerId: serializer.fromJson<String>(json['owner_id']),
+      cloud: serializer.fromJson<String?>(json['cloud']),
+      pendingBody: serializer.fromJson<String?>(json['pending_body']),
+      conflicted: serializer.fromJson<int>(json['conflicted']),
+      discover: serializer.fromJson<int>(json['discover']),
+      useAccount: serializer.fromJson<int>(json['use_account']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'owner_id': serializer.toJson<String>(ownerId),
+      'cloud': serializer.toJson<String?>(cloud),
+      'pending_body': serializer.toJson<String?>(pendingBody),
+      'conflicted': serializer.toJson<int>(conflicted),
+      'discover': serializer.toJson<int>(discover),
+      'use_account': serializer.toJson<int>(useAccount),
+    };
+  }
+
+  AccountTrainingPreference copyWith({
+    String? ownerId,
+    Value<String?> cloud = const Value.absent(),
+    Value<String?> pendingBody = const Value.absent(),
+    int? conflicted,
+    int? discover,
+    int? useAccount,
+  }) => AccountTrainingPreference(
+    ownerId: ownerId ?? this.ownerId,
+    cloud: cloud.present ? cloud.value : this.cloud,
+    pendingBody: pendingBody.present ? pendingBody.value : this.pendingBody,
+    conflicted: conflicted ?? this.conflicted,
+    discover: discover ?? this.discover,
+    useAccount: useAccount ?? this.useAccount,
+  );
+  AccountTrainingPreference copyWithCompanion(
+    AccountTrainingPreferencesCompanion data,
+  ) {
+    return AccountTrainingPreference(
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      cloud: data.cloud.present ? data.cloud.value : this.cloud,
+      pendingBody: data.pendingBody.present
+          ? data.pendingBody.value
+          : this.pendingBody,
+      conflicted: data.conflicted.present
+          ? data.conflicted.value
+          : this.conflicted,
+      discover: data.discover.present ? data.discover.value : this.discover,
+      useAccount: data.useAccount.present
+          ? data.useAccount.value
+          : this.useAccount,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountTrainingPreference(')
+          ..write('ownerId: $ownerId, ')
+          ..write('cloud: $cloud, ')
+          ..write('pendingBody: $pendingBody, ')
+          ..write('conflicted: $conflicted, ')
+          ..write('discover: $discover, ')
+          ..write('useAccount: $useAccount')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    ownerId,
+    cloud,
+    pendingBody,
+    conflicted,
+    discover,
+    useAccount,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is AccountTrainingPreference &&
+          other.ownerId == this.ownerId &&
+          other.cloud == this.cloud &&
+          other.pendingBody == this.pendingBody &&
+          other.conflicted == this.conflicted &&
+          other.discover == this.discover &&
+          other.useAccount == this.useAccount);
+}
+
+class AccountTrainingPreferencesCompanion
+    extends UpdateCompanion<AccountTrainingPreference> {
+  final Value<String> ownerId;
+  final Value<String?> cloud;
+  final Value<String?> pendingBody;
+  final Value<int> conflicted;
+  final Value<int> discover;
+  final Value<int> useAccount;
+  final Value<int> rowid;
+  const AccountTrainingPreferencesCompanion({
+    this.ownerId = const Value.absent(),
+    this.cloud = const Value.absent(),
+    this.pendingBody = const Value.absent(),
+    this.conflicted = const Value.absent(),
+    this.discover = const Value.absent(),
+    this.useAccount = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  AccountTrainingPreferencesCompanion.insert({
+    required String ownerId,
+    this.cloud = const Value.absent(),
+    this.pendingBody = const Value.absent(),
+    this.conflicted = const Value.absent(),
+    this.discover = const Value.absent(),
+    this.useAccount = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : ownerId = Value(ownerId);
+  static Insertable<AccountTrainingPreference> custom({
+    Expression<String>? ownerId,
+    Expression<String>? cloud,
+    Expression<String>? pendingBody,
+    Expression<int>? conflicted,
+    Expression<int>? discover,
+    Expression<int>? useAccount,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerId != null) 'owner_id': ownerId,
+      if (cloud != null) 'cloud': cloud,
+      if (pendingBody != null) 'pending_body': pendingBody,
+      if (conflicted != null) 'conflicted': conflicted,
+      if (discover != null) 'discover': discover,
+      if (useAccount != null) 'use_account': useAccount,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  AccountTrainingPreferencesCompanion copyWith({
+    Value<String>? ownerId,
+    Value<String?>? cloud,
+    Value<String?>? pendingBody,
+    Value<int>? conflicted,
+    Value<int>? discover,
+    Value<int>? useAccount,
+    Value<int>? rowid,
+  }) {
+    return AccountTrainingPreferencesCompanion(
+      ownerId: ownerId ?? this.ownerId,
+      cloud: cloud ?? this.cloud,
+      pendingBody: pendingBody ?? this.pendingBody,
+      conflicted: conflicted ?? this.conflicted,
+      discover: discover ?? this.discover,
+      useAccount: useAccount ?? this.useAccount,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (cloud.present) {
+      map['cloud'] = Variable<String>(cloud.value);
+    }
+    if (pendingBody.present) {
+      map['pending_body'] = Variable<String>(pendingBody.value);
+    }
+    if (conflicted.present) {
+      map['conflicted'] = Variable<int>(conflicted.value);
+    }
+    if (discover.present) {
+      map['discover'] = Variable<int>(discover.value);
+    }
+    if (useAccount.present) {
+      map['use_account'] = Variable<int>(useAccount.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('AccountTrainingPreferencesCompanion(')
+          ..write('ownerId: $ownerId, ')
+          ..write('cloud: $cloud, ')
+          ..write('pendingBody: $pendingBody, ')
+          ..write('conflicted: $conflicted, ')
+          ..write('discover: $discover, ')
+          ..write('useAccount: $useAccount, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 abstract class _$TrainingDatabase extends GeneratedDatabase {
   _$TrainingDatabase(QueryExecutor e) : super(e);
   $TrainingDatabaseManager get managers => $TrainingDatabaseManager(this);
@@ -9389,6 +9823,8 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
       RoutineCloudTemplates(this);
   late final EntryPreferences entryPreferences = EntryPreferences(this);
   late final WorkoutResolutions workoutResolutions = WorkoutResolutions(this);
+  late final AccountTrainingPreferences accountTrainingPreferences =
+      AccountTrainingPreferences(this);
   @override
   Iterable<TableInfo<Table, Object?>> get allTables =>
       allSchemaEntities.whereType<TableInfo<Table, Object?>>();
@@ -9421,6 +9857,7 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
     routineCloudTemplates,
     entryPreferences,
     workoutResolutions,
+    accountTrainingPreferences,
   ];
   @override
   StreamQueryUpdateRules get streamUpdateRules => const StreamQueryUpdateRules([
@@ -9508,6 +9945,15 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
       ),
       result: [TableUpdate('workout_resolutions', kind: UpdateKind.delete)],
     ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'local_identity',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [
+        TableUpdate('account_training_preferences', kind: UpdateKind.delete),
+      ],
+    ),
   ]);
 }
 
@@ -9593,6 +10039,35 @@ final class $LocalIdentityReferences
 
     final cache = $_typedResult.readTableOrNull(
       _entryPreferencesRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
+  static MultiTypedResultKey<
+    AccountTrainingPreferences,
+    List<AccountTrainingPreference>
+  >
+  _accountTrainingPreferencesRefsTable(_$TrainingDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.accountTrainingPreferences,
+        aliasName:
+            'local_identity__owner_id__account_training_preferences__owner_id',
+      );
+
+  $AccountTrainingPreferencesProcessedTableManager
+  get accountTrainingPreferencesRefs {
+    final manager =
+        $AccountTrainingPreferencesTableManager(
+          $_db,
+          $_db.accountTrainingPreferences,
+        ).filter(
+          (f) => f.ownerId.ownerId.sqlEquals($_itemColumn<String>('owner_id')!),
+        );
+
+    final cache = $_typedResult.readTableOrNull(
+      _accountTrainingPreferencesRefsTable($_db),
     );
     return ProcessedTableManager(
       manager.$state.copyWith(prefetchedData: cache),
@@ -9700,6 +10175,31 @@ class $LocalIdentityFilterComposer
           }) => $EntryPreferencesFilterComposer(
             $db: $db,
             $table: $db.entryPreferences,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> accountTrainingPreferencesRefs(
+    Expression<bool> Function($AccountTrainingPreferencesFilterComposer f) f,
+  ) {
+    final $AccountTrainingPreferencesFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ownerId,
+      referencedTable: $db.accountTrainingPreferences,
+      getReferencedColumn: (t) => t.ownerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $AccountTrainingPreferencesFilterComposer(
+            $db: $db,
+            $table: $db.accountTrainingPreferences,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -9846,6 +10346,32 @@ class $LocalIdentityAnnotationComposer
     );
     return f(composer);
   }
+
+  Expression<T> accountTrainingPreferencesRefs<T extends Object>(
+    Expression<T> Function($AccountTrainingPreferencesAnnotationComposer a) f,
+  ) {
+    final $AccountTrainingPreferencesAnnotationComposer composer =
+        $composerBuilder(
+          composer: this,
+          getCurrentColumn: (t) => t.ownerId,
+          referencedTable: $db.accountTrainingPreferences,
+          getReferencedColumn: (t) => t.ownerId,
+          builder:
+              (
+                joinBuilder, {
+                $addJoinBuilderToRootComposer,
+                $removeJoinBuilderFromRootComposer,
+              }) => $AccountTrainingPreferencesAnnotationComposer(
+                $db: $db,
+                $table: $db.accountTrainingPreferences,
+                $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+                joinBuilder: joinBuilder,
+                $removeJoinBuilderFromRootComposer:
+                    $removeJoinBuilderFromRootComposer,
+              ),
+        );
+    return f(composer);
+  }
 }
 
 class $LocalIdentityTableManager
@@ -9865,6 +10391,7 @@ class $LocalIdentityTableManager
             bool routinesRefs,
             bool customExerciseDefinitionsRefs,
             bool entryPreferencesRefs,
+            bool accountTrainingPreferencesRefs,
           })
         > {
   $LocalIdentityTableManager(_$TrainingDatabase db, LocalIdentity table)
@@ -9919,6 +10446,7 @@ class $LocalIdentityTableManager
                 routinesRefs = false,
                 customExerciseDefinitionsRefs = false,
                 entryPreferencesRefs = false,
+                accountTrainingPreferencesRefs = false,
               }) {
                 return PrefetchHooks(
                   db: db,
@@ -9927,6 +10455,8 @@ class $LocalIdentityTableManager
                     if (customExerciseDefinitionsRefs)
                       db.customExerciseDefinitions,
                     if (entryPreferencesRefs) db.entryPreferences,
+                    if (accountTrainingPreferencesRefs)
+                      db.accountTrainingPreferences,
                   ],
                   addJoins: null,
                   getPrefetchedDataCallback: (items) async {
@@ -9994,6 +10524,27 @@ class $LocalIdentityTableManager
                               ),
                           typedResults: items,
                         ),
+                      if (accountTrainingPreferencesRefs)
+                        await $_getPrefetchedData<
+                          LocalIdentityData,
+                          LocalIdentity,
+                          AccountTrainingPreference
+                        >(
+                          currentTable: table,
+                          referencedTable: $LocalIdentityReferences
+                              ._accountTrainingPreferencesRefsTable(db),
+                          managerFromTypedResult: (p0) =>
+                              $LocalIdentityReferences(
+                                db,
+                                table,
+                                p0,
+                              ).accountTrainingPreferencesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.ownerId == item.ownerId,
+                              ),
+                          typedResults: items,
+                        ),
                     ];
                   },
                 );
@@ -10018,6 +10569,7 @@ typedef $LocalIdentityProcessedTableManager =
         bool routinesRefs,
         bool customExerciseDefinitionsRefs,
         bool entryPreferencesRefs,
+        bool accountTrainingPreferencesRefs,
       })
     >;
 typedef $SessionsCreateCompanionBuilder = SessionsCompanion Function({
@@ -16523,6 +17075,368 @@ typedef $WorkoutResolutionsProcessedTableManager =
       WorkoutResolution,
       PrefetchHooks Function({bool sessionId})
     >;
+typedef $AccountTrainingPreferencesCreateCompanionBuilder =
+    AccountTrainingPreferencesCompanion Function({
+      required String ownerId,
+      Value<String?> cloud,
+      Value<String?> pendingBody,
+      Value<int> conflicted,
+      Value<int> discover,
+      Value<int> useAccount,
+      Value<int> rowid,
+    });
+typedef $AccountTrainingPreferencesUpdateCompanionBuilder =
+    AccountTrainingPreferencesCompanion Function({
+      Value<String> ownerId,
+      Value<String?> cloud,
+      Value<String?> pendingBody,
+      Value<int> conflicted,
+      Value<int> discover,
+      Value<int> useAccount,
+      Value<int> rowid,
+    });
+
+final class $AccountTrainingPreferencesReferences
+    extends
+        BaseReferences<
+          _$TrainingDatabase,
+          AccountTrainingPreferences,
+          AccountTrainingPreference
+        > {
+  $AccountTrainingPreferencesReferences(
+    super.$_db,
+    super.$_table,
+    super.$_typedResult,
+  );
+
+  static LocalIdentity _ownerIdTable(_$TrainingDatabase db) =>
+      db.localIdentity.createAlias(
+        'account_training_preferences__owner_id__local_identity__owner_id',
+      );
+
+  $LocalIdentityProcessedTableManager get ownerId {
+    final $_column = $_itemColumn<String>('owner_id')!;
+
+    final manager = $LocalIdentityTableManager(
+      $_db,
+      $_db.localIdentity,
+    ).filter((f) => f.ownerId.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_ownerIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $AccountTrainingPreferencesFilterComposer
+    extends Composer<_$TrainingDatabase, AccountTrainingPreferences> {
+  $AccountTrainingPreferencesFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get cloud => $composableBuilder(
+    column: $table.cloud,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pendingBody => $composableBuilder(
+    column: $table.pendingBody,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get conflicted => $composableBuilder(
+    column: $table.conflicted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get discover => $composableBuilder(
+    column: $table.discover,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get useAccount => $composableBuilder(
+    column: $table.useAccount,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $LocalIdentityFilterComposer get ownerId {
+    final $LocalIdentityFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ownerId,
+      referencedTable: $db.localIdentity,
+      getReferencedColumn: (t) => t.ownerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $LocalIdentityFilterComposer(
+            $db: $db,
+            $table: $db.localIdentity,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $AccountTrainingPreferencesOrderingComposer
+    extends Composer<_$TrainingDatabase, AccountTrainingPreferences> {
+  $AccountTrainingPreferencesOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get cloud => $composableBuilder(
+    column: $table.cloud,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pendingBody => $composableBuilder(
+    column: $table.pendingBody,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get conflicted => $composableBuilder(
+    column: $table.conflicted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get discover => $composableBuilder(
+    column: $table.discover,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get useAccount => $composableBuilder(
+    column: $table.useAccount,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $LocalIdentityOrderingComposer get ownerId {
+    final $LocalIdentityOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ownerId,
+      referencedTable: $db.localIdentity,
+      getReferencedColumn: (t) => t.ownerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $LocalIdentityOrderingComposer(
+            $db: $db,
+            $table: $db.localIdentity,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $AccountTrainingPreferencesAnnotationComposer
+    extends Composer<_$TrainingDatabase, AccountTrainingPreferences> {
+  $AccountTrainingPreferencesAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get cloud =>
+      $composableBuilder(column: $table.cloud, builder: (column) => column);
+
+  GeneratedColumn<String> get pendingBody => $composableBuilder(
+    column: $table.pendingBody,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get conflicted => $composableBuilder(
+    column: $table.conflicted,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get discover =>
+      $composableBuilder(column: $table.discover, builder: (column) => column);
+
+  GeneratedColumn<int> get useAccount => $composableBuilder(
+    column: $table.useAccount,
+    builder: (column) => column,
+  );
+
+  $LocalIdentityAnnotationComposer get ownerId {
+    final $LocalIdentityAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.ownerId,
+      referencedTable: $db.localIdentity,
+      getReferencedColumn: (t) => t.ownerId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $LocalIdentityAnnotationComposer(
+            $db: $db,
+            $table: $db.localIdentity,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $AccountTrainingPreferencesTableManager
+    extends
+        RootTableManager<
+          _$TrainingDatabase,
+          AccountTrainingPreferences,
+          AccountTrainingPreference,
+          $AccountTrainingPreferencesFilterComposer,
+          $AccountTrainingPreferencesOrderingComposer,
+          $AccountTrainingPreferencesAnnotationComposer,
+          $AccountTrainingPreferencesCreateCompanionBuilder,
+          $AccountTrainingPreferencesUpdateCompanionBuilder,
+          (AccountTrainingPreference, $AccountTrainingPreferencesReferences),
+          AccountTrainingPreference,
+          PrefetchHooks Function({bool ownerId})
+        > {
+  $AccountTrainingPreferencesTableManager(
+    _$TrainingDatabase db,
+    AccountTrainingPreferences table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $AccountTrainingPreferencesFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $AccountTrainingPreferencesOrderingComposer(
+                $db: db,
+                $table: table,
+              ),
+          createComputedFieldComposer: () =>
+              $AccountTrainingPreferencesAnnotationComposer(
+                $db: db,
+                $table: table,
+              ),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerId = const Value.absent(),
+                Value<String?> cloud = const Value.absent(),
+                Value<String?> pendingBody = const Value.absent(),
+                Value<int> conflicted = const Value.absent(),
+                Value<int> discover = const Value.absent(),
+                Value<int> useAccount = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AccountTrainingPreferencesCompanion(
+                ownerId: ownerId,
+                cloud: cloud,
+                pendingBody: pendingBody,
+                conflicted: conflicted,
+                discover: discover,
+                useAccount: useAccount,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerId,
+                Value<String?> cloud = const Value.absent(),
+                Value<String?> pendingBody = const Value.absent(),
+                Value<int> conflicted = const Value.absent(),
+                Value<int> discover = const Value.absent(),
+                Value<int> useAccount = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => AccountTrainingPreferencesCompanion.insert(
+                ownerId: ownerId,
+                cloud: cloud,
+                pendingBody: pendingBody,
+                conflicted: conflicted,
+                discover: discover,
+                useAccount: useAccount,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<
+                    AccountTrainingPreferences,
+                    AccountTrainingPreference
+                  >(table),
+                  $AccountTrainingPreferencesReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({ownerId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (ownerId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.ownerId,
+                        referencedTable: $AccountTrainingPreferencesReferences
+                            ._ownerIdTable(db),
+                        referencedColumn: $AccountTrainingPreferencesReferences
+                            ._ownerIdTable(db)
+                            .ownerId,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $AccountTrainingPreferencesProcessedTableManager =
+    ProcessedTableManager<
+      _$TrainingDatabase,
+      AccountTrainingPreferences,
+      AccountTrainingPreference,
+      $AccountTrainingPreferencesFilterComposer,
+      $AccountTrainingPreferencesOrderingComposer,
+      $AccountTrainingPreferencesAnnotationComposer,
+      $AccountTrainingPreferencesCreateCompanionBuilder,
+      $AccountTrainingPreferencesUpdateCompanionBuilder,
+      (AccountTrainingPreference, $AccountTrainingPreferencesReferences),
+      AccountTrainingPreference,
+      PrefetchHooks Function({bool ownerId})
+    >;
 
 class $TrainingDatabaseManager {
   final _$TrainingDatabase _db;
@@ -16575,4 +17489,9 @@ class $TrainingDatabaseManager {
       $EntryPreferencesTableManager(_db, _db.entryPreferences);
   $WorkoutResolutionsTableManager get workoutResolutions =>
       $WorkoutResolutionsTableManager(_db, _db.workoutResolutions);
+  $AccountTrainingPreferencesTableManager get accountTrainingPreferences =>
+      $AccountTrainingPreferencesTableManager(
+        _db,
+        _db.accountTrainingPreferences,
+      );
 }

@@ -349,6 +349,9 @@ class AccountController extends ChangeNotifier {
         await selected.repository.unlockVerifiedOwner(account.ownerId);
       }
       await selected.repository.initialize();
+      if (identity == null) {
+        await selected.repository.requirePreferenceDiscovery();
+      }
       if (!_current(epoch)) {
         if (selected != local) await selected.close();
         return;
@@ -405,6 +408,7 @@ class AccountController extends ChangeNotifier {
     coordinator = SyncCoordinator(
       local!.repository,
       transport,
+      accountPreferencesEnabled: true,
       onInstalled: () async {
         if (!_disposed && owner == installationOwner) _installed.add(null);
       },

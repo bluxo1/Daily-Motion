@@ -3,16 +3,16 @@
 ## Current implementation checkpoint
 
 PR #45 merged at `30f1d5f` with connected verification for all three workout
-conflict actions. Entry preferences are available on this device. The next
-milestone is account training preferences. The approved
+conflict actions. PR #46 merged at `62c6e06` with the account preference API.
+The Flutter candidate implements the approved
 [setup and conflict rules](DECISIONS.md#account-training-preference-setup-and-conflicts)
-are implemented in the server API and migration on the current candidate.
-Flutter onboarding and durable account preference synchronization remain open.
+with owner-scoped onboarding, durable offline edits and reinstall restoration.
 
 The [completion matrix](MVP_COMPLETION_MATRIX.md) tracks feature coverage.
-Public routine admission, expanded session editing, undo, supersets and
-verified erasure remain open. Provider, physical-device and operator checks
-still gate release.
+The next approved workout milestone is true empty workouts and active exercise
+editing, starting with old-client contract compatibility. Public routine
+admission still requires its product policy. Provider, physical-device and
+operator checks still gate release.
 
 ## Earlier checkpoints
 

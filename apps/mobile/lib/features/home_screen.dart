@@ -12,6 +12,8 @@ import 'workout_history.dart';
 import 'exercise_progress.dart';
 import 'internal_routine_access.dart';
 import 'entry_preferences_screen.dart';
+import 'account_preferences_screen.dart';
+import '../sync/transport.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   final bool syntheticFixture;
@@ -165,6 +167,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   Widget build(BuildContext context) {
     final workouts = ref.watch(workoutsProvider);
     final ownerRepository = ref.watch(repositoryProvider);
+    final preferenceConflict =
+        ref.watch(syncCoordinatorProvider)?.transport
+            is TrainingPreferencesTransport &&
+        ref.watch(accountPreferencesProvider).value?.conflicted == true;
     return Scaffold(
       appBar: AppBar(
         title: Text(['Train', 'History', 'Progress'][destination]),
@@ -284,6 +290,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               Text(
                 'Workouts: ${ref.watch(syncStatusProvider).value?.label ?? 'Saved on this device'}',
               ),
+              if (preferenceConflict)
+                TextButton(
+                  onPressed: () => Navigator.of(context).push<void>(
+                    MaterialPageRoute(
+                      builder: (_) => const AccountPreferencesScreen(),
+                    ),
+                  ),
+                  child: const Text('Review account preference conflict'),
+                ),
               const SizedBox(height: 24),
               if (items.any((w) => w['status'] == 'active')) ...[
                 FilledButton.icon(

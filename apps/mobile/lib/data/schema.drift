@@ -207,3 +207,12 @@ CREATE TABLE workout_resolutions (
   archived_outbox TEXT,
   error_code TEXT
 );
+
+CREATE TABLE account_training_preferences (
+  owner_id TEXT NOT NULL PRIMARY KEY REFERENCES local_identity(owner_id) ON DELETE CASCADE,
+  cloud TEXT,
+  pending_body TEXT,
+  conflicted INTEGER NOT NULL DEFAULT 0 CHECK(conflicted IN (0,1)),
+  discover INTEGER NOT NULL DEFAULT 0 CHECK(discover IN (0,1)),
+  use_account INTEGER NOT NULL DEFAULT 0 CHECK(use_account IN (0,1))
+);

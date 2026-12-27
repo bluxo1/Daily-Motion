@@ -23,6 +23,7 @@ part 'routine_sync_repository.dart';
 part 'catalog_repository.dart';
 part 'draft_copy_repository.dart';
 part 'entry_preferences_repository.dart';
+part 'account_preferences_repository.dart';
 
 class ReviewedSetChanged extends WorkoutValidation {
   const ReviewedSetChanged()

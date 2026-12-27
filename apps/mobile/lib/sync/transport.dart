@@ -40,8 +40,17 @@ abstract interface class WorkoutResolutionTransport {
   Future<Json> resolveWorkout(String frozenBody);
 }
 
+abstract interface class TrainingPreferencesTransport {
+  Future<TrainingPreferencesStateDto> trainingPreferences();
+  Future<TrainingPreferencesResultDto> saveTrainingPreferences(String body);
+}
+
 class HttpSyncTransport
-    implements SyncTransport, RoutineSyncTransport, WorkoutResolutionTransport {
+    implements
+        SyncTransport,
+        RoutineSyncTransport,
+        WorkoutResolutionTransport,
+        TrainingPreferencesTransport {
   @override
   Future<Json> resolveWorkout(String frozenBody) => _request(
     'POST',
@@ -245,11 +254,13 @@ class HttpSyncTransport
         await _request('POST', '/v1/account/initialize', body: '{}'),
       );
 
+  @override
   Future<TrainingPreferencesStateDto> trainingPreferences() async =>
       TrainingPreferencesStateDto.fromJson(
         await _request('GET', '/v4/account/training-preferences', contract: 4),
       );
 
+  @override
   Future<TrainingPreferencesResultDto> saveTrainingPreferences(
     String body,
   ) async => TrainingPreferencesResultDto.fromJson(

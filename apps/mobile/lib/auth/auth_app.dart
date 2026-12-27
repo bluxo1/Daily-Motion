@@ -5,6 +5,8 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../design/theme.dart';
 import '../features/home_screen.dart';
+import '../features/account_preferences_screen.dart';
+import '../sync/transport.dart';
 import '../features/workout_controller.dart';
 import '../features/sync_provider.dart';
 import 'account_controller.dart';
@@ -89,7 +91,14 @@ class _TrainingApplicationState extends State<_TrainingApplication> {
       debugShowCheckedModeBanner: false,
       theme: motionTheme(Brightness.light),
       darkTheme: motionTheme(Brightness.dark),
-      home: const HomeScreen(syntheticFixture: false),
+      home:
+          widget.controller.coordinator?.transport
+              is TrainingPreferencesTransport
+          ? AccountPreferenceGate(
+              training: const HomeScreen(syntheticFixture: false),
+              signOut: widget.controller.signOut,
+            )
+          : const HomeScreen(syntheticFixture: false),
     ),
   );
 }

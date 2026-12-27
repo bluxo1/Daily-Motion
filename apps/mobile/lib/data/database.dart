@@ -22,7 +22,7 @@ class TrainingDatabase extends _$TrainingDatabase {
   );
 
   @override
-  int get schemaVersion => 9;
+  int get schemaVersion => 10;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -124,6 +124,9 @@ class TrainingDatabase extends _$TrainingDatabase {
       }
       if (from < 9) {
         await migrator.createTable(workoutResolutions);
+      }
+      if (from < 10) {
+        await migrator.createTable(accountTrainingPreferences);
       }
       // Drift updates its version after the callback. Persist it with the DDL
       // too, so process loss after commit cannot retry an already-applied ALTER.

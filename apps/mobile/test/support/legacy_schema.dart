@@ -15,6 +15,7 @@ Future<void> reconstructSchemaThree(TrainingDatabase db) async {
 
 /// Remove only additive local planning structures from newly owned fixtures.
 Future<void> reconstructSchemaFour(TrainingDatabase db) async {
+  await db.customStatement('DROP TABLE account_training_preferences');
   await db.customStatement('DROP TABLE workout_resolutions');
   await db.customStatement('DROP TABLE entry_preferences');
   await db.customStatement('DROP TABLE routine_cloud_templates');
