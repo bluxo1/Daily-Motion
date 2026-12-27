@@ -13,11 +13,13 @@ from sqlalchemy.orm import Session
 
 from daily_motion.config import settings
 from daily_motion.contracts import (
+    MAX_SETS_PER_EXERCISE,
     PAGE_LIMIT,
     SNAPSHOT_LIMIT,
     CreateSession,
     ExerciseSnapshot,
     Operation,
+    PlannedSet,
     RecordSet,
     canonical_json,
 )
@@ -39,6 +41,7 @@ from daily_motion.models import (
 from daily_motion.routine_contracts import RoutineOperation
 from daily_motion.workout_editing_contracts import (
     AddExercise,
+    AddSet,
     CreateEmptySession,
     EditWorkoutOperation,
     ReorderExercises,
@@ -200,16 +203,22 @@ def _insert_exercise(
     )
     db.flush()
     for set_ordinal, item in enumerate(exercise.sets):
-        db.add(
-            WorkoutSet(
-                owner_id=owner,
-                id=item.set_id,
-                exercise_id=exercise.session_exercise_id,
-                ordinal=set_ordinal,
-                prescription=item.model_dump(mode="json"),
-                observation=None,
-            )
+        _insert_planned_set(db, owner, exercise.session_exercise_id, set_ordinal, item)
+
+
+def _insert_planned_set(
+    db: Session, owner: UUID, exercise: UUID, ordinal: int, item: PlannedSet
+) -> None:
+    db.add(
+        WorkoutSet(
+            owner_id=owner,
+            id=item.set_id,
+            exercise_id=exercise,
+            ordinal=ordinal,
+            prescription=item.model_dump(mode="json"),
+            observation=None,
         )
+    )
 
 
 def validate_record_conventions(record: RecordSet, definition: dict[str, Any]) -> None:
@@ -351,6 +360,28 @@ def apply_domain_change(
     return workout, retired
 
 
+def _append_set(db: Session, owner: UUID, workout: Workout, edit: AddSet) -> None:
+    exercise = db.get(Exercise, (owner, edit.exercise_id))
+    if exercise is None or exercise.session_id != workout.id:
+        raise DomainError("not_found")
+    if exercise.definition.get("skipped"):
+        raise DomainError("invalid_transition")
+    planned_load = edit.set.planned.load
+    if planned_load is not None and planned_load.basis != exercise.definition["loading_basis"]:
+        raise DomainError("load_convention_mismatch")
+    last_ordinal = db.scalar(
+        select(WorkoutSet.ordinal)
+        .where(WorkoutSet.owner_id == owner, WorkoutSet.exercise_id == exercise.id)
+        .order_by(WorkoutSet.ordinal.desc())
+        .limit(1)
+    )
+    ordinal = 0 if last_ordinal is None else last_ordinal + 1
+    if ordinal >= MAX_SETS_PER_EXERCISE:
+        raise DomainError("set_capacity")
+    require_unused_ids(db, owner, [edit.set.set_id])
+    _insert_planned_set(db, owner, exercise.id, ordinal, edit.set)
+
+
 def _apply_workout_edit(
     db: Session, owner: UUID, op: EditWorkoutOperation, workout: Workout | None
 ) -> Workout:
@@ -363,6 +394,10 @@ def _apply_workout_edit(
         raise DomainError("not_found")
     if workout.status != "active":
         raise DomainError("invalid_transition")
+    if op.command == "add_set":
+        _append_set(db, owner, workout, AddSet.model_validate(op.payload))
+        workout.revision += 1
+        return workout
     exercises = {
         item.id: item
         for item in db.scalars(
@@ -418,6 +453,7 @@ def accept(owner: UUID, op: SyncOperation5, contract: int = 1) -> dict[str, Any]
     ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     body = op.model_dump(mode="json")
+    published_as_snapshot = isinstance(op, EditWorkoutOperation) and op.command == "add_set"
     digest = hashlib.sha256(canonical_json(body).encode()).hexdigest()
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract)
@@ -463,7 +499,16 @@ def accept(owner: UUID, op: SyncOperation5, contract: int = 1) -> dict[str, Any]
                         state.minimum_sync_contract = 5
                     else:
                         workout, retired = apply_domain_change(db, owner, op, state, workout)
-                    if state.minimum_sync_contract == 5 and not retired:
+                    if published_as_snapshot:
+                        db.flush()
+                        try:
+                            snapshot_contents(db, owner, contract=5)
+                        except HTTPException as error:
+                            detail = error.detail
+                            if error.status_code != 413 or not isinstance(detail, dict):
+                                raise
+                            raise DomainError(detail["code"]) from error
+                    elif state.minimum_sync_contract == 5 and not retired:
                         db.flush()
                         if (
                             len(canonical_json(projection(db, owner, workout)).encode()) + 96
@@ -473,6 +518,10 @@ def accept(owner: UUID, op: SyncOperation5, contract: int = 1) -> dict[str, Any]
                 accepted_revision = workout.revision
                 accepted_at = datetime.now(UTC)
                 state.position += 1
+                if published_as_snapshot:
+                    # Earlier v5 readers accept the projection but do not know
+                    # the add_set command. Resume all readers from this snapshot.
+                    state.minimum_position = state.position
                 result = {
                     "mutation_id": str(op.mutation_id),
                     "status": "accepted",

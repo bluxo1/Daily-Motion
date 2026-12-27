@@ -12,7 +12,8 @@ The [completion matrix](MVP_COMPLETION_MATRIX.md) tracks feature coverage.
 The [active workout editing compatibility slice](API.md#active-workout-editing-compatibility)
 implements the contract-5 server boundary and matching Flutter reducer.
 Internal Flutter builds use v5 sync for empty start, catalog-based active
-exercise editing and structural Keep local. Public routine admission still
+exercise editing, set insertion and structural Keep local. Set insertion uses
+a snapshot cutoff so earlier contract-5 readers can synchronize. Public routine admission still
 requires its product policy. Provider, physical-device and operator checks
 still gate release.
 

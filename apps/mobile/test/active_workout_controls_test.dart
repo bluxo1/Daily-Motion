@@ -181,6 +181,31 @@ void main() {
       final bench = curatedExercises.first;
       await choose(add, bench);
       await choose(add, bench);
+
+      await tap(find.byTooltip('Edit ${bench.name}, exercise 1'));
+      await tap(find.text('Add set'));
+      final dialog = find.byType(AlertDialog);
+      expect(find.text('Set class'), findsOneWidget);
+      final setClass = find.descendant(
+        of: dialog,
+        matching: find.text('Working'),
+      );
+      await Scrollable.ensureVisible(tester.element(setClass), alignment: 0.3);
+      await tester.pumpAndSettle();
+      await tester.tap(setClass.hitTestable());
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Warm-up').last);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(of: dialog, matching: find.text('Add set')),
+      );
+      await tester.pumpAndSettle();
+      final expanded = (await repository.workouts()).single;
+      final extra = expanded['exercises'][0]['sets'].last as Json;
+      expect(extra['set_class'], 'warmup');
+      expect(extra['set_purpose'], 'regular');
+      expect(extra['observation'], isNull);
+
       final first = (await repository.workouts()).single;
       final ids = [
         for (final entry in first['exercises'] as List)

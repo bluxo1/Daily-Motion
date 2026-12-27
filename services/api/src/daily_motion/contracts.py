@@ -14,6 +14,7 @@ COMMAND_LIMIT = 256 * 1024
 BATCH_LIMIT = 1024 * 1024
 PAGE_LIMIT = 512 * 1024
 SNAPSHOT_LIMIT = 64 * 1024 * 1024
+MAX_SETS_PER_EXERCISE = 100
 NONBLANK_REASON = (
     r"[^ \t\r\n\f\v\u0085\u00A0\u1680\u2000-\u200A"
     r"\u2028\u2029\u202F\u205F\u3000\uFEFF\u001C-\u001F]"
@@ -93,7 +94,7 @@ class ExerciseSnapshot(StrictModel):
     ]
     rep_convention: Literal["bilateral", "per_side", "alternating_total"]
     side: Literal["left", "right", "both", "unspecified"] = "both"
-    sets: Annotated[list[PlannedSet], Field(min_length=1, max_length=100)]
+    sets: Annotated[list[PlannedSet], Field(min_length=1, max_length=MAX_SETS_PER_EXERCISE)]
 
     @model_validator(mode="after")
     def unique_sets(self) -> "ExerciseSnapshot":
@@ -371,7 +372,7 @@ class ProjectedSet(PlannedSet):
 
 
 class ProjectedExercise(ExerciseSnapshot):
-    sets: Annotated[list[ProjectedSet], Field(min_length=1, max_length=100)]  # type: ignore[assignment]
+    sets: Annotated[list[ProjectedSet], Field(min_length=1, max_length=MAX_SETS_PER_EXERCISE)]  # type: ignore[assignment]
 
 
 class RootProjection(StrictModel):

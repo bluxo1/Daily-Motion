@@ -2962,3 +2962,22 @@ passed two cases with zero skips against FastAPI and PostgreSQL. A file-backed
 Flutter client reopened with byte-identical frozen creation, synchronized six
 queued commands, converged with a second client, and preserved local changes
 when the second client edited the same workout.
+
+
+## Active set insertion
+
+An internal contract-5 client can append a blank set to an active exercise.
+Flutter uses the same offline queue and reviewed workout sequence as exercise
+editing. The existing set model carries the selected class and purpose. No
+observation is recorded by insertion.
+
+The server commits the set, receipt and snapshot cutoff together. Earlier
+contract-5 readers consume the existing snapshot shape. Concurrent appends
+remain inspectable as separate branches and confirmed structural Keep local
+retains the displaced workout. Existing set drafts and observations survive.
+
+The targeted run passed 39 API and contract cases, including three connected
+Flutter cases, and 10 focused Flutter cases. Both runs had zero skips. The
+[connected insertion test](../apps/mobile/test/workout_set_insertion_connected_http_test.dart)
+covers restart, unchanged frozen bytes, earlier-reader snapshot catch-up and
+two independent clients with conflicting appended sets.

@@ -35,6 +35,7 @@ bodies and server receipts keep their canonical identity.
 | --- | --- |
 | `create_empty_session` | Name, timezone and an empty `exercises` list. Starts an active session at root revision 1. |
 | `add_exercise` | One exercise snapshot with fresh exercise and set UUIDs. Appends it to the active session. |
+| `add_set` | One `exercise_id` and a fresh, unperformed planned set. Appends it to an active exercise with remaining work available. |
 | `reorder_exercises` | A complete ordered list of current exercise instance IDs. Keeps the exercise and set IDs and all their observations. |
 | `skip_exercise` | One current exercise instance ID. Marks its remaining work skipped without recording actuals. |
 | `substitute_exercise` | Original instance ID, replacement exercise snapshot with fresh child IDs, and a reason. Preserves the original and its observations, skips its remaining work, and inserts the replacement immediately after it. |
@@ -45,11 +46,19 @@ local outbox. After preparation, abandon it through the revisioned
 `abandon_session` command. Completion still requires an attempted set.
 
 The active workout editor uses the catalog for additions and replacements.
-An addition creates blank working sets. Reordering preserves exercise and set
-identities. Skip and substitution leave existing observations and drafts on
+An exercise addition creates blank working sets. An active exercise can append
+a blank set with the selected class and purpose, up to 100 sets. Reordering
+preserves exercise and set identities. Skip and substitution leave existing observations and drafts on
 the original exercise. Substitution requires a reason and never changes the
 source routine. A stale editor must review the latest exercise order before
 saving.
+
+An accepted set insertion advances the snapshot cutoff with its receipt and
+projection. Earlier contract-5 readers bootstrap from the same workout
+snapshot shape and never receive an unknown live `add_set` command. A
+pending local edit survives that bootstrap. Confirmed structural Keep local
+supports divergent set appends when shared sets retain their order and
+prescriptions. It keeps the displaced branch as a separate workout.
 
 The first accepted new command raises the owner's minimum sync contract to 5
 in the same transaction as the mutation receipt and feed entry. All legacy

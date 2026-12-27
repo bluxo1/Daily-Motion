@@ -1472,3 +1472,14 @@ and receipt identity, and resolves matching contract-5 projections.
 Focused verification passed 46 API/contract cases including a connected
 harness with two Flutter cases and zero skips. Public admission, physical
 devices, provider and operator qualification remain open.
+
+
+## 2026-12-28 - Active set insertion candidate
+
+The next independent workout slice uses existing set class, purpose and
+prescription rules. An append is a durable local command. On the server it
+publishes the existing contract-5 snapshot shape to protect earlier readers.
+A stale concurrent append preserves both branches until confirmed resolution.
+The focused Flutter and FastAPI/PostgreSQL runs are recorded in
+[implementation evidence](IMPLEMENTATION.md#active-set-insertion).
+Hosted and physical-device qualification remain open.

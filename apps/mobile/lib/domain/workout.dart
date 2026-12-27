@@ -165,6 +165,8 @@ void validateEnvelope(Json operation) {
     switch (command) {
       case 'add_exercise':
         _keys(payload, {'exercise'});
+      case 'add_set':
+        _keys(payload, {'exercise_id', 'set'});
       case 'reorder_exercises':
         _keys(payload, {'exercise_ids'});
       case 'skip_exercise':
@@ -363,46 +365,47 @@ void _validateExercise(Json exercise, Set<String> ids) {
     sets.isNotEmpty && sets.length <= 100,
     'Use 1–100 sets per exercise.',
   );
-  for (final rawSet in sets) {
-    final item = rawSet as Json;
-    _keys(item, {'set_id', 'set_class', 'set_purpose', 'planned'});
-    require(
-      Uuid.isValidUUID(fromString: item['set_id'] as String),
-      'Use a stable set UUID.',
-    );
-    require(ids.add(item['set_id'] as String), 'Child IDs must be distinct.');
-    require(
-      ['warmup', 'working'].contains(item['set_class']),
-      'Choose a set class.',
-    );
-    require(
-      ['regular', 'top', 'backoff'].contains(item['set_purpose']),
-      'Choose a set purpose.',
-    );
-    final planned = item['planned'] as Json;
-    _keys(planned, {'rest_seconds'}, {'reps', 'load'});
-    if (planned['load'] != null) {
-      validateLoad(
-        planned['load'] as Json,
-        exercise['loading_basis'] as String,
-      );
-    }
-    final reps = planned['reps'];
-    require(
-      reps == null || (reps is int && reps > 0 && reps <= _maxReps),
-      'Planned reps must be positive.',
-    );
-    final rest = planned['rest_seconds'];
-    require(
-      rest is int && rest >= 0 && rest <= 3600,
-      'Rest target must be 0–3600 seconds.',
-    );
+  for (final item in sets.cast<Json>()) {
+    _validatePlannedSet(item, ids, exercise['loading_basis'] as String);
   }
+}
+
+void _validatePlannedSet(Json item, Set<String> ids, String loadingBasis) {
+  _keys(item, {'set_id', 'set_class', 'set_purpose', 'planned'});
+  require(
+    Uuid.isValidUUID(fromString: item['set_id'] as String),
+    'Use a stable set UUID.',
+  );
+  require(ids.add(item['set_id'] as String), 'Child IDs must be distinct.');
+  require(
+    ['warmup', 'working'].contains(item['set_class']),
+    'Choose a set class.',
+  );
+  require(
+    ['regular', 'top', 'backoff'].contains(item['set_purpose']),
+    'Choose a set purpose.',
+  );
+  final planned = item['planned'] as Json;
+  _keys(planned, {'rest_seconds'}, {'reps', 'load'});
+  if (planned['load'] != null) {
+    validateLoad(planned['load'] as Json, loadingBasis);
+  }
+  final reps = planned['reps'];
+  require(
+    reps == null || (reps is int && reps > 0 && reps <= _maxReps),
+    'Planned reps must be positive.',
+  );
+  final rest = planned['rest_seconds'];
+  require(
+    rest is int && rest >= 0 && rest <= 3600,
+    'Rest target must be 0–3600 seconds.',
+  );
 }
 
 bool isWorkoutEditCommand(Object? command) => const {
   'create_empty_session',
   'add_exercise',
+  'add_set',
   'reorder_exercises',
   'skip_exercise',
   'substitute_exercise',
@@ -541,6 +544,24 @@ void _applyWorkoutEdit(Json state, String command, Json payload) {
     state['exercises'] = [for (final id in order) indexed[id]!];
     return;
   }
+  final ids = {
+    state['aggregate_id'] as String,
+    ...indexed.keys,
+    ...allSets(state).map((set) => set['set_id'] as String),
+  };
+  if (command == 'add_set') {
+    final exercise = indexed[payload['exercise_id']];
+    require(
+      exercise != null && exercise['skipped'] != true,
+      'Exercise is unavailable.',
+    );
+    final sets = (exercise!['sets'] as List).cast<Json>();
+    require(sets.length < 100, 'Use at most 100 sets per exercise.');
+    final added = copyJson(payload['set'] as Json);
+    _validatePlannedSet(added, ids, exercise['loading_basis'] as String);
+    sets.add({...added, 'observation': null});
+    return;
+  }
   Json? original;
   if (command != 'add_exercise') {
     original = indexed[payload['exercise_id']];
@@ -554,11 +575,7 @@ void _applyWorkoutEdit(Json state, String command, Json payload) {
   }
   require(exercises.length < 50, 'Use at most 50 exercises in one workout.');
   final added = copyJson(payload['exercise'] as Json);
-  _validateExercise(added, {
-    state['aggregate_id'] as String,
-    ...indexed.keys,
-    ...allSets(state).map((set) => set['set_id'] as String),
-  });
+  _validateExercise(added, ids);
   for (final set in added['sets'] as List) {
     set['observation'] = null;
   }
