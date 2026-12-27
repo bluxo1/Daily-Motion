@@ -146,7 +146,8 @@ void validateEnvelope(Json operation) {
     require(isUtcInstant(operation[key]), 'Use UTC timestamps.');
   }
   final payload = operation['payload'] as Json;
-  if (operation['command'] == 'create_session') {
+  final command = operation['command'];
+  if (command == 'create_session' || command == 'create_empty_session') {
     _keys(payload, {'name', 'timezone', 'exercises'});
     require(
       operation['expected_revision'] == 0,
@@ -156,7 +157,22 @@ void validateEnvelope(Json operation) {
       ['UTC', 'Asia/Kolkata', 'Asia/Calcutta'].contains(payload['timezone']),
       'This foundation supports UTC and India timezones.',
     );
-  } else if (['record_set', 'correct_set'].contains(operation['command'])) {
+  } else if (isWorkoutEditCommand(command)) {
+    require(
+      operation['expected_revision'] != 0,
+      'Review the current workout revision.',
+    );
+    switch (command) {
+      case 'add_exercise':
+        _keys(payload, {'exercise'});
+      case 'reorder_exercises':
+        _keys(payload, {'exercise_ids'});
+      case 'skip_exercise':
+        _keys(payload, {'exercise_id'});
+      case 'substitute_exercise':
+        _keys(payload, {'exercise_id', 'exercise', 'reason'});
+    }
+  } else if (['record_set', 'correct_set'].contains(command)) {
     _keys(
       payload,
       {
@@ -268,27 +284,137 @@ void validateObservation(Json payload, Json exercise) {
   }
 }
 
-void validateCorrectionReason(Object? reason) {
+void validateCorrectionReason(Object? reason) =>
+    _validateWorkoutReason(reason, 'correction');
+
+void validateSubstitutionReason(Object? reason) =>
+    _validateWorkoutReason(reason, 'substitution');
+
+void _validateWorkoutReason(Object? reason, String action) {
   if (reason is! String || !_nonblankCorrectionReason.hasMatch(reason)) {
-    throw const WorkoutValidation(
-      'Give a correction reason.',
+    throw WorkoutValidation(
+      action == 'correction'
+          ? 'Give a correction reason.'
+          : 'Give a reason for the $action.',
       field: SetEntryField.reason,
     );
   }
   require(
     reason.runes.length <= correctionReasonLimit,
-    'Use $correctionReasonLimit characters or fewer for the correction reason.',
+    'Use $correctionReasonLimit characters or fewer for the $action reason.',
     field: SetEntryField.reason,
   );
 }
 
-/// The Phase 0 reducer changes performed observations without changing prescriptions.
+void _validateExercise(Json exercise, Set<String> ids) {
+  _keys(
+    exercise,
+    {
+      'session_exercise_id',
+      'variant_id',
+      'name',
+      'loading_basis',
+      'rep_convention',
+      'sets',
+    },
+    {'side'},
+  );
+  require(
+    Uuid.isValidUUID(fromString: exercise['session_exercise_id'] as String) &&
+        Uuid.isValidUUID(fromString: exercise['variant_id'] as String),
+    'Use stable exercise UUIDs.',
+  );
+  require(
+    exercise['name'] is String &&
+        exercise['name'].isNotEmpty &&
+        (exercise['name'] as String).runes.length <= 120,
+    'Name the exercise.',
+  );
+  require(
+    [
+      'total_external',
+      'per_implement',
+      'machine_stack',
+      'added_bodyweight',
+      'assistance',
+      'bodyweight_only',
+    ].contains(exercise['loading_basis']),
+    'Unsupported loading convention.',
+  );
+  require(
+    [
+      'bilateral',
+      'per_side',
+      'alternating_total',
+    ].contains(exercise['rep_convention']),
+    'Unsupported rep convention.',
+  );
+  require(
+    exercise['side'] == null ||
+        ['left', 'right', 'both', 'unspecified'].contains(exercise['side']),
+    'Unsupported side.',
+  );
+  require(
+    ids.add(exercise['session_exercise_id'] as String),
+    'Child IDs must be distinct.',
+  );
+  final sets = exercise['sets'] as List;
+  require(
+    sets.isNotEmpty && sets.length <= 100,
+    'Use 1–100 sets per exercise.',
+  );
+  for (final rawSet in sets) {
+    final item = rawSet as Json;
+    _keys(item, {'set_id', 'set_class', 'set_purpose', 'planned'});
+    require(
+      Uuid.isValidUUID(fromString: item['set_id'] as String),
+      'Use a stable set UUID.',
+    );
+    require(ids.add(item['set_id'] as String), 'Child IDs must be distinct.');
+    require(
+      ['warmup', 'working'].contains(item['set_class']),
+      'Choose a set class.',
+    );
+    require(
+      ['regular', 'top', 'backoff'].contains(item['set_purpose']),
+      'Choose a set purpose.',
+    );
+    final planned = item['planned'] as Json;
+    _keys(planned, {'rest_seconds'}, {'reps', 'load'});
+    if (planned['load'] != null) {
+      validateLoad(
+        planned['load'] as Json,
+        exercise['loading_basis'] as String,
+      );
+    }
+    final reps = planned['reps'];
+    require(
+      reps == null || (reps is int && reps > 0 && reps <= _maxReps),
+      'Planned reps must be positive.',
+    );
+    final rest = planned['rest_seconds'];
+    require(
+      rest is int && rest >= 0 && rest <= 3600,
+      'Rest target must be 0–3600 seconds.',
+    );
+  }
+}
+
+bool isWorkoutEditCommand(Object? command) => const {
+  'create_empty_session',
+  'add_exercise',
+  'reorder_exercises',
+  'skip_exercise',
+  'substitute_exercise',
+}.contains(command);
+
+/// Reduce a validated operation without mutating its input or prior projection.
 Json? applyOperation(Json? previous, Json op, {int? revision}) {
   final command = op['command'];
   final payload = op['payload'] as Json;
   final id = op['aggregate_id'];
   Json state;
-  if (command == 'create_session') {
+  if (command == 'create_session' || command == 'create_empty_session') {
     require(previous == null, 'This workout already exists.');
     require(
       payload['name'] is String &&
@@ -298,108 +424,14 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
     );
     final exercises = payload['exercises'] as List;
     require(
-      exercises.isNotEmpty && exercises.length <= 50,
-      'Use 1–50 exercises for this spike.',
+      command == 'create_empty_session'
+          ? exercises.isEmpty
+          : exercises.isNotEmpty && exercises.length <= 50,
+      'An empty start has no exercises. A planned start requires 1 to 50.',
     );
     final ids = <String>{id as String};
     for (final raw in exercises) {
-      final exercise = raw as Json;
-      _keys(
-        exercise,
-        {
-          'session_exercise_id',
-          'variant_id',
-          'name',
-          'loading_basis',
-          'rep_convention',
-          'sets',
-        },
-        {'side'},
-      );
-      require(
-        Uuid.isValidUUID(
-              fromString: exercise['session_exercise_id'] as String,
-            ) &&
-            Uuid.isValidUUID(fromString: exercise['variant_id'] as String),
-        'Use stable exercise UUIDs.',
-      );
-      require(
-        exercise['name'] is String &&
-            exercise['name'].isNotEmpty &&
-            (exercise['name'] as String).runes.length <= 120,
-        'Name the exercise.',
-      );
-      require(
-        [
-          'total_external',
-          'per_implement',
-          'machine_stack',
-          'added_bodyweight',
-          'assistance',
-          'bodyweight_only',
-        ].contains(exercise['loading_basis']),
-        'Unsupported loading convention.',
-      );
-      require(
-        [
-          'bilateral',
-          'per_side',
-          'alternating_total',
-        ].contains(exercise['rep_convention']),
-        'Unsupported rep convention.',
-      );
-      require(
-        exercise['side'] == null ||
-            ['left', 'right', 'both', 'unspecified'].contains(exercise['side']),
-        'Unsupported side.',
-      );
-      require(
-        ids.add(exercise['session_exercise_id'] as String),
-        'Child IDs must be distinct.',
-      );
-      final sets = exercise['sets'] as List;
-      require(
-        sets.isNotEmpty && sets.length <= 100,
-        'Use 1–100 sets per exercise.',
-      );
-      for (final rawSet in sets) {
-        final item = rawSet as Json;
-        _keys(item, {'set_id', 'set_class', 'set_purpose', 'planned'});
-        require(
-          Uuid.isValidUUID(fromString: item['set_id'] as String),
-          'Use a stable set UUID.',
-        );
-        require(
-          ids.add(item['set_id'] as String),
-          'Child IDs must be distinct.',
-        );
-        require(
-          ['warmup', 'working'].contains(item['set_class']),
-          'Choose a set class.',
-        );
-        require(
-          ['regular', 'top', 'backoff'].contains(item['set_purpose']),
-          'Choose a set purpose.',
-        );
-        final planned = item['planned'] as Json;
-        _keys(planned, {'rest_seconds'}, {'reps', 'load'});
-        if (planned['load'] != null) {
-          validateLoad(
-            planned['load'] as Json,
-            exercise['loading_basis'] as String,
-          );
-        }
-        final reps = planned['reps'];
-        require(
-          reps == null || (reps is int && reps > 0 && reps <= _maxReps),
-          'Planned reps must be positive.',
-        );
-        final rest = planned['rest_seconds'];
-        require(
-          rest is int && rest >= 0 && rest <= 3600,
-          'Rest target must be 0–3600 seconds.',
-        );
-      }
+      _validateExercise(raw as Json, ids);
     }
     state = {
       ...copyJson(payload),
@@ -421,7 +453,9 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
     );
     state = copyJson(previous!);
     if (command == 'delete_session') return null;
-    if (command == 'record_set' || command == 'correct_set') {
+    if (isWorkoutEditCommand(command)) {
+      _applyWorkoutEdit(state, command as String, payload);
+    } else if (command == 'record_set' || command == 'correct_set') {
       final exercises = (state['exercises'] as List).cast<Json>();
       final matches = exercises
           .where(
@@ -440,7 +474,9 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
       validateObservation(payload, exercise);
       if (command == 'record_set') {
         require(
-          state['status'] == 'active' && original == null,
+          state['status'] == 'active' &&
+              exercise['skipped'] != true &&
+              original == null,
           'This set is already recorded or the workout has finished.',
         );
         require(
@@ -485,6 +521,54 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
     if (revision != null) state['revision'] = revision;
   }
   return state;
+}
+
+void _applyWorkoutEdit(Json state, String command, Json payload) {
+  require(state['status'] == 'active', 'Only active workouts can be edited.');
+  final exercises = (state['exercises'] as List).cast<Json>();
+  final indexed = {
+    for (final item in exercises) item['session_exercise_id'] as String: item,
+  };
+  if (command == 'reorder_exercises') {
+    final order = (payload['exercise_ids'] as List).cast<String>();
+    require(
+      order.length >= 2 &&
+          order.length == exercises.length &&
+          order.toSet().length == order.length &&
+          order.every(indexed.containsKey),
+      'Review the exercise order and try again.',
+    );
+    state['exercises'] = [for (final id in order) indexed[id]!];
+    return;
+  }
+  Json? original;
+  if (command != 'add_exercise') {
+    original = indexed[payload['exercise_id']];
+    require(
+      original != null && original['skipped'] != true,
+      'Exercise is unavailable.',
+    );
+    original!['skipped'] = true;
+    if (command == 'skip_exercise') return;
+    validateSubstitutionReason(payload['reason']);
+  }
+  require(exercises.length < 50, 'Use at most 50 exercises in one workout.');
+  final added = copyJson(payload['exercise'] as Json);
+  _validateExercise(added, {
+    state['aggregate_id'] as String,
+    ...indexed.keys,
+    ...allSets(state).map((set) => set['set_id'] as String),
+  });
+  for (final set in added['sets'] as List) {
+    set['observation'] = null;
+  }
+  if (original == null) {
+    exercises.add(added);
+  } else {
+    added['replaces_exercise_id'] = original['session_exercise_id'];
+    added['substitution_reason'] = payload['reason'];
+    exercises.insert(exercises.indexOf(original) + 1, added);
+  }
 }
 
 Iterable<Json> allSets(Json state) sync* {

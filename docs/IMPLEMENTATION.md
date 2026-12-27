@@ -2916,3 +2916,49 @@ formatting and documentation checks passed.
 [Rollback and qualification](PROFILE_PREFERENCES.md#flutter-onboarding-and-offline-edits)
 require retaining SQLite10 and PostgreSQL migration 0006. Physical-device
 durability, hosted provider acceptance and operator qualification remain open.
+
+
+## Active workout editing compatibility candidate
+
+Based on `ac5bf1c`, contract 5 carries empty workout creation and active
+exercise additions, reordering, skips and substitutions. The reducer and
+PostgreSQL projections keep exercise identities, original observations and
+substitution lineage. Accepting an incompatible command raises the minimum
+reader version atomically. Existing OpenAPI paths and components match the
+previous checkpoint. Hosted mutation admission remains closed.
+
+The [connected compatibility case](../apps/mobile/test/active_workout_editing_connected_http_test.dart)
+passed against FastAPI and PostgreSQL, including duplicate delivery, refusal
+on both older contracts and agreement between Dart feed replay and the server
+snapshot. All 12 workout resolution regressions and the account preferences
+case also passed with zero skips. The focused API and contract run passed
+139 cases that included the connected compatibility test, with zero skips.
+The focused Flutter regression suite passed 67 cases with zero skips.
+Static analysis, formatting and documentation validation passed.
+
+The confirmed contract-5 Keep local command replaces the original workout
+and retains the displaced server workout under a separate identity in the
+same transaction. The connected test verified the copy, remapped substitution
+lineage and observations, and an idempotent retry. The follow-up API and
+contract run passed 42 cases, including that connected case, with zero skips.
+Existing v4 workout resolution remains available to owners on contracts 1 and 3.
+
+Flutter now confirms structural Keep local from conflict review and stores
+the exact v5 command, including its backup ID, in the SQLite resolution queue.
+The connected test reopens a file-backed client, loses an acknowledgement,
+retries with identical bytes, then installs the original and retained copy.
+It also verifies that the local draft survives. The feature uses the internal
+`DM_STRUCTURAL_WORKOUT_SYNC` opt-in.
+
+Train now starts an empty workout and resumes it through the existing workout
+route. The active editor adds exercises from the catalog, reorders instances,
+skips remaining sets and records a reason for substitution. Unfrozen empty
+workouts can be discarded. Prepared or synchronized workouts can be abandoned.
+
+The [targeted Flutter run](../apps/mobile/test/active_workout_controls_test.dart)
+passed 46 cases with zero skips, including 320 logical pixels at 200% text.
+The [connected suite](../apps/mobile/test/active_workout_editing_connected_http_test.dart)
+passed two cases with zero skips against FastAPI and PostgreSQL. A file-backed
+Flutter client reopened with byte-identical frozen creation, synchronized six
+queued commands, converged with a second client, and preserved local changes
+when the second client edited the same workout.

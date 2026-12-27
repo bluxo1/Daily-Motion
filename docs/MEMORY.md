@@ -1459,3 +1459,16 @@ UTC date. The user asked when to commit and to continue. No Phase 1 work started
 - PR #38 merged as `47bc719`. The [field validation checkpoint](IMPLEMENTATION.md#2026-12-20---field-specific-correction-validation)
   records the shared rules, corrected field feedback and SQLite retry
   evidence. Native keyboards and accessibility qualification remain open.
+
+
+## 2026-12-28 - Contract-5 workout editing review
+
+[PR #48](https://github.com/bluxo1/Daily-Motion/pull/48) starts from the
+locally signed `ff8ca47` and `12971e7` commits. Internal builds support
+empty workouts, active exercise editing and confirmed structural Keep local.
+Review found that floor-5 accounts could not submit ordinary queued resolutions
+to the v4 endpoint. The v5 endpoint now accepts the original frozen v4 body
+and receipt identity, and resolves matching contract-5 projections.
+Focused verification passed 46 API/contract cases including a connected
+harness with two Flutter cases and zero skips. Public admission, physical
+devices, provider and operator qualification remain open.

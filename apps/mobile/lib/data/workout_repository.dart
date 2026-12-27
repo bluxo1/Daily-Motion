@@ -306,6 +306,73 @@ class WorkoutRepository {
     return id;
   }
 
+  Future<String> startEmptyWorkout() async {
+    final id = newId();
+    await _commit(id, 'create_empty_session', {
+      'name': 'Empty workout',
+      'timezone': 'UTC',
+      'exercises': [],
+    }, structural: true);
+    return id;
+  }
+
+  Future<void> editActiveWorkout(
+    String id,
+    int reviewedSequence,
+    String command,
+    Json payload,
+  ) async {
+    require(
+      isWorkoutEditCommand(command) && command != 'create_empty_session',
+      'Choose an active workout edit.',
+    );
+    await _commit(
+      id,
+      command,
+      payload,
+      structural: true,
+      reviewedSequence: reviewedSequence,
+    );
+  }
+
+  Future<void> discardUnsentEmptyWorkout(
+    String id,
+    int reviewedSequence,
+  ) async {
+    await db.transaction(() async {
+      await _guard();
+      await _requireLegacySync();
+      final current = await _read(id);
+      require(
+        current != null &&
+            current['local_seq'] == reviewedSequence &&
+            current['status'] == 'active' &&
+            current['conflict'] != true &&
+            (current['exercises'] as List).isEmpty,
+        'The workout changed. Review it again before discarding.',
+      );
+      final commands = await db
+          .customSelect(
+            'SELECT operation,state,frozen_body FROM outbox WHERE session_id=?',
+            variables: [Variable(id)],
+          )
+          .get();
+      final creation = commands.singleOrNull;
+      require(
+        creation != null &&
+            creation.read<String>('state') == 'pending' &&
+            creation.readNullable<String>('frozen_body') == null &&
+            (jsonDecode(creation.read<String>('operation'))
+                    as Json)['command'] ==
+                'create_empty_session',
+        'This workout may already be syncing. Abandon it to end it safely.',
+      );
+      await db.customStatement('DELETE FROM outbox WHERE session_id=?', [id]);
+      await db.customStatement('DELETE FROM sessions WHERE id=?', [id]);
+    });
+    _signalCommit(Duration.zero);
+  }
+
   Future<bool> commit(String id, String command, Json payload) =>
       _commit(id, command, payload);
 
@@ -334,11 +401,18 @@ class WorkoutRepository {
     Json payload, {
     bool notify = true,
     String? reviewedObservation,
+    bool structural = false,
+    int? reviewedSequence,
   }) async {
     final watch = Stopwatch()..start();
     final timing = command == 'record_set' ? await _restClock.sample() : null;
     final result = await db.transaction(() async {
       await _guard();
+      if (structural) await _requireLegacySync();
+      require(
+        structural == isWorkoutEditCommand(command),
+        'Use a compatible workout editor.',
+      );
       require(
         command != 'delete_session',
         'Permanent local erasure is not enabled in the foundation build.',
@@ -360,6 +434,15 @@ class WorkoutRepository {
         );
       }
       final previous = await _read(id);
+      if (reviewedSequence != null) {
+        require(
+          previous != null &&
+              previous['local_seq'] == reviewedSequence &&
+              previous['status'] == 'active' &&
+              previous['conflict'] != true,
+          'The workout changed. Review the latest exercises before editing.',
+        );
+      }
       if (reviewedObservation != null) {
         final current = previous == null
             ? null
@@ -372,15 +455,23 @@ class WorkoutRepository {
           throw const ReviewedSetChanged();
         }
       }
-      if (command == 'create_session') {
-        final ids = <String>[id];
-        for (final raw in payload['exercises'] as List) {
-          final exercise = raw as Json;
-          ids.add(exercise['session_exercise_id'] as String);
-          ids.addAll(
-            (exercise['sets'] as List).map((item) => item['set_id'] as String),
-          );
-        }
+      final creating =
+          command == 'create_session' || command == 'create_empty_session';
+      final newExercises = creating
+          ? (payload['exercises'] as List).cast<Json>()
+          : (command == 'add_exercise' || command == 'substitute_exercise')
+          ? [payload['exercise'] as Json]
+          : const <Json>[];
+      if (creating || newExercises.isNotEmpty) {
+        final ids = <String>[
+          if (creating) id,
+          for (final exercise in newExercises) ...[
+            exercise['session_exercise_id'] as String,
+            for (final item in exercise['sets'] as List)
+              item['set_id'] as String,
+          ],
+        ];
+        if (structural) await _guardWorkoutRoutineIdentities(ids);
         for (final child in ids) {
           final used = await db
               .customSelect(
@@ -398,6 +489,8 @@ class WorkoutRepository {
             'This workout or child ID is already used or retired.',
           );
         }
+      }
+      if (creating) {
         for (final row
             in await db.customSelect('SELECT metadata FROM sessions').get()) {
           require(
@@ -474,12 +567,21 @@ class WorkoutRepository {
         'This edit exceeds the command size limit. Your draft is retained.',
       );
       final domainOperation = _withoutRecoveryFields(operation);
-      validateEnvelope(domainOperation);
+      // A dependent offline edit can originate at revision zero. Its wire
+      // revision is assigned only after its predecessor receives a receipt.
+      final validationOperation = structural && !creating && branchBase == 0
+          ? {...domainOperation, 'expected_revision': 1}
+          : domainOperation;
+      validateEnvelope(validationOperation);
       try {
-        validateTransport(
-          origin == null ? 'Operation' : 'OperationV2',
-          operation,
-        );
+        if (structural) {
+          validateTransport('EditWorkoutOperation', validationOperation);
+        } else {
+          validateTransport(
+            origin == null ? 'Operation' : 'OperationV2',
+            operation,
+          );
+        }
       } on ContractViolation {
         throw const WorkoutValidation(
           'This edit does not match the supported workout contract. Your draft is retained.',
@@ -722,7 +824,10 @@ class WorkoutRepository {
   });
 
   /// Freezing precedes HTTP. A dependent uses its own predecessor receipt, even after newer pulls.
-  Future<String?> prepareHead(String id) => db.transaction(() async {
+  Future<String?> prepareHead(
+    String id, {
+    bool structural = true,
+  }) => db.transaction(() async {
     await _guard();
     final resolution = await _latestWorkoutResolution(id);
     if (resolution != null && resolution.read<String>('state') != 'accepted') {
@@ -746,6 +851,8 @@ class WorkoutRepository {
         )
         .getSingleOrNull();
     if (row == null || row.read<String>('state') != 'pending') return null;
+    final op = jsonDecode(row.read<String>('operation')) as Json;
+    if (!structural && isWorkoutEditCommand(op['command'])) return null;
     if (await _recoveryRequired() && !await _eligibleRecoveryHead(row)) {
       return null;
     }
@@ -788,7 +895,6 @@ class WorkoutRepository {
       );
       return null;
     }
-    final op = jsonDecode(row.read<String>('operation')) as Json;
     op['expected_revision'] = revision;
     final frozen = canonicalJson(op);
     await db.customStatement(

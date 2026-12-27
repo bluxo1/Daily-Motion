@@ -24,6 +24,78 @@ conflict as any stale edit. Confirmed choices never change the units or
 effort scales recorded in past workouts. The original account initialization
 and workout feed remain compatible.
 
+## Active workout editing compatibility
+
+Development and test servers accept workout editing at `/v5/me` and
+`/v5/sync/*` with `X-DM-Contract: 5`. Contract 5 carries the existing workout
+and routine commands in addition to the new commands below. Existing operation
+bodies and server receipts keep their canonical identity.
+
+| Command | Payload and behavior |
+| --- | --- |
+| `create_empty_session` | Name, timezone and an empty `exercises` list. Starts an active session at root revision 1. |
+| `add_exercise` | One exercise snapshot with fresh exercise and set UUIDs. Appends it to the active session. |
+| `reorder_exercises` | A complete ordered list of current exercise instance IDs. Keeps the exercise and set IDs and all their observations. |
+| `skip_exercise` | One current exercise instance ID. Marks its remaining work skipped without recording actuals. |
+| `substitute_exercise` | Original instance ID, replacement exercise snapshot with fresh child IDs, and a reason. Preserves the original and its observations, skips its remaining work, and inserts the replacement immediately after it. |
+
+Flutter starts an empty workout without exercise or set placeholders. An
+empty workout can be discarded while its creation is still unfrozen in the
+local outbox. After preparation, abandon it through the revisioned
+`abandon_session` command. Completion still requires an attempted set.
+
+The active workout editor uses the catalog for additions and replacements.
+An addition creates blank working sets. Reordering preserves exercise and set
+identities. Skip and substitution leave existing observations and drafts on
+the original exercise. Substitution requires a reason and never changes the
+source routine. A stale editor must review the latest exercise order before
+saving.
+
+The first accepted new command raises the owner's minimum sync contract to 5
+in the same transaction as the mutation receipt and feed entry. All legacy
+sync entry points then return `426 upgrade_required`. Owners who only send
+legacy operations keep their existing minimum contract. Negotiation alone
+never changes it. The server neither filters feed events nor serves an older
+snapshot after the owner upgrades. The v1 account initialization and v4
+training preferences endpoints remain available on the upgraded API.
+
+Contract-5 clients submit workout resolutions through the v5 endpoint.
+It accepts unchanged frozen v4 requests and reuses their original receipt
+digests. Keep local and Save both can carry contract-5 snapshots when both
+workout structures match. Contract-4 clients can continue resolving conflicts
+for their eligible owners. Internal Flutter builds can use v5 sync for empty
+start and active exercise editing. Hosted servers reject batches containing
+new edit commands.
+Migration 0007 retains existing owner data and requires a compatible API
+binary for contract-5 owners and account retirement.
+
+
+### Confirmed structural Keep local
+
+`POST /v5/sync/workout-resolution` accepts `keep_local_with_backup` in
+development and test environments. The request includes the reviewed
+revision and generation, the local projection, `confirmed: true`, a
+`mutation_id` and a stable `copied_workout_id`. The existing workout keeps
+its root identity and receives the submitted exercise structure. The former
+server projection is retained as a separate workout at revision 1.
+Its exercise and set IDs are fresh. Observation ownership and substitution
+links refer to the copy's child identities.
+
+The receipt acknowledges the original workout's new revision and the retained
+copy's identity. An identical retry reproduces that receipt. Ownership,
+revision, generation and child identity checks run before a write. The
+replacement, copy, receipt and bootstrap cutoff commit together. Clients
+must bootstrap from contract 5 to install both workouts. Flutter's conflict review compares exercise order and asks for explicit
+confirmation. It persists the request and copy ID before attempting delivery.
+The client installs an authoritative snapshot and clears the conflict in one
+SQLite transaction after acknowledgement. Existing drafts on the local branch
+stay in place. A stale decision keeps the local workout available for review.
+
+Use `--dart-define=DM_STRUCTURAL_WORKOUT_SYNC=true` with a non-release Flutter
+build and a development or test API. SQLite11 guards edited projections and
+frozen requests from older local readers. Keep a SQLite11-capable app when
+rolling back. The older sync contracts and hosted admission rules are unchanged.
+
 ## Workout conflict resolution
 
 `POST /v4/sync/workout-resolution` accepts `KeepLocalResolution`,

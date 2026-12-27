@@ -52,6 +52,42 @@ class WorkoutController extends AsyncNotifier<List<Json>> {
     });
   }
 
+  Future<String> startEmpty() {
+    final target = repository;
+    return _enqueue(() async {
+      final id = await target.startEmptyWorkout();
+      await _refresh(target);
+      return id;
+    });
+  }
+
+  Future<void> editExercises(Json reviewed, String command, Json payload) {
+    final target = repository;
+    return _enqueue(() async {
+      try {
+        await target.editActiveWorkout(
+          reviewed['aggregate_id'] as String,
+          reviewed['local_seq'] as int,
+          command,
+          payload,
+        );
+      } finally {
+        await _refresh(target);
+      }
+    });
+  }
+
+  Future<void> discardEmpty(Json reviewed) {
+    final target = repository;
+    return _enqueue(() async {
+      await target.discardUnsentEmptyWorkout(
+        reviewed['aggregate_id'] as String,
+        reviewed['local_seq'] as int,
+      );
+      await _refresh(target);
+    });
+  }
+
   Future<bool> record(
     String sessionId,
     Json exercise,

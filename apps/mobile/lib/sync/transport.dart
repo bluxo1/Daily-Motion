@@ -40,6 +40,17 @@ abstract interface class WorkoutResolutionTransport {
   Future<Json> resolveWorkout(String frozenBody);
 }
 
+abstract interface class StructuralWorkoutTransport {
+  bool get structuralWorkoutSyncEnabled;
+  Future<MeResponse5Dto> workoutMe();
+  Future<PushResponse5Dto> pushWorkoutEdits(String frozenBatch);
+  Future<PullResponse5Dto> pullWorkoutEdits(String? cursor);
+  Future<BootstrapManifest5Dto> bootstrapWorkoutEdits(String installation);
+  Future<SnapshotPage5Dto> workoutEditPage(String token, int index);
+  Future<MeResponse5Dto> validateWorkoutEditSnapshot(String token);
+  Future<Json> resolveWorkoutV5(String frozenBody);
+}
+
 abstract interface class TrainingPreferencesTransport {
   Future<TrainingPreferencesStateDto> trainingPreferences();
   Future<TrainingPreferencesResultDto> saveTrainingPreferences(String body);
@@ -50,6 +61,7 @@ class HttpSyncTransport
         SyncTransport,
         RoutineSyncTransport,
         WorkoutResolutionTransport,
+        StructuralWorkoutTransport,
         TrainingPreferencesTransport {
   @override
   Future<Json> resolveWorkout(String frozenBody) => _request(
@@ -59,6 +71,69 @@ class HttpSyncTransport
     contract: 4,
   );
 
+  @override
+  Future<MeResponse5Dto> workoutMe() async =>
+      MeResponse5Dto.fromJson(await _request('GET', '/v5/me', contract: 5));
+
+  @override
+  Future<PushResponse5Dto> pushWorkoutEdits(String frozenBatch) async =>
+      PushResponse5Dto.fromJson(
+        await _request('POST', '/v5/sync/push', body: frozenBatch, contract: 5),
+      );
+
+  @override
+  Future<PullResponse5Dto> pullWorkoutEdits(String? cursor) async =>
+      PullResponse5Dto.fromJson(
+        await _request(
+          'GET',
+          '/v5/sync/pull',
+          query: {'cursor': ?cursor},
+          contract: 5,
+        ),
+      );
+
+  @override
+  Future<BootstrapManifest5Dto> bootstrapWorkoutEdits(
+    String installation,
+  ) async => BootstrapManifest5Dto.fromJson(
+    await _request(
+      'POST',
+      '/v5/sync/bootstrap',
+      body: canonicalJson({'installation_id': installation}),
+      contract: 5,
+    ),
+  );
+
+  @override
+  Future<SnapshotPage5Dto> workoutEditPage(String token, int index) async =>
+      SnapshotPage5Dto.fromJson(
+        await _request(
+          'GET',
+          '/v5/sync/bootstrap/pages/$index',
+          query: {'token': token},
+          contract: 5,
+        ),
+      );
+
+  @override
+  Future<MeResponse5Dto> validateWorkoutEditSnapshot(String token) async =>
+      MeResponse5Dto.fromJson(
+        await _request(
+          'GET',
+          '/v5/sync/bootstrap/validate',
+          query: {'token': token},
+          contract: 5,
+        ),
+      );
+
+  @override
+  Future<Json> resolveWorkoutV5(String frozenBody) => _request(
+    'POST',
+    '/v5/sync/workout-resolution',
+    body: frozenBody,
+    contract: 5,
+  );
+
   final Uri base;
   final Future<String?> Function() accessToken;
   final Duration timeout;
@@ -66,6 +141,8 @@ class HttpSyncTransport
   final bool allowLoopbackHttp;
   @override
   final bool routineSyncEnabled;
+  @override
+  final bool structuralWorkoutSyncEnabled;
   String? _cycleToken;
   HttpSyncTransport(
     this.base,
@@ -74,6 +151,7 @@ class HttpSyncTransport
     HttpClient? client,
     this.allowLoopbackHttp = false,
     this.routineSyncEnabled = false,
+    this.structuralWorkoutSyncEnabled = false,
   }) : client = client ?? HttpClient() {
     if (base.scheme != 'https' &&
         !(allowLoopbackHttp &&
@@ -106,6 +184,7 @@ class HttpSyncTransport
       client: client,
       allowLoopbackHttp: allowLoopbackHttp,
       routineSyncEnabled: routineSyncEnabled,
+      structuralWorkoutSyncEnabled: structuralWorkoutSyncEnabled,
     );
   }
 

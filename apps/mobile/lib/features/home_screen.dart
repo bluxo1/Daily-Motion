@@ -40,7 +40,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
   bool get routinesEnabled =>
       internalRoutineAccess(widget.localRoutinesEnabled);
 
-  bool get trainingBusy => opening || preparing || startingRoutine;
+  bool get trainingBusy => starting || opening || preparing || startingRoutine;
 
   Future<void> open(String id) async {
     if (opening) return;
@@ -147,12 +147,19 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
-  Future<void> start() async {
-    if (starting) return;
+  Future<void> start({bool empty = false}) async {
+    if (trainingBusy) return;
+    final target = ref.read(repositoryProvider);
     setState(() => starting = true);
     try {
-      final id = await ref.read(workoutsProvider.notifier).start();
-      if (mounted) open(id);
+      final controller = ref.read(workoutsProvider.notifier);
+      final id = await (empty ? controller.startEmpty() : controller.start());
+      if (mounted &&
+          identical(ref.read(repositoryProvider), target) &&
+          ModalRoute.of(context)?.isCurrent == true &&
+          destination == 0) {
+        await open(id);
+      }
     } catch (error) {
       if (mounted) {
         ScaffoldMessenger.of(context)
@@ -364,6 +371,15 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                     'Record your training on this device, even offline.',
                   ),
                   const SizedBox(height: 24),
+                ],
+                if (ref.watch(structuralWorkoutEditingProvider) &&
+                    !items.any((w) => w['status'] == 'active')) ...[
+                  FilledButton.icon(
+                    onPressed: trainingBusy ? null : () => start(empty: true),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Start empty workout'),
+                  ),
+                  const SizedBox(height: 16),
                 ],
                 if (widget.syntheticFixture)
                   Card(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../domain/workout.dart';
+import '../domain/exercise_catalog.dart';
 import '../domain/rest_timer.dart';
 import '../data/workout_repository.dart';
 import 'workout_controller.dart';
@@ -12,6 +13,8 @@ import 'sync_provider.dart';
 import 'workout_conflict_review.dart';
 import 'workout_presentation.dart';
 import 'exercise_progress.dart';
+import 'exercise_catalog_screen.dart';
+import 'substitution_reason_dialog.dart';
 
 AnimationStyle? _workoutModalAnimationStyle(BuildContext context) {
   // iOS reports Reduce Motion separately from Android's Remove animations.
@@ -36,6 +39,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   Timer? ticker;
   var finishing = false;
   var correctionOpen = false;
+  var editingExercises = false;
   var readingTimer = false;
   var timerReadAgain = false;
   var timerRevision = 0;
@@ -143,7 +147,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   }
 
   Future<void> finish({bool abandon = false}) async {
-    if (finishing || correctionOpen) return;
+    if (finishing || correctionOpen || editingExercises) return;
     final workoutRoute = ModalRoute.of(context);
     if (workoutRoute == null) return;
 
@@ -204,6 +208,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
   Future<void> correct(Json exercise, Json item) async {
     if (correctionOpen ||
         finishing ||
+        editingExercises ||
         ModalRoute.of(context)?.isCurrent != true) {
       return;
     }
@@ -248,9 +253,150 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
     }
   }
 
-  Widget exerciseSection(Json workout, Json exercise) {
+  Future<void> editExercise(
+    Json workout,
+    String action, {
+    Json? exercise,
+    int? index,
+  }) async {
+    if (editingExercises ||
+        finishing ||
+        correctionOpen ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final repository = ref.read(repositoryProvider);
+    final route = ModalRoute.of(context)!;
+    bool stillHere() =>
+        mounted &&
+        route.isCurrent &&
+        identical(ref.read(repositoryProvider), repository);
+    setState(() => editingExercises = true);
+    try {
+      final controller = ref.read(workoutsProvider.notifier);
+      if (action == 'discard') {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            scrollable: true,
+            title: const Text('Discard empty workout?'),
+            content: const Text(
+              'You can discard it before sync prepares it for upload.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('Discard'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !stillHere()) return;
+        await controller.discardEmpty(workout);
+        if (stillHere()) route.navigator!.pop();
+        return;
+      }
+
+      final Json payload;
+      final String command;
+      if (action == 'add' || action == 'substitute') {
+        final choice = await Navigator.of(context).push<CatalogDefinition>(
+          MaterialPageRoute(builder: (_) => const ExerciseCatalogScreen()),
+        );
+        if (choice == null || !mounted || !stillHere()) return;
+        final selected = choice.prescription(
+          repository.newId,
+          plannedReps: null,
+          restSeconds: 0,
+        );
+        if (action == 'substitute') {
+          final reason = await showDialog<String>(
+            context: context,
+            builder: (_) => SubstitutionReasonDialog(
+              original: exercise!['name'] as String,
+              replacement: choice.name,
+            ),
+          );
+          if (reason == null || !stillHere()) return;
+          command = 'substitute_exercise';
+          payload = {
+            'exercise': selected,
+            'exercise_id': exercise!['session_exercise_id'],
+            'reason': reason,
+          };
+        } else {
+          command = 'add_exercise';
+          payload = {'exercise': selected};
+        }
+      } else if (action == 'skip') {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (dialog) => AlertDialog(
+            scrollable: true,
+            title: Text("Skip remaining sets for ${exercise!['name']}?"),
+            content: const Text(
+              'Recorded sets and drafts stay with this exercise.',
+            ),
+            actions: [
+              TextButton(
+                onPressed: () => Navigator.pop(dialog),
+                child: const Text('Cancel'),
+              ),
+              FilledButton(
+                onPressed: () => Navigator.pop(dialog, true),
+                child: const Text('Skip remaining sets'),
+              ),
+            ],
+          ),
+        );
+        if (confirmed != true || !stillHere()) return;
+        command = 'skip_exercise';
+        payload = {'exercise_id': exercise!['session_exercise_id']};
+      } else {
+        final order = [
+          for (final entry in workout['exercises'] as List)
+            entry['session_exercise_id'] as String,
+        ];
+        final from = index!;
+        final moved = order.removeAt(from);
+        order.insert(from + (action == 'earlier' ? -1 : 1), moved);
+        command = 'reorder_exercises';
+        payload = {'exercise_ids': order};
+      }
+      if (stillHere()) {
+        await controller.editExercises(workout, command, payload);
+      }
+    } catch (error) {
+      if (mounted && stillHere()) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              error is WorkoutValidation
+                  ? error.message
+                  : 'The workout edit could not be saved.',
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => editingExercises = false);
+    }
+  }
+
+  Widget exerciseSection(
+    Json workout,
+    Json exercise,
+    int index, {
+    required bool editable,
+  }) {
     final sets = (exercise['sets'] as List).cast<Json>();
     final pending = sets.where((s) => s['observation'] == null).toList();
+    final skipped = exercise['skipped'] == true;
+    final exerciseCount = (workout['exercises'] as List).length;
     return Padding(
       key: ValueKey('exercise-${exercise['session_exercise_id']}'),
       padding: const EdgeInsets.only(top: 24),
@@ -266,7 +412,44 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
           ),
           const SizedBox(height: 8),
           Text(exerciseConvention(exercise)),
-          if (workout['status'] == 'active')
+          if (skipped) const Text('Remaining sets skipped'),
+          if (editable)
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: PopupMenuButton<String>(
+                enabled: !editingExercises && !finishing,
+                tooltip: 'Edit ${exercise['name']}, exercise ${index + 1}',
+                onSelected: (action) => editExercise(
+                  workout,
+                  action,
+                  exercise: exercise,
+                  index: index,
+                ),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'earlier',
+                    enabled: index > 0,
+                    child: const Text('Move earlier'),
+                  ),
+                  PopupMenuItem(
+                    value: 'later',
+                    enabled: index + 1 < exerciseCount,
+                    child: const Text('Move later'),
+                  ),
+                  PopupMenuItem(
+                    value: 'skip',
+                    enabled: !skipped && pending.isNotEmpty,
+                    child: const Text('Skip exercise'),
+                  ),
+                  PopupMenuItem(
+                    value: 'substitute',
+                    enabled: !skipped && exerciseCount < 50,
+                    child: const Text('Substitute exercise'),
+                  ),
+                ],
+              ),
+            ),
+          if (workout['status'] == 'active' && !skipped)
             PreviousPerformance(
               exercise: exercise,
               sessionId: widget.sessionId,
@@ -301,11 +484,13 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       ),
                     ),
             ),
-          if (workout['status'] == 'active' && pending.isNotEmpty) ...[
+          if (workout['status'] == 'active' &&
+              !skipped &&
+              pending.isNotEmpty) ...[
             const SizedBox(height: 16),
             SetEditor(
               key: ValueKey(pending.first['set_id']),
-              enabled: !finishing,
+              enabled: !finishing && !editingExercises,
               sessionId: widget.sessionId,
               exercise: exercise,
               item: pending.first,
@@ -356,6 +541,12 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
           );
         }
         final workout = matches.single;
+        final exercises = (workout['exercises'] as List).cast<Json>();
+        final structural = ref.watch(structuralWorkoutEditingProvider);
+        final editable =
+            structural &&
+            workout['status'] == 'active' &&
+            workout['conflict'] != true;
         final timer = timerDisplay;
         final restRevision = timer?.revision;
         final canChangeRest =
@@ -367,8 +558,16 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
               if (workout['status'] == 'active')
                 PopupMenuButton<String>(
                   tooltip: 'Workout options',
-                  onSelected: (_) => finish(abandon: true),
+                  enabled: !editingExercises && !finishing,
+                  onSelected: (choice) => choice == 'discard'
+                      ? editExercise(workout, 'discard')
+                      : finish(abandon: true),
                   itemBuilder: (_) => [
+                    if (editable && exercises.isEmpty)
+                      const PopupMenuItem(
+                        value: 'discard',
+                        child: Text('Discard unsynced workout'),
+                      ),
                     const PopupMenuItem(
                       value: 'abandon',
                       child: Text('Abandon workout'),
@@ -465,13 +664,35 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                     ),
                   ),
                 ],
-                for (final exercise
-                    in (workout['exercises'] as List).cast<Json>())
-                  exerciseSection(workout, exercise),
+                if (editable) ...[
+                  const SizedBox(height: 16),
+                  if (exercises.isEmpty) const Text('No exercises yet'),
+                  OutlinedButton.icon(
+                    onPressed:
+                        editingExercises || finishing || exercises.length >= 50
+                        ? null
+                        : () => editExercise(workout, 'add'),
+                    icon: const Icon(Icons.add),
+                    label: const Text('Add exercise'),
+                  ),
+                ],
+                for (final (index, exercise) in exercises.indexed)
+                  exerciseSection(workout, exercise, index, editable: editable),
                 if (workout['status'] == 'active') ...[
                   const SizedBox(height: 32),
                   OutlinedButton(
-                    onPressed: finishing ? null : finish,
+                    onPressed:
+                        finishing ||
+                            editingExercises ||
+                            (structural &&
+                                !allSets(workout).any(
+                                  (set) =>
+                                      set['observation'] != null &&
+                                      set['observation']['execution_status'] !=
+                                          'skipped',
+                                ))
+                        ? null
+                        : finish,
                     child: const Text('Finish workout'),
                   ),
                 ],

@@ -157,7 +157,7 @@ def test_migration_preserves_legacy_profile_without_inferring_choice(
             )
             config.attributes["connection"] = db
             with db.begin_nested():
-                command.upgrade(config, "head")
+                command.upgrade(config, "0006")
             assert db.scalar(text("SELECT version_num FROM public.alembic_version")) == "0006"
             assert (
                 db.scalar(

@@ -5,6 +5,11 @@ contract-3 compatibility boundary, immutable template lineage, pending branches
 and mixed bootstrap/feed behavior. The contract-1 workout shapes and separate
 O3 recovery authority are preserved.
 
+The development [active workout editing extension](API.md#active-workout-editing-compatibility)
+uses the same owner-wide refusal boundary at contract 5. Its new commands
+raise the minimum contract only upon acceptance. A legacy reader never
+advances a cursor over omitted edits or installs an incompatible snapshot.
+
 Status: accepted planning baseline. Updated: 2026-10-12. Implementation and fault qualification are still required.
 
 Connected Phase 0 desktop implementation evidence is recorded in

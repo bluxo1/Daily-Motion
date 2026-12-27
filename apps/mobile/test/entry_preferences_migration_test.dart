@@ -177,7 +177,7 @@ class FaultPreferencesDatabase extends TrainingDatabase {
     }
     await super.customStatement(statement, args);
     if (boundary == 'during' && ddl ||
-        boundary == 'after' && statement == 'PRAGMA user_version=10') {
+        boundary == 'after' && statement == 'PRAGMA user_version=11') {
       throw const FileSystemException('Controlled migration transaction fault');
     }
   }
@@ -208,7 +208,7 @@ void main() {
             .data
             .values
             .single,
-        10,
+        11,
       );
     } finally {
       repo.dispose();

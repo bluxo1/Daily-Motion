@@ -72,7 +72,7 @@ def apply_routine_change(
     )
     # This monotonically raised boundary applies to ALL v1 sync publication and
     # mutations, not just pages containing a routine. Never filter owner state.
-    state.minimum_sync_contract = 3
+    state.minimum_sync_contract = max(state.minimum_sync_contract, 3)
     return routine
 
 

@@ -16,6 +16,7 @@ from daily_motion.contracts import (
     PAGE_LIMIT,
     SNAPSHOT_LIMIT,
     CreateSession,
+    ExerciseSnapshot,
     Operation,
     RecordSet,
     canonical_json,
@@ -36,6 +37,15 @@ from daily_motion.models import (
     WorkoutSet,
 )
 from daily_motion.routine_contracts import RoutineOperation
+from daily_motion.workout_editing_contracts import (
+    AddExercise,
+    CreateEmptySession,
+    EditWorkoutOperation,
+    ReorderExercises,
+    SkipExercise,
+    SubstituteExercise,
+    SyncOperation5,
+)
 
 
 class DomainError(Exception):
@@ -65,7 +75,7 @@ def owner_guard(db: Session, owner: UUID, contract: int = 1) -> OwnerState:
 
 
 def require_sync_contract(state: OwnerState, contract: int) -> None:
-    if contract not in (1, 3) or contract < state.minimum_sync_contract:
+    if contract not in (1, 3, 5) or contract < state.minimum_sync_contract:
         raise HTTPException(426, detail={"code": "upgrade_required"})
 
 
@@ -138,14 +148,7 @@ def insert_workout(
     ids = [workout_id]
     ids.extend(exercise.session_exercise_id for exercise in plan.exercises)
     ids.extend(item.set_id for exercise in plan.exercises for item in exercise.sets)
-    if len(set(ids)) != len(ids):
-        raise DomainError("duplicate_id")
-    if db.scalar(select(RetiredId).where(RetiredId.owner_id == owner, RetiredId.id.in_(ids))):
-        raise DomainError("retired_id")
-    # Child identities cannot be reused in a different live session.
-    for model in (Workout, Exercise, WorkoutSet, Routine, RoutineTemplate):
-        if db.scalar(select(model).where(model.owner_id == owner, model.id.in_(ids))):
-            raise DomainError("duplicate_id")
+    require_unused_ids(db, owner, ids)
     workout = Workout(
         owner_id=owner,
         id=workout_id,
@@ -159,28 +162,54 @@ def insert_workout(
     db.add(workout)
     db.flush()
     for ordinal, exercise in enumerate(plan.exercises):
+        _insert_exercise(db, owner, workout_id, ordinal, exercise)
+    return workout
+
+
+def require_unused_ids(db: Session, owner: UUID, ids: list[UUID]) -> None:
+    if len(set(ids)) != len(ids):
+        raise DomainError("duplicate_id")
+    if db.scalar(select(RetiredId).where(RetiredId.owner_id == owner, RetiredId.id.in_(ids))):
+        raise DomainError("retired_id")
+    # Child identities cannot be reused in a different live session.
+    for model in (Workout, Exercise, WorkoutSet, Routine, RoutineTemplate):
+        if db.scalar(select(model).where(model.owner_id == owner, model.id.in_(ids))):
+            raise DomainError("duplicate_id")
+
+
+def _insert_exercise(
+    db: Session,
+    owner: UUID,
+    workout_id: UUID,
+    ordinal: int,
+    exercise: ExerciseSnapshot,
+    substitution: SubstituteExercise | None = None,
+) -> None:
+    definition = exercise.model_dump(mode="json", exclude={"sets"})
+    if substitution is not None:
+        definition["replaces_exercise_id"] = str(substitution.exercise_id)
+        definition["substitution_reason"] = substitution.reason
+    db.add(
+        Exercise(
+            owner_id=owner,
+            id=exercise.session_exercise_id,
+            session_id=workout_id,
+            ordinal=ordinal,
+            definition=definition,
+        )
+    )
+    db.flush()
+    for set_ordinal, item in enumerate(exercise.sets):
         db.add(
-            Exercise(
+            WorkoutSet(
                 owner_id=owner,
-                id=exercise.session_exercise_id,
-                session_id=workout_id,
-                ordinal=ordinal,
-                definition=exercise.model_dump(mode="json", exclude={"sets"}),
+                id=item.set_id,
+                exercise_id=exercise.session_exercise_id,
+                ordinal=set_ordinal,
+                prescription=item.model_dump(mode="json"),
+                observation=None,
             )
         )
-        db.flush()
-        for set_ordinal, item in enumerate(exercise.sets):
-            db.add(
-                WorkoutSet(
-                    owner_id=owner,
-                    id=item.set_id,
-                    exercise_id=exercise.session_exercise_id,
-                    ordinal=set_ordinal,
-                    prescription=item.model_dump(mode="json"),
-                    observation=None,
-                )
-            )
-    return workout
 
 
 def validate_record_conventions(record: RecordSet, definition: dict[str, Any]) -> None:
@@ -208,7 +237,11 @@ def _record(
         or item.exercise_id != exercise.id
     ):
         raise DomainError("not_found")
-    if op.command == "record_set" and (workout.status != "active" or item.observation is not None):
+    if op.command == "record_set" and (
+        workout.status != "active"
+        or item.observation is not None
+        or exercise.definition.get("skipped")
+    ):
         raise DomainError("invalid_transition")
     if op.command == "correct_set" and item.observation is None:
         raise DomainError("invalid_transition")
@@ -318,8 +351,71 @@ def apply_domain_change(
     return workout, retired
 
 
-def accept(owner: UUID, op: Operation | RoutineOperation, contract: int = 1) -> dict[str, Any]:
-    if isinstance(op, RoutineOperation) and contract != 3:
+def _apply_workout_edit(
+    db: Session, owner: UUID, op: EditWorkoutOperation, workout: Workout | None
+) -> Workout:
+    if op.command == "create_empty_session":
+        if workout is not None:
+            raise DomainError("already_exists")
+        plan = CreateEmptySession.model_validate(op.payload)
+        return insert_workout(db, owner, op.aggregate_id, plan, op.occurred_at)
+    if workout is None:
+        raise DomainError("not_found")
+    if workout.status != "active":
+        raise DomainError("invalid_transition")
+    exercises = {
+        item.id: item
+        for item in db.scalars(
+            select(Exercise)
+            .where(Exercise.owner_id == owner, Exercise.session_id == workout.id)
+            .order_by(Exercise.ordinal)
+        )
+    }
+    workout.revision += 1
+    if op.command == "reorder_exercises":
+        order = ReorderExercises.model_validate(op.payload).exercise_ids
+        if len(order) != len(exercises) or set(order) != exercises.keys():
+            raise DomainError("invalid_exercise_order")
+        for ordinal, identifier in enumerate(order):
+            exercises[identifier].ordinal = ordinal
+        return workout
+    substitution = None
+    if op.command == "add_exercise":
+        new = AddExercise.model_validate(op.payload).exercise
+        ordinal = len(exercises)
+    else:
+        edit = (
+            SubstituteExercise.model_validate(op.payload)
+            if op.command == "substitute_exercise"
+            else SkipExercise.model_validate(op.payload)
+        )
+        target = exercises.get(edit.exercise_id)
+        if target is None:
+            raise DomainError("not_found")
+        if target.definition.get("skipped"):
+            raise DomainError("invalid_transition")
+        target.definition = {**target.definition, "skipped": True}
+        if not isinstance(edit, SubstituteExercise):
+            return workout
+        new = edit.exercise
+        substitution = edit
+        ordinal = target.ordinal + 1
+        for entry in exercises.values():
+            if entry.ordinal >= ordinal:
+                entry.ordinal += 1
+    if len(exercises) >= 50:
+        raise DomainError("exercise_capacity")
+    require_unused_ids(db, owner, [new.session_exercise_id, *(item.set_id for item in new.sets)])
+    _insert_exercise(db, owner, workout.id, ordinal, new, substitution)
+    return workout
+
+
+def accept(owner: UUID, op: SyncOperation5, contract: int = 1) -> dict[str, Any]:
+    if isinstance(op, RoutineOperation) and contract not in (3, 5):
+        raise HTTPException(426, detail={"code": "upgrade_required"})
+    if isinstance(op, EditWorkoutOperation) and (
+        contract != 5 or settings().environment not in {"development", "test"}
+    ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     body = op.model_dump(mode="json")
     digest = hashlib.sha256(canonical_json(body).encode()).hexdigest()
@@ -361,7 +457,19 @@ def accept(owner: UUID, op: Operation | RoutineOperation, contract: int = 1) -> 
                     retired: list[UUID] = []
                 else:
                     assert workout is None or isinstance(workout, Workout)
-                    workout, retired = apply_domain_change(db, owner, op, state, workout)
+                    if isinstance(op, EditWorkoutOperation):
+                        workout = _apply_workout_edit(db, owner, op, workout)
+                        retired = []
+                        state.minimum_sync_contract = 5
+                    else:
+                        workout, retired = apply_domain_change(db, owner, op, state, workout)
+                    if state.minimum_sync_contract == 5 and not retired:
+                        db.flush()
+                        if (
+                            len(canonical_json(projection(db, owner, workout)).encode()) + 96
+                            > PAGE_LIMIT
+                        ):
+                            raise DomainError("snapshot_root_capacity")
                 accepted_revision = workout.revision
                 accepted_at = datetime.now(UTC)
                 state.position += 1
@@ -404,7 +512,7 @@ def accept(owner: UUID, op: Operation | RoutineOperation, contract: int = 1) -> 
 
 
 def _remember(
-    db: Session, owner: UUID, op: Operation | RoutineOperation, digest: str, result: dict[str, Any]
+    db: Session, owner: UUID, op: SyncOperation5, digest: str, result: dict[str, Any]
 ) -> dict[str, Any]:
     db.add(
         Receipt(owner_id=owner, mutation_id=op.mutation_id, digest=digest, acknowledgement=result)
@@ -412,7 +520,7 @@ def _remember(
     return result
 
 
-def _rejected(op: Operation | RoutineOperation, code: str) -> dict[str, Any]:
+def _rejected(op: SyncOperation5, code: str) -> dict[str, Any]:
     return {
         "mutation_id": str(op.mutation_id),
         "aggregate_id": str(op.aggregate_id),
@@ -497,7 +605,7 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
     page: dict[str, Any] = {
         "roots": [],
         "retired_ids": [],
-        **({"routines": []} if contract == 3 else {}),
+        **({"routines": []} if contract in (3, 5) else {}),
     }
     total = 0
     for workout in db.scalars(
@@ -515,10 +623,10 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
             page = {
                 "roots": [],
                 "retired_ids": [],
-                **({"routines": []} if contract == 3 else {}),
+                **({"routines": []} if contract in (3, 5) else {}),
             }
         page["roots"].append(root)
-    if contract == 3:
+    if contract in (3, 5):
         from daily_motion.routines import routine_projections
 
         for routine in db.scalars(
@@ -549,7 +657,7 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
             page = {
                 "roots": [],
                 "retired_ids": [],
-                **({"routines": []} if contract == 3 else {}),
+                **({"routines": []} if contract in (3, 5) else {}),
             }
         page["retired_ids"].append(str(retired.id))
     pages.append(page)
@@ -644,7 +752,7 @@ def snapshot_page(owner: UUID, token: str, page: int, contract: int = 1) -> dict
 
 def disable_account(owner: UUID) -> None:
     """Internal lifecycle primitive; public reauthentication/erasure jobs are Phase 1."""
-    contract = 3
+    contract = 5
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract)
         state.status = "deleting"
@@ -659,7 +767,7 @@ def validate_snapshot(owner: UUID, token: str, contract: int = 1) -> dict[str, A
 
 
 def prune_feed(owner: UUID, before: datetime) -> None:
-    contract = 3
+    contract = 5
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract)
         expired = db.scalars(

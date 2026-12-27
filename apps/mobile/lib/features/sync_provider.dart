@@ -12,3 +12,8 @@ final syncStatusProvider = StreamProvider<SyncStatus>((ref) async* {
   yield coordinator.status;
   yield* coordinator.statuses;
 });
+
+final structuralWorkoutEditingProvider = Provider<bool>(
+  (ref) =>
+      ref.watch(syncCoordinatorProvider)?.structuralWorkoutConnection != null,
+);

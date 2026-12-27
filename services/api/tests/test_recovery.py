@@ -130,14 +130,15 @@ def backup(lab: RecoveryLab) -> dict[str, Any]:
             snapshot = bootstrap(owner_a)
             bootstrap(owner_b)
             baseline = fingerprint(admin)
-            assert baseline["revision"] == "0006"
-            assert len(baseline["rows"]) == 16
+            assert baseline["revision"] == "0007"
+            assert len(baseline["rows"]) == 17
+            assert baseline["rows"]["workout_editing_owners"]["count"] == 0
             # Legacy recovery still covers all 11 original tables nonempty.
-            # V2 attempts/holds have separate explicit admission tests.
+            # V2 attempts and contract-5 admission have separate coverage.
             assert all(
                 table["count"] > 0
                 for name, table in baseline["rows"].items()
-                if name not in {"recovery_owners", "recovery_attempts"}
+                if name not in {"recovery_owners", "recovery_attempts", "workout_editing_owners"}
             )
             archive = lab.dump()
             assert fingerprint(admin) == baseline
@@ -228,7 +229,7 @@ def test_recovery_and_retirement_downgrade_is_refused_without_data_loss(
     root = Path(__file__).parents[1]
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "migrations"))
-    with pytest.raises(RuntimeError, match="Preference history must be retained"):
+    with pytest.raises(RuntimeError, match="Workout editing data requires a forward fix"):
         with admin.begin() as connection:
             config.attributes["connection"] = connection
             alembic_command.downgrade(config, "0002")
