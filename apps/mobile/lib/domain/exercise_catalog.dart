@@ -154,7 +154,12 @@ class CatalogDefinition {
     archived: json['archived'] as bool,
   );
 
-  Json prescription(String Function() newId, {int plannedSets = 3}) {
+  Json prescription(
+    String Function() newId, {
+    int plannedSets = 3,
+    int? plannedReps = 5,
+    int restSeconds = 120,
+  }) {
     require(!archived, 'Choose an active exercise definition.');
     require(plannedSets >= 1 && plannedSets <= 100, 'Use 1–100 planned sets.');
     return {
@@ -172,7 +177,7 @@ class CatalogDefinition {
             'set_id': newId(),
             'set_class': 'working',
             'set_purpose': 'regular',
-            'planned': {'reps': 5, 'rest_seconds': 120},
+            'planned': {'reps': ?plannedReps, 'rest_seconds': restSeconds},
           },
       ],
     };

@@ -2948,5 +2948,17 @@ the exact v5 command, including its backup ID, in the SQLite resolution queue.
 The connected test reopens a file-backed client, loses an acknowledgement,
 retries with identical bytes, then installs the original and retained copy.
 It also verifies that the local draft survives. The feature uses the internal
-`DM_STRUCTURAL_WORKOUT_SYNC` opt-in. Empty workout start and active exercise
-editing controls remain open.
+`DM_STRUCTURAL_WORKOUT_SYNC` opt-in.
+
+Train now starts an empty workout and resumes it through the existing workout
+route. The active editor adds exercises from the catalog, reorders instances,
+skips remaining sets and records a reason for substitution. Unfrozen empty
+workouts can be discarded. Prepared or synchronized workouts can be abandoned.
+
+The [targeted Flutter run](../apps/mobile/test/active_workout_controls_test.dart)
+passed 46 cases with zero skips, including 320 logical pixels at 200% text.
+The [connected suite](../apps/mobile/test/active_workout_editing_connected_http_test.dart)
+passed two cases with zero skips against FastAPI and PostgreSQL. A file-backed
+Flutter client reopened with byte-identical frozen creation, synchronized six
+queued commands, converged with a second client, and preserved local changes
+when the second client edited the same workout.

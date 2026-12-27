@@ -39,9 +39,17 @@ bodies and server receipts keep their canonical identity.
 | `skip_exercise` | One current exercise instance ID. Marks its remaining work skipped without recording actuals. |
 | `substitute_exercise` | Original instance ID, replacement exercise snapshot with fresh child IDs, and a reason. Preserves the original and its observations, skips its remaining work, and inserts the replacement immediately after it. |
 
-Existing `abandon_session` can end an empty workout. Completion still needs
-an attempted set. A future local discard control must preserve remote edits
-and needs its own treatment before a workout becomes synchronized.
+Flutter starts an empty workout without exercise or set placeholders. An
+empty workout can be discarded while its creation is still unfrozen in the
+local outbox. After preparation, abandon it through the revisioned
+`abandon_session` command. Completion still requires an attempted set.
+
+The active workout editor uses the catalog for additions and replacements.
+An addition creates blank working sets. Reordering preserves exercise and set
+identities. Skip and substitution leave existing observations and drafts on
+the original exercise. Substitution requires a reason and never changes the
+source routine. A stale editor must review the latest exercise order before
+saving.
 
 The first accepted new command raises the owner's minimum sync contract to 5
 in the same transaction as the mutation receipt and feed entry. All legacy
@@ -53,8 +61,9 @@ training preferences endpoints remain available on the upgraded API.
 
 The existing v4 workout resolution command uses the legacy prescription
 schema. It refuses contract-5 owners before applying a resolution to
-server-side workout data. An internal Flutter build can use v5 sync. Empty workout start and active
-exercise editing controls remain pending. Hosted servers reject batches containing new edit commands.
+server-side workout data. Internal Flutter builds can use v5 sync for empty
+start and active exercise editing. Hosted servers reject batches containing
+new edit commands.
 Migration 0007 retains existing owner data and requires a compatible API
 binary for contract-5 owners and account retirement.
 

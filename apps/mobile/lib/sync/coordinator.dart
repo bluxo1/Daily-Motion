@@ -338,7 +338,10 @@ class SyncCoordinator {
         final roots = await repository.pendingRoots();
         final heads = <String>[];
         for (final root in roots) {
-          final body = await repository.prepareHead(root);
+          final body = await repository.prepareHead(
+            root,
+            structural: structuralChannel != null,
+          );
           if (body != null) heads.add(body);
         }
         if (routineChannel != null) {

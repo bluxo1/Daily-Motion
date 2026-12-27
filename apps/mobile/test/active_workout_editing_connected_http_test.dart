@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:daily_motion/data/database.dart';
 import 'package:daily_motion/data/workout_repository.dart';
 import 'package:daily_motion/domain/workout.dart';
+import 'package:daily_motion/domain/exercise_catalog.dart';
 import 'package:daily_motion/sync/contract_validation.dart';
 import 'package:daily_motion/sync/coordinator.dart';
 import 'package:daily_motion/sync/transport.dart';
@@ -35,6 +36,15 @@ class _DropStructuralAcknowledgement extends HttpSyncTransport {
     return result;
   }
 }
+
+Object? _withoutOptionalNulls(Object? value) => switch (value) {
+  final Json map => {
+    for (final field in map.entries)
+      if (field.value != null) field.key: _withoutOptionalNulls(field.value),
+  },
+  final List values => values.map(_withoutOptionalNulls).toList(),
+  _ => value,
+};
 
 void main() {
   final env = Platform.environment;
@@ -382,6 +392,132 @@ void main() {
       ))!;
       expect((cloudCopy['exercises'] as List), hasLength(3));
       expect(await repository.workouts(), hasLength(3));
+    },
+    skip: endpoint == null,
+  );
+
+  test(
+    'offline active workout commands converge on a second Flutter client',
+    () async {
+      final base = Uri.parse(endpoint!);
+      final token = env['DM_SYNC_TOKEN_B']!;
+      final channel = HttpSyncTransport(
+        base,
+        () async => token,
+        allowLoopbackHttp: true,
+        structuralWorkoutSyncEnabled: true,
+      );
+      addTearDown(channel.close);
+      final owner = (await channel.initializeAccount()).ownerId;
+      final directory = await Directory.systemTemp.createTemp('active-edit-');
+      addTearDown(
+        () => deleteOwnedTemporaryDirectory(directory, 'active-edit-'),
+      );
+      final file = File('${directory.path}/workouts.sqlite');
+      var db = TrainingDatabase.open(file);
+      var local = WorkoutRepository(db, owner);
+      await local.initialize();
+      var sync = SyncCoordinator(local, channel)..foreground(false);
+      addTearDown(() async {
+        await sync.close();
+        local.dispose();
+        await db.close();
+      });
+
+      final id = await local.startEmptyWorkout();
+      final frozen = (await local.prepareHead(id))!;
+      expect((jsonDecode(frozen) as Json)['payload']['exercises'], isEmpty);
+      final bench = curatedExercises.first;
+      final a = bench.prescription(local.newId);
+      final b = bench.prescription(local.newId);
+      Future<void> edit(String command, Json payload) async {
+        final state = (await local.workout(id))!;
+        await local.editActiveWorkout(
+          id,
+          state['local_seq'] as int,
+          command,
+          payload,
+        );
+      }
+
+      await edit('add_exercise', {'exercise': a});
+      await edit('add_exercise', {'exercise': b});
+      final aId = a['session_exercise_id'];
+      final bId = b['session_exercise_id'];
+      await edit('reorder_exercises', {
+        'exercise_ids': [bId, aId],
+      });
+      await edit('skip_exercise', {'exercise_id': bId});
+      await edit('substitute_exercise', {
+        'exercise_id': aId,
+        'exercise': curatedExercises[1].prescription(local.newId),
+        'reason': 'Equipment unavailable',
+      });
+      expect(await local.pendingCount(), 6);
+      await sync.close();
+      local.dispose();
+      await db.close();
+
+      db = TrainingDatabase.open(file);
+      local = WorkoutRepository(db, owner);
+      await local.initialize();
+      sync = SyncCoordinator(local, channel);
+      expect(await local.prepareHead(id), frozen);
+      await sync.synchronize(force: true);
+      expect(sync.status.code, isNull);
+      expect(await local.pendingCount(), 0);
+      final first = (await local.workout(id))!;
+      expect(first['revision'], 6);
+
+      final peerDb = TrainingDatabase.open(
+        File('${directory.path}/peer.sqlite'),
+      );
+      final peer = WorkoutRepository(peerDb, owner);
+      final peerSync = SyncCoordinator(peer, channel);
+      addTearDown(() async {
+        await peerSync.close();
+        peer.dispose();
+        await peerDb.close();
+      });
+      await peer.initialize();
+      await peerSync.synchronize(force: true);
+      expect(peerSync.status.code, isNull);
+      final second = (await peer.workout(id))!;
+      expect(
+        _withoutOptionalNulls(second['exercises']),
+        _withoutOptionalNulls(first['exercises']),
+      );
+      expect(
+        allSets(second).every((item) => item['observation'] == null),
+        true,
+      );
+      expect(second['exercises'][2]['replaces_exercise_id'], aId);
+
+      final extra = bench.prescription(local.newId);
+      await edit('reorder_exercises', {
+        'exercise_ids': [
+          aId,
+          bId,
+          first['exercises'][2]['session_exercise_id'],
+        ],
+      });
+      final pending = (await local.workout(id))!;
+      await peer.editActiveWorkout(
+        id,
+        second['local_seq'] as int,
+        'add_exercise',
+        {'exercise': extra},
+      );
+      await peerSync.synchronize(force: true);
+      await sync.synchronize(force: true);
+      final review = (await local.workoutConflictReview(id))!;
+      expect(review.cloudRevision, 7);
+      expect(review.local['exercises'], pending['exercises']);
+      expect(
+        review.cloud!['exercises'].last['session_exercise_id'],
+        extra['session_exercise_id'],
+      );
+      expect(await local.pendingCount(), 1);
     },
     skip: endpoint == null,
   );

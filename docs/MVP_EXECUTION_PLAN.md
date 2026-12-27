@@ -11,11 +11,10 @@ with owner-scoped onboarding, durable offline edits and reinstall restoration.
 The [completion matrix](MVP_COMPLETION_MATRIX.md) tracks feature coverage.
 The [active workout editing compatibility slice](API.md#active-workout-editing-compatibility)
 implements the contract-5 server boundary and matching Flutter reducer.
-Flutter structural conflict review and offline Keep local use the v5 sync
-path in internal builds. The catalog, empty start and active exercise editor
-remain open, along with verification of their complete two-device flow. Public routine
-admission still requires its product policy. Provider, physical-device and
-operator checks still gate release.
+Internal Flutter builds use v5 sync for empty start, catalog-based active
+exercise editing and structural Keep local. Public routine admission still
+requires its product policy. Provider, physical-device and operator checks
+still gate release.
 
 ## Earlier checkpoints
 

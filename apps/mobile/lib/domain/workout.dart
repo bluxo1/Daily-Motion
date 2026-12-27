@@ -287,6 +287,9 @@ void validateObservation(Json payload, Json exercise) {
 void validateCorrectionReason(Object? reason) =>
     _validateWorkoutReason(reason, 'correction');
 
+void validateSubstitutionReason(Object? reason) =>
+    _validateWorkoutReason(reason, 'substitution');
+
 void _validateWorkoutReason(Object? reason, String action) {
   if (reason is! String || !_nonblankCorrectionReason.hasMatch(reason)) {
     throw WorkoutValidation(
@@ -547,7 +550,7 @@ void _applyWorkoutEdit(Json state, String command, Json payload) {
     );
     original!['skipped'] = true;
     if (command == 'skip_exercise') return;
-    _validateWorkoutReason(payload['reason'], 'substitution');
+    validateSubstitutionReason(payload['reason']);
   }
   require(exercises.length < 50, 'Use at most 50 exercises in one workout.');
   final added = copyJson(payload['exercise'] as Json);
