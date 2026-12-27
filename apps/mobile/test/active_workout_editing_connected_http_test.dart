@@ -26,9 +26,9 @@ class _DropStructuralAcknowledgement extends HttpSyncTransport {
   Future<SyncTransport> beginCycle() async => this;
 
   @override
-  Future<Json> resolveWorkoutStructure(String frozenBody) async {
+  Future<Json> resolveWorkoutV5(String frozenBody) async {
     bodies.add(frozenBody);
-    final result = await super.resolveWorkoutStructure(frozenBody);
+    final result = await super.resolveWorkoutV5(frozenBody);
     if (dropNext) {
       dropNext = false;
       throw const SyncFailure('connection_dropped', retryable: true);
@@ -392,6 +392,37 @@ void main() {
       ))!;
       expect((cloudCopy['exercises'] as List), hasLength(3));
       expect(await repository.workouts(), hasLength(3));
+
+      final latestExercise = resolved['exercises'].last as Json;
+      final present = latestExercise['sets'][0]['observation'] as Json;
+      Json correction(int reps) =>
+          {
+              ...present,
+              'actual': {...present['actual'] as Json, 'reps': reps},
+              'correction_reason': 'Reviewed set',
+            }
+            ..remove('occurred_at')
+            ..remove('recorded_at');
+      await repository.correctReviewedSet(root, correction(8), present);
+      expect(
+        (await push(edit('correct_set', 10, correction(9))))['status'],
+        'accepted',
+      );
+      await coordinator.synchronize(force: true);
+      final ordinary = (await repository.workoutConflictReview(root))!;
+      expect(ordinary.hasStructuralDifference, false);
+      await repository.queueKeepLocal(ordinary, contract5: true);
+      final sameShape = (await repository.pendingWorkoutResolutions()).single;
+      await coordinator.synchronize(force: true);
+      expect(coordinator.status.code, isNull);
+      expect(dropping.bodies.last, sameShape);
+      expect(await repository.workoutConflictReview(root), isNull);
+      expect(
+        (await repository.workout(
+          root,
+        ))!['exercises'].last['sets'][0]['observation']['actual']['reps'],
+        8,
+      );
     },
     skip: endpoint == null,
   );

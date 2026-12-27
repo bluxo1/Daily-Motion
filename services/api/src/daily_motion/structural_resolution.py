@@ -141,17 +141,17 @@ def _write_children(db: Session, owner: UUID, workout_id: UUID, branch: dict[str
             )
 
 
-def install_structural_branch(
+def insert_projection_copy(
     db: Session,
     owner: UUID,
-    workout: Workout,
-    request: ReplaceWorkoutStructure,
-    before: dict[str, Any],
-) -> None:
-    new_ids = _validate_structure(request, RootProjection5.model_validate(before))
-    copied = deepcopy(before)
+    copy_id: UUID,
+    branch: dict[str, Any],
+    *,
+    new_ids: frozenset[UUID] = frozenset(),
+) -> dict[str, Any]:
+    copied = deepcopy(branch)
     exercise_ids = {exercise["session_exercise_id"]: uuid4() for exercise in copied["exercises"]}
-    copy_ids = [request.copied_workout_id, *exercise_ids.values()]
+    copy_ids = [copy_id, *exercise_ids.values()]
     for exercise in copied["exercises"]:
         exercise_id = str(exercise_ids[exercise["session_exercise_id"]])
         exercise["session_exercise_id"] = exercise_id
@@ -170,17 +170,30 @@ def install_structural_branch(
     db.add(
         Workout(
             owner_id=owner,
-            id=request.copied_workout_id,
+            id=copy_id,
             revision=1,
-            name=workout.name,
-            timezone=workout.timezone,
-            started_at=workout.started_at,
-            ended_at=workout.ended_at,
-            status=workout.status,
+            name=branch["name"],
+            timezone=branch["timezone"],
+            started_at=branch["started_at"],
+            ended_at=branch["ended_at"],
+            status=branch["status"],
         )
     )
     db.flush()
-    _write_children(db, owner, request.copied_workout_id, copied)
+    _write_children(db, owner, copy_id, copied)
+
+    return {**copied, "aggregate_id": str(copy_id), "revision": 1}
+
+
+def install_structural_branch(
+    db: Session,
+    owner: UUID,
+    workout: Workout,
+    request: ReplaceWorkoutStructure,
+    before: dict[str, Any],
+) -> None:
+    new_ids = _validate_structure(request, RootProjection5.model_validate(before))
+    insert_projection_copy(db, owner, request.copied_workout_id, before, new_ids=frozenset(new_ids))
 
     # Preserve historical observation revisions. Only the current exercise/set
     # projection is replaced, under the same savepoint as the retained copy.

@@ -48,7 +48,7 @@ abstract interface class StructuralWorkoutTransport {
   Future<BootstrapManifest5Dto> bootstrapWorkoutEdits(String installation);
   Future<SnapshotPage5Dto> workoutEditPage(String token, int index);
   Future<MeResponse5Dto> validateWorkoutEditSnapshot(String token);
-  Future<Json> resolveWorkoutStructure(String frozenBody);
+  Future<Json> resolveWorkoutV5(String frozenBody);
 }
 
 abstract interface class TrainingPreferencesTransport {
@@ -127,7 +127,7 @@ class HttpSyncTransport
       );
 
   @override
-  Future<Json> resolveWorkoutStructure(String frozenBody) => _request(
+  Future<Json> resolveWorkoutV5(String frozenBody) => _request(
     'POST',
     '/v5/sync/workout-resolution',
     body: frozenBody,

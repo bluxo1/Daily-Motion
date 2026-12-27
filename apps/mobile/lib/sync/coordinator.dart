@@ -270,25 +270,18 @@ class SyncCoordinator {
           if (!_canTransfer) return;
           final command = (jsonDecode(body) as Json)['command'];
           final structural = command == 'keep_local_with_backup';
-          if (structural
-              ? structuralChannel == null
-              : resolutionChannel is! WorkoutResolutionTransport) {
+          if (structuralChannel == null &&
+              (structural ||
+                  resolutionChannel is! WorkoutResolutionTransport)) {
             continue;
           }
           final Json response;
           try {
-            response = structural
-                ? await structuralChannel!.resolveWorkoutStructure(body)
+            response = structuralChannel != null
+                ? await structuralChannel.resolveWorkoutV5(body)
                 : await (resolutionChannel as WorkoutResolutionTransport)
                       .resolveWorkout(body);
           } on SyncFailure catch (error) {
-            // A legacy frozen resolution cannot be restamped for contract 5.
-            // Preserve it while independent structural commands can proceed.
-            if (!structural &&
-                structuralChannel != null &&
-                error.code == 'upgrade_required') {
-              continue;
-            }
             if (!const {
               'body_too_large',
               'command_capacity',

@@ -123,14 +123,20 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
           case WorkoutResolutionChoice.keepLocalWithBackup:
             await repository.queueConfirmedStructuralKeepLocal(review);
           case WorkoutResolutionChoice.saveBoth:
-            await repository.queueConfirmedSaveBoth(review);
+            await repository.queueConfirmedSaveBoth(
+              review,
+              contract5: ref.read(structuralWorkoutEditingProvider),
+            );
           case WorkoutResolutionChoice.keepRemote:
             await repository.queueConfirmedKeepRemote(review);
           case WorkoutResolutionChoice.keepLocal:
             return;
         }
       } else {
-        await repository.queueKeepLocal(review);
+        await repository.queueKeepLocal(
+          review,
+          contract5: ref.read(structuralWorkoutEditingProvider),
+        );
       }
     } catch (error) {
       if (!context.mounted) return;

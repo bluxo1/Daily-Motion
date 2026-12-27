@@ -12,12 +12,15 @@ from daily_motion.contracts import (
     CreateSession,
     ErasedChange,
     ExerciseSnapshot,
+    KeepLocalResolution,
     Operation,
     ProjectedExercise,
     RootProjection,
+    SaveBothResolution,
     StrictModel,
     UtcInstant,
     WorkoutOperationEnvelope,
+    WorkoutResolution,
     WorkoutResolutionBase,
     canonical_json,
 )
@@ -163,3 +166,19 @@ class ReplaceWorkoutStructure(WorkoutResolutionBase):
         if value is not True:
             raise ValueError("Replacing a workout structure requires explicit confirmation")
         return value
+
+
+class KeepLocalResolution5(KeepLocalResolution):
+    local: RootProjection5
+
+
+class SaveBothResolution5(SaveBothResolution):
+    local: RootProjection5
+
+
+# Try the original schema first so an unchanged frozen request retains
+# the same normalized digest and receipt when transported over v5.
+WorkoutResolution5 = Annotated[
+    WorkoutResolution | KeepLocalResolution5 | SaveBothResolution5 | ReplaceWorkoutStructure,
+    Field(union_mode="left_to_right"),
+]

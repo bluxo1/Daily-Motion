@@ -350,3 +350,64 @@ def test_structural_keep_local_cannot_read_or_replace_another_owner(
     finally:
         app.dependency_overrides[verified_owner] = verified
     assert snapshot(client, create_body)["roots"] == [before]
+
+
+@pytest.mark.parametrize("action", ["keep_local", "keep_remote", "save_both"])
+def test_outcome_only_resolution_still_works_after_contract_upgrade(
+    client: TestClient, create_body: dict[str, Any], action: str
+) -> None:
+    request, before = structural_branches(client, create_body)
+    v5 = {
+        key: value
+        for key, value in request.items()
+        if key not in {"confirmed", "copied_workout_id"}
+    }
+    v5["command"] = action
+    if action == "keep_remote":
+        v5.pop("local")
+        v5.update(aggregate_id=before["aggregate_id"], confirmed=True)
+    else:
+        v5["local"] = deepcopy(before)
+        v5["local"]["exercises"][0]["sets"][0]["observation"]["actual"]["reps"] = 9
+        if action == "save_both":
+            v5["copied_workout_id"] = str(uuid4())
+    response = client.post(STRUCTURAL_PATH, json=v5)
+    assert response.status_code == 200, response.text
+    result = response.json()
+    assert result["status"] == "accepted"
+    assert client.post(STRUCTURAL_PATH, json=v5).json() == dict(result, status="duplicate")
+    roots = snapshot(client, create_body)["roots"]
+    if action == "save_both":
+        target = next(x for x in roots if x["aggregate_id"] == v5["copied_workout_id"])
+        assert (
+            target["exercises"][1]["replaces_exercise_id"]
+            == target["exercises"][0]["session_exercise_id"]
+        )
+        assert roots != [before]
+    else:
+        (target,) = roots
+    expected = 5 if action == "keep_remote" else 9
+    assert target["exercises"][0]["sets"][0]["observation"]["actual"]["reps"] == expected
+
+
+def test_frozen_contract_four_request_replays_after_floor_five(
+    client: TestClient, create_body: dict[str, Any]
+) -> None:
+    assert push(client, create_body, 1)["accepted_revision"] == 1
+    prior = snapshot(client, create_body)["roots"][0]
+    request = {
+        "command": "keep_local",
+        "mutation_id": str(uuid4()),
+        "expected_revision": 1,
+        "expected_generation": client.get("/v1/me").json()["generation"],
+        "local": prior,
+    }
+    accepted = client.post("/v4/sync/workout-resolution", json=request).json()
+    assert accepted["status"] == "accepted"
+    empty = command(
+        create_body, "create_empty_session", 0, name="Empty", timezone="UTC", exercises=[]
+    )
+    empty["aggregate_id"] = str(uuid4())
+    assert push(client, empty)["status"] == "accepted"
+    assert client.post("/v4/sync/workout-resolution", json=request).status_code == 426
+    assert client.post(STRUCTURAL_PATH, json=request).json() == dict(accepted, status="duplicate")

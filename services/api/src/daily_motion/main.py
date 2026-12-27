@@ -56,6 +56,7 @@ from daily_motion.workout_editing_contracts import (
     PushResponse5,
     ReplaceWorkoutStructure,
     SnapshotPage5,
+    WorkoutResolution5,
 )
 from daily_motion.workout_resolution import resolve
 
@@ -323,7 +324,10 @@ def validate5(owner: Owner, token: str) -> dict[str, Any]:
 
 
 @app.post("/v5/sync/workout-resolution", response_model=WorkoutResolutionResult)
-def replace_workout_structure(request: ReplaceWorkoutStructure, owner: Owner) -> dict[str, Any]:
-    if settings().environment not in {"development", "test"}:
+def replace_workout_structure(request: WorkoutResolution5, owner: Owner) -> dict[str, Any]:
+    if isinstance(request, ReplaceWorkoutStructure) and settings().environment not in {
+        "development",
+        "test",
+    }:
         raise HTTPException(426, detail={"code": "upgrade_required"})
-    return resolve(owner, request)
+    return resolve(owner, request, contract=5)

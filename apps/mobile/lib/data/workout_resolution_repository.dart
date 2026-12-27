@@ -60,8 +60,14 @@ extension WorkoutResolutionRepository on WorkoutRepository {
       )
       .getSingleOrNull();
 
-  Future<void> queueKeepLocal(WorkoutConflictReview reviewed) =>
-      _queueWorkoutResolution(reviewed, WorkoutResolutionChoice.keepLocal);
+  Future<void> queueKeepLocal(
+    WorkoutConflictReview reviewed, {
+    bool contract5 = false,
+  }) => _queueWorkoutResolution(
+    reviewed,
+    WorkoutResolutionChoice.keepLocal,
+    contract5: contract5,
+  );
 
   Future<void> queueConfirmedStructuralKeepLocal(
     WorkoutConflictReview reviewed,
@@ -73,13 +79,20 @@ extension WorkoutResolutionRepository on WorkoutRepository {
   Future<void> queueConfirmedKeepRemote(WorkoutConflictReview reviewed) =>
       _queueWorkoutResolution(reviewed, WorkoutResolutionChoice.keepRemote);
 
-  Future<void> queueConfirmedSaveBoth(WorkoutConflictReview reviewed) =>
-      _queueWorkoutResolution(reviewed, WorkoutResolutionChoice.saveBoth);
+  Future<void> queueConfirmedSaveBoth(
+    WorkoutConflictReview reviewed, {
+    bool contract5 = false,
+  }) => _queueWorkoutResolution(
+    reviewed,
+    WorkoutResolutionChoice.saveBoth,
+    contract5: contract5,
+  );
 
   Future<void> _queueWorkoutResolution(
     WorkoutConflictReview reviewed,
-    WorkoutResolutionChoice choice,
-  ) async {
+    WorkoutResolutionChoice choice, {
+    bool contract5 = false,
+  }) async {
     await db.transaction(() async {
       await _guard();
       await _requireLegacySync();
@@ -123,7 +136,14 @@ extension WorkoutResolutionRepository on WorkoutRepository {
             choice == WorkoutResolutionChoice.keepLocalWithBackup)
           'copied_workout_id': newId(),
       };
-      validateTransport(choice.schema, request);
+      final schema = contract5
+          ? switch (choice) {
+              WorkoutResolutionChoice.keepLocal => 'KeepLocalResolution5',
+              WorkoutResolutionChoice.saveBoth => 'SaveBothResolution5',
+              _ => choice.schema,
+            }
+          : choice.schema;
+      validateTransport(schema, request);
       final body = canonicalJson(request);
       require(
         utf8.encode(body).length <= commandByteLimit,

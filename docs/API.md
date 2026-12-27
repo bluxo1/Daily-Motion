@@ -59,9 +59,11 @@ never changes it. The server neither filters feed events nor serves an older
 snapshot after the owner upgrades. The v1 account initialization and v4
 training preferences endpoints remain available on the upgraded API.
 
-The existing v4 workout resolution command uses the legacy prescription
-schema. It refuses contract-5 owners before applying a resolution to
-server-side workout data. Internal Flutter builds can use v5 sync for empty
+Contract-5 clients submit workout resolutions through the v5 endpoint.
+It accepts unchanged frozen v4 requests and reuses their original receipt
+digests. Keep local and Save both can carry contract-5 snapshots when both
+workout structures match. Contract-4 clients can continue resolving conflicts
+for their eligible owners. Internal Flutter builds can use v5 sync for empty
 start and active exercise editing. Hosted servers reject batches containing
 new edit commands.
 Migration 0007 retains existing owner data and requires a compatible API

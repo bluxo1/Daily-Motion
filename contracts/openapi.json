@@ -858,6 +858,44 @@
         "title": "KeepLocalResolution",
         "type": "object"
       },
+      "KeepLocalResolution5": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "const": "keep_local",
+            "title": "Command",
+            "type": "string"
+          },
+          "expected_generation": {
+            "format": "uuid",
+            "title": "Expected Generation",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "local": {
+            "$ref": "#/components/schemas/RootProjection5"
+          },
+          "mutation_id": {
+            "format": "uuid",
+            "title": "Mutation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mutation_id",
+          "expected_generation",
+          "expected_revision",
+          "local",
+          "command"
+        ],
+        "title": "KeepLocalResolution5",
+        "type": "object"
+      },
       "KeepRemoteResolution": {
         "additionalProperties": false,
         "properties": {
@@ -3152,6 +3190,50 @@
         "title": "SaveBothResolution",
         "type": "object"
       },
+      "SaveBothResolution5": {
+        "additionalProperties": false,
+        "properties": {
+          "command": {
+            "const": "save_both",
+            "title": "Command",
+            "type": "string"
+          },
+          "copied_workout_id": {
+            "format": "uuid",
+            "title": "Copied Workout Id",
+            "type": "string"
+          },
+          "expected_generation": {
+            "format": "uuid",
+            "title": "Expected Generation",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "local": {
+            "$ref": "#/components/schemas/RootProjection5"
+          },
+          "mutation_id": {
+            "format": "uuid",
+            "title": "Mutation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mutation_id",
+          "expected_generation",
+          "expected_revision",
+          "local",
+          "command",
+          "copied_workout_id"
+        ],
+        "title": "SaveBothResolution5",
+        "type": "object"
+      },
       "SaveTrainingPreferences": {
         "additionalProperties": false,
         "properties": {
@@ -4603,7 +4685,39 @@
           "content": {
             "application/json": {
               "schema": {
-                "$ref": "#/components/schemas/ReplaceWorkoutStructure"
+                "anyOf": [
+                  {
+                    "discriminator": {
+                      "mapping": {
+                        "keep_local": "#/components/schemas/KeepLocalResolution",
+                        "keep_remote": "#/components/schemas/KeepRemoteResolution",
+                        "save_both": "#/components/schemas/SaveBothResolution"
+                      },
+                      "propertyName": "command"
+                    },
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/KeepLocalResolution"
+                      },
+                      {
+                        "$ref": "#/components/schemas/KeepRemoteResolution"
+                      },
+                      {
+                        "$ref": "#/components/schemas/SaveBothResolution"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/components/schemas/KeepLocalResolution5"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveBothResolution5"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplaceWorkoutStructure"
+                  }
+                ],
+                "title": "Request"
               }
             }
           },
