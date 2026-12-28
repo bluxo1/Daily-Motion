@@ -42,6 +42,11 @@ jobs:
           python-version: "3.13.14"
       - run: uv sync --frozen --extra dev
       - run: uv run --no-sync python ../../tools/check_secrets.py
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24.20.0"
+      - run: python3 tools/prepare_exercise_viewer.py --upstream-checks
+        working-directory: .
       - run: flutter pub get --enforce-lockfile
         working-directory: apps/mobile
       - run: uv run --no-sync ruff format --check . ../../tools
@@ -85,6 +90,11 @@ jobs:
           flutter-version: "3.47.7"
           channel: stable
           cache: true
+      - uses: actions/setup-node@249970729cb0ef3589644e2896645e5dc5ba9c38 # v6
+        with:
+          node-version: "24.20.0"
+      - run: python3 tools/prepare_exercise_viewer.py
+        working-directory: .
       - run: flutter pub get --enforce-lockfile
       - run: dart run build_runner build
       - run: git diff --exit-code -- lib/data/database.g.dart

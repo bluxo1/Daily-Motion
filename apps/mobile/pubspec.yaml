@@ -45,6 +45,7 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   logging: ^1.3.0
   http: ^1.6.0
+  webview_flutter: 4.14.1
 
 dev_dependencies:
   integration_test:
@@ -71,6 +72,15 @@ flutter:
   # included with your application, so that you can use the icons in
   # the material Icons class.
   uses-material-design: true
+
+  # Built from the pinned upstream archive by tools/prepare_exercise_viewer.py.
+  assets:
+    - assets/talktofit/
+    - assets/talktofit/assets/
+    - assets/talktofit/clips/
+    - assets/talktofit/equipment/
+    - assets/talktofit/rigs/
+    - assets/talktofit/skins/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

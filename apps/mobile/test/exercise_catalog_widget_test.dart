@@ -124,6 +124,32 @@ Future<CatalogHarness> catalogHarness(WidgetTester tester) async {
 
 void main() {
   testWidgets(
+    '3D library opens as a separate route and retains catalog search',
+    (tester) async {
+      final harness = CatalogHarness(tester);
+      await harness.open();
+      addTearDown(harness.close);
+      await harness.mount(home: const ExerciseCatalogScreen());
+      final before = (await harness.repo.exerciseCatalog())
+          .map((d) => d.variantId)
+          .toList();
+      final search = find.byKey(const ValueKey('catalog-search'));
+      await harness.text(search, 'bench');
+      await harness.tap(find.byTooltip('Open 3D exercise library'));
+      expect(find.text('3D exercise library'), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(search).controller!.text, 'bench');
+      expect(
+        (await harness.repo.exerciseCatalog()).map((d) => d.variantId).toList(),
+        before,
+      );
+      expect(await harness.repo.workouts(), isEmpty);
+      expect(await harness.repo.pendingCount(), 0);
+    },
+  );
+
+  testWidgets(
     'routine Add exercise opens a searchable catalog instead of a blank identity',
     (tester) async {
       final directory = Directory.systemTemp.createTempSync('catalog-ui-');

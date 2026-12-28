@@ -20,3 +20,5 @@
 *.sqlite-shm
 *.sqlite-wal
 *.log
+
+/apps/mobile/assets/talktofit/

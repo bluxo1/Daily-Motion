@@ -5,6 +5,7 @@ import '../data/workout_repository.dart';
 import '../domain/exercise_catalog.dart';
 import '../domain/workout.dart';
 import '../sync/coordinator.dart';
+import 'exercise_viewer_screen.dart';
 import 'sync_provider.dart';
 import 'workout_controller.dart';
 
@@ -197,7 +198,18 @@ class _ExerciseCatalogScreenState extends ConsumerState<ExerciseCatalogScreen> {
     if (_disabled(ref, repo)) return _unavailable();
     final catalog = ref.watch(exerciseCatalogProvider);
     return Scaffold(
-      appBar: AppBar(title: const Text('Exercise catalog')),
+      appBar: AppBar(
+        title: const Text('Exercise catalog'),
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.view_in_ar),
+            tooltip: 'Open 3D exercise library',
+            onPressed: () => Navigator.of(context).push<void>(
+              MaterialPageRoute(builder: (_) => const ExerciseViewerScreen()),
+            ),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: catalog.when(
           skipLoadingOnRefresh: false,
