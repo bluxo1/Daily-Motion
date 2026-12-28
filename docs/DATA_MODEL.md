@@ -87,6 +87,22 @@ Allow one active workout per device. A global single-active-workout constraint c
 
 Store planned reps/range, load, target effort and rest separately from actual reps, load, reported effort and observed rest. Allow editing drafts and completed sets, with corrections preserving previous actual values.
 
+### Private workout notes
+
+The initial session-level note is one plain-text entry of up to 1,000 Unicode
+code points. Active, completed and abandoned workouts use the same editor.
+Whitespace-only saves clear the note. Notes are stored with the workout ID in
+the verified owner's local SQLite file. A separate edit revision rejects
+stale saves and lets the owner review the saved note while keeping their edit.
+An ordinary feed update for that workout leaves the note attached to the
+same ID. Discard and authoritative erasure remove the corresponding local row.
+
+Notes in this slice stay on the device and are absent from workout payloads,
+receipts, telemetry, analytics and model inputs. Reinstall and another
+device can restore the synchronized workout only. Future export work needs
+to account for the local note. Account synchronization and exercise, set
+and template notes require separate work.
+
 ### Measurement and comparison
 
 Keep typed nullable load, reps, duration and distance. Store canonical mass in kg, duration in seconds and distance in meters, using decimal-safe values rather than binary floating-point for equality or prescribed increments. Preserve original input value/unit. Store conversion version where derived values are persisted.

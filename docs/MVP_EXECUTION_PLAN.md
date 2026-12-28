@@ -14,11 +14,13 @@ implements the contract-5 server boundary and matching Flutter reducer.
 Internal Flutter builds use v5 sync for empty start, catalog-based active
 exercise editing, set insertion and structural Keep local. Set insertion uses
 a snapshot cutoff so earlier contract-5 readers can synchronize. PR #49 merged
-at `f80ba01`. The [hold and carry candidate](API.md#hold-and-carry-measurements)
-adds contract-6 entry, correction, history and sync behind an internal flag.
-Next, define and implement bounded private workout notes. Public routine admission still
-requires its product policy. Provider, physical-device and operator checks
-still gate release.
+at `f80ba01`. PR #50 merged at `287c093` with
+[hold and carry measurements](API.md#hold-and-carry-measurements) behind the
+internal contract-6 flag. The next slice implements
+[device-local private workout notes](DATA_MODEL.md#private-workout-notes).
+Account sync for notes and notes on exercises, sets and templates remain
+follow-up scope. Public routine admission still requires its product policy.
+Provider, physical-device and operator checks still gate release.
 
 ## Earlier checkpoints
 

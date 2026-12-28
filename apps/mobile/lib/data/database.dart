@@ -22,9 +22,8 @@ class TrainingDatabase extends _$TrainingDatabase {
   );
 
   @override
-  // Contract-6 projections can contain time and distance observations.
-  // An older reader must leave this owner file and its journal intact.
-  int get schemaVersion => 12;
+  // An older reader must leave this owner file and its private notes intact.
+  int get schemaVersion => 13;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -129,6 +128,9 @@ class TrainingDatabase extends _$TrainingDatabase {
       }
       if (from < 10) {
         await migrator.createTable(accountTrainingPreferences);
+      }
+      if (from < 13) {
+        await migrator.createTable(workoutNotes);
       }
       // Drift updates its version after the callback. Persist it with the DDL
       // too, so process loss after commit cannot retry an already-applied ALTER.

@@ -15,6 +15,7 @@ import '../sync/transport_contract.dart';
 import '../sync/transport_limits.dart';
 import 'database.dart';
 
+part 'workout_notes_repository.dart';
 part 'sync_repository.dart';
 part 'workout_resolution_repository.dart';
 part 'recovery_repository.dart';

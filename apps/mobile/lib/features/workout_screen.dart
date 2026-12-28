@@ -16,6 +16,7 @@ import 'exercise_progress.dart';
 import 'exercise_catalog_screen.dart';
 import 'substitution_reason_dialog.dart';
 import 'add_workout_set_dialog.dart';
+import 'workout_note_section.dart';
 
 AnimationStyle? _workoutModalAnimationStyle(BuildContext context) {
   // iOS reports Reduce Motion separately from Android's Remove animations.
@@ -282,7 +283,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
             scrollable: true,
             title: const Text('Discard empty workout?'),
             content: const Text(
-              'You can discard it before sync prepares it for upload.',
+              'You can discard it before sync prepares it for upload. Any private note for this workout will also be removed.',
             ),
             actions: [
               TextButton(
@@ -628,6 +629,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       : ref.watch(syncStatusProvider).value?.label ??
                             'Saved on this device',
                 ),
+                WorkoutNoteSection(sessionId: widget.sessionId),
                 if (workout['conflict'] == true)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
