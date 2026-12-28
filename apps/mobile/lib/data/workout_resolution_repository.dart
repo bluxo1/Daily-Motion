@@ -18,7 +18,10 @@ extension WorkoutResolutionReview on WorkoutConflictReview {
 String _workoutStructure(Json workout) {
   final normalized = contractDefaults(
     workout,
-    transportSchemas['RootProjection5'] as Json,
+    transportSchemas[workoutHasMeasurements(workout)
+            ? 'RootProjection6'
+            : 'RootProjection5']
+        as Json,
     transportSchemas,
   ) as Json;
   return canonicalJson([
@@ -136,7 +139,15 @@ extension WorkoutResolutionRepository on WorkoutRepository {
             choice == WorkoutResolutionChoice.keepLocalWithBackup)
           'copied_workout_id': newId(),
       };
-      final schema = contract5
+      final schema = workoutHasMeasurements(local)
+          ? switch (choice) {
+              WorkoutResolutionChoice.keepLocal => 'KeepLocalResolution6',
+              WorkoutResolutionChoice.keepLocalWithBackup =>
+                'ReplaceWorkoutStructure6',
+              WorkoutResolutionChoice.saveBoth => 'SaveBothResolution6',
+              _ => choice.schema,
+            }
+          : contract5
           ? switch (choice) {
               WorkoutResolutionChoice.keepLocal => 'KeepLocalResolution5',
               WorkoutResolutionChoice.saveBoth => 'SaveBothResolution5',
@@ -264,14 +275,17 @@ extension WorkoutResolutionRepository on WorkoutRepository {
     }
     // Materialize the same defaults as a peer installing the server snapshot.
     // The frozen request remains byte-identical for receipt replay.
+    final authoritative = replaceOriginal || structural
+        ? current.cloud!
+        : request['local'] as Json;
     final resolved = contractDefaults(
       {
-        ...(replaceOriginal || structural
-            ? current.cloud!
-            : request['local'] as Json),
+        ...authoritative,
         'revision': saveBoth ? current.cloudRevision : revision,
       },
-      transportSchemas[structural ? 'RootProjection5' : 'RootProjection']
+      transportSchemas[workoutHasMeasurements(authoritative)
+              ? 'RootProjection6'
+              : 'RootProjection5']
           as Json,
       transportSchemas,
     ) as Json;

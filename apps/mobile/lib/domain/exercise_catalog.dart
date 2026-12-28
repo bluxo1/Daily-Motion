@@ -51,6 +51,7 @@ class CatalogDefinition {
   final CatalogSide? side;
   final CatalogSource source;
   final bool archived;
+  final String? measurementKind;
 
   CatalogDefinition({
     required this.movementId,
@@ -65,6 +66,7 @@ class CatalogDefinition {
     this.side,
     required this.source,
     this.archived = false,
+    this.measurementKind,
   }) : name = name.trim(),
        setup = setup.trim() {
     require(
@@ -100,7 +102,8 @@ class CatalogDefinition {
       category == other.category &&
       loading == other.loading &&
       repetitions == other.repetitions &&
-      side == other.side;
+      side == other.side &&
+      measurementKind == other.measurementKind;
 
   CatalogDefinition displayRevision({required String name, bool? archived}) =>
       CatalogDefinition(
@@ -116,6 +119,7 @@ class CatalogDefinition {
         side: side,
         source: source,
         archived: archived ?? this.archived,
+        measurementKind: measurementKind,
       );
 
   Json get json => {
@@ -165,6 +169,7 @@ class CatalogDefinition {
     return {
       'session_exercise_id': newId(),
       'variant_id': variantId,
+      'measurement_kind': ?measurementKind,
       'name': name,
       'loading_basis': loading.wire,
       'rep_convention': repetitions.wire,
@@ -177,7 +182,10 @@ class CatalogDefinition {
             'set_id': newId(),
             'set_class': 'working',
             'set_purpose': 'regular',
-            'planned': {'reps': ?plannedReps, 'rest_seconds': restSeconds},
+            'planned': {
+              if (measurementKind == null) 'reps': ?plannedReps,
+              'rest_seconds': restSeconds,
+            },
           },
       ],
     };
@@ -320,6 +328,36 @@ final List<CatalogDefinition> curatedExercises = List.unmodifiable([
   ),
 ]);
 
+final List<CatalogDefinition> measuredExercises = List.unmodifiable([
+  _curated(
+    '011',
+    '017',
+    'Plank',
+    CatalogEquipment.bodyweight,
+    MovementCategory.other,
+    CatalogLoading.bodyweightOnly,
+    measurementKind: 'duration',
+  ),
+  _curated(
+    '012',
+    '018',
+    'Dumbbell static hold',
+    CatalogEquipment.dumbbell,
+    MovementCategory.other,
+    CatalogLoading.perImplement,
+    measurementKind: 'duration',
+  ),
+  _curated(
+    '013',
+    '019',
+    'Dumbbell farmer carry',
+    CatalogEquipment.dumbbell,
+    MovementCategory.other,
+    CatalogLoading.perImplement,
+    measurementKind: 'distance',
+  ),
+]);
+
 CatalogDefinition _curated(
   String movement,
   String variant,
@@ -328,6 +366,7 @@ CatalogDefinition _curated(
   MovementCategory category,
   CatalogLoading loading, {
   CatalogRepetitions reps = CatalogRepetitions.bilateral,
+  String? measurementKind,
 }) => CatalogDefinition(
   movementId: 'd0201000-0000-4000-8000-000000000$movement',
   variantId: 'd0202000-0000-4000-8000-000000000$variant',
@@ -340,6 +379,7 @@ CatalogDefinition _curated(
   repetitions: reps,
   side: CatalogSide.both,
   source: CatalogSource.firstParty,
+  measurementKind: measurementKind,
 );
 
 List<CatalogDefinition> filterCatalog(

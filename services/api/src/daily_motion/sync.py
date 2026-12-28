@@ -24,6 +24,13 @@ from daily_motion.contracts import (
     canonical_json,
 )
 from daily_motion.db import tenant_transaction
+from daily_motion.measurement_contracts import (
+    AddMeasuredExercise,
+    MeasuredWorkoutOperation,
+    RecordMeasurement,
+    SubstituteMeasuredExercise,
+    SyncOperation6,
+)
 from daily_motion.models import (
     AccountRetirement,
     Change,
@@ -47,7 +54,6 @@ from daily_motion.workout_editing_contracts import (
     ReorderExercises,
     SkipExercise,
     SubstituteExercise,
-    SyncOperation5,
 )
 
 
@@ -78,7 +84,7 @@ def owner_guard(db: Session, owner: UUID, contract: int = 1) -> OwnerState:
 
 
 def require_sync_contract(state: OwnerState, contract: int) -> None:
-    if contract not in (1, 3, 5) or contract < state.minimum_sync_contract:
+    if contract not in (1, 3, 5, 6) or contract < state.minimum_sync_contract:
         raise HTTPException(426, detail={"code": "upgrade_required"})
 
 
@@ -186,7 +192,7 @@ def _insert_exercise(
     workout_id: UUID,
     ordinal: int,
     exercise: ExerciseSnapshot,
-    substitution: SubstituteExercise | None = None,
+    substitution: SubstituteExercise | SubstituteMeasuredExercise | None = None,
 ) -> None:
     definition = exercise.model_dump(mode="json", exclude={"sets"})
     if substitution is not None:
@@ -221,22 +227,44 @@ def _insert_planned_set(
     )
 
 
-def validate_record_conventions(record: RecordSet, definition: dict[str, Any]) -> None:
-    if record.actual:
-        basis = definition["loading_basis"]
-        if (basis == "bodyweight_only" and record.actual.load is not None) or (
-            basis != "bodyweight_only"
-            and (record.actual.load is None or record.actual.load.basis != basis)
-        ):
-            raise DomainError("load_convention_mismatch")
-        if record.actual.rep_convention != definition["rep_convention"]:
-            raise DomainError("rep_convention_mismatch")
+def validate_record_conventions(
+    record: RecordSet | RecordMeasurement, definition: dict[str, Any]
+) -> None:
+    actual = record.actual
+    if actual is None:
+        return
+    basis = definition["loading_basis"]
+    if (basis == "bodyweight_only" and actual.load is not None) or (
+        basis != "bodyweight_only" and (actual.load is None or actual.load.basis != basis)
+    ):
+        raise DomainError("load_convention_mismatch")
+    kind = definition.get("measurement_kind")
+    if isinstance(record, RecordMeasurement):
+        measured = record.actual
+        assert measured is not None
+        if kind == "duration":
+            matches = measured.duration is not None and measured.distance is None
+        else:
+            matches = kind == "distance" and measured.distance is not None
+        if not matches:
+            raise DomainError("measurement_kind_mismatch")
+    elif kind is not None:
+        raise DomainError("measurement_kind_mismatch")
+    elif record.actual is not None and record.actual.rep_convention != definition["rep_convention"]:
+        raise DomainError("rep_convention_mismatch")
 
 
 def _record(
-    db: Session, owner: UUID, workout: Workout, op: Operation, position: int, generation: UUID
+    db: Session,
+    owner: UUID,
+    workout: Workout,
+    op: Operation | MeasuredWorkoutOperation,
+    position: int,
+    generation: UUID,
 ) -> None:
-    record = RecordSet.model_validate(op.payload)
+    measured = isinstance(op, MeasuredWorkoutOperation)
+    correction = op.command in {"correct_set", "correct_measurement"}
+    record = (RecordMeasurement if measured else RecordSet).model_validate(op.payload)
     exercise = db.get(Exercise, (owner, record.session_exercise_id))
     item = db.get(WorkoutSet, (owner, record.set_id))
     if (
@@ -246,13 +274,15 @@ def _record(
         or item.exercise_id != exercise.id
     ):
         raise DomainError("not_found")
-    if op.command == "record_set" and (
+    if measured != (exercise.definition.get("measurement_kind") is not None):
+        raise DomainError("measurement_kind_mismatch")
+    if not correction and (
         workout.status != "active"
         or item.observation is not None
         or exercise.definition.get("skipped")
     ):
         raise DomainError("invalid_transition")
-    if op.command == "correct_set" and item.observation is None:
+    if correction and item.observation is None:
         raise DomainError("invalid_transition")
     validate_record_conventions(record, exercise.definition)
     existing = db.scalars(
@@ -263,7 +293,7 @@ def _record(
         )
         .where(Exercise.owner_id == owner, Exercise.session_id == workout.id)
     ).all()
-    if op.command == "record_set":
+    if not correction:
         last = max(
             (int(s.observation["completion_seq"]) for s in existing if s.observation), default=0
         )
@@ -366,6 +396,8 @@ def _append_set(db: Session, owner: UUID, workout: Workout, edit: AddSet) -> Non
         raise DomainError("not_found")
     if exercise.definition.get("skipped"):
         raise DomainError("invalid_transition")
+    if exercise.definition.get("measurement_kind") and edit.set.planned.reps is not None:
+        raise DomainError("measurement_kind_mismatch")
     planned_load = edit.set.planned.load
     if planned_load is not None and planned_load.basis != exercise.definition["loading_basis"]:
         raise DomainError("load_convention_mismatch")
@@ -383,7 +415,10 @@ def _append_set(db: Session, owner: UUID, workout: Workout, edit: AddSet) -> Non
 
 
 def _apply_workout_edit(
-    db: Session, owner: UUID, op: EditWorkoutOperation, workout: Workout | None
+    db: Session,
+    owner: UUID,
+    op: EditWorkoutOperation | MeasuredWorkoutOperation,
+    workout: Workout | None,
 ) -> Workout:
     if op.command == "create_empty_session":
         if workout is not None:
@@ -415,22 +450,24 @@ def _apply_workout_edit(
             exercises[identifier].ordinal = ordinal
         return workout
     substitution = None
-    if op.command == "add_exercise":
-        new = AddExercise.model_validate(op.payload).exercise
+    if op.command in {"add_exercise", "add_measured_exercise"}:
+        model = AddMeasuredExercise if op.command == "add_measured_exercise" else AddExercise
+        new = model.model_validate(op.payload).exercise
         ordinal = len(exercises)
     else:
-        edit = (
-            SubstituteExercise.model_validate(op.payload)
-            if op.command == "substitute_exercise"
-            else SkipExercise.model_validate(op.payload)
-        )
+        substitution_model: type[SkipExercise] = SkipExercise
+        if op.command == "substitute_exercise":
+            substitution_model = SubstituteExercise
+        elif op.command == "substitute_measured_exercise":
+            substitution_model = SubstituteMeasuredExercise
+        edit = substitution_model.model_validate(op.payload)
         target = exercises.get(edit.exercise_id)
         if target is None:
             raise DomainError("not_found")
         if target.definition.get("skipped"):
             raise DomainError("invalid_transition")
         target.definition = {**target.definition, "skipped": True}
-        if not isinstance(edit, SubstituteExercise):
+        if not isinstance(edit, (SubstituteExercise, SubstituteMeasuredExercise)):
             return workout
         new = edit.exercise
         substitution = edit
@@ -445,11 +482,15 @@ def _apply_workout_edit(
     return workout
 
 
-def accept(owner: UUID, op: SyncOperation5, contract: int = 1) -> dict[str, Any]:
-    if isinstance(op, RoutineOperation) and contract not in (3, 5):
+def accept(owner: UUID, op: SyncOperation6, contract: int = 1) -> dict[str, Any]:
+    if isinstance(op, RoutineOperation) and contract not in (3, 5, 6):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     if isinstance(op, EditWorkoutOperation) and (
-        contract != 5 or settings().environment not in {"development", "test"}
+        contract not in (5, 6) or settings().environment not in {"development", "test"}
+    ):
+        raise HTTPException(426, detail={"code": "upgrade_required"})
+    if isinstance(op, MeasuredWorkoutOperation) and (
+        contract != 6 or settings().environment not in {"development", "test"}
     ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     body = op.model_dump(mode="json")
@@ -482,6 +523,9 @@ def accept(owner: UUID, op: SyncOperation5, contract: int = 1) -> dict[str, Any]
                 "error": {"code": "revision_conflict", "retryable": False},
             }
             return _remember(db, owner, op, digest, conflict)
+        raises_measured_floor = isinstance(op, MeasuredWorkoutOperation) and (
+            state.minimum_sync_contract < 6
+        )
         try:
             # Validation failures roll back all intermediate projections before returning rejection.
             with db.begin_nested():
@@ -493,22 +537,32 @@ def accept(owner: UUID, op: SyncOperation5, contract: int = 1) -> dict[str, Any]
                     retired: list[UUID] = []
                 else:
                     assert workout is None or isinstance(workout, Workout)
-                    if isinstance(op, EditWorkoutOperation):
+                    if isinstance(op, MeasuredWorkoutOperation):
+                        if op.command in {"record_measurement", "correct_measurement"}:
+                            if workout is None:
+                                raise DomainError("not_found")
+                            workout.revision += 1
+                            _record(db, owner, workout, op, state.position + 1, state.generation)
+                        else:
+                            workout = _apply_workout_edit(db, owner, op, workout)
+                        retired = []
+                        state.minimum_sync_contract = 6
+                    elif isinstance(op, EditWorkoutOperation):
                         workout = _apply_workout_edit(db, owner, op, workout)
                         retired = []
-                        state.minimum_sync_contract = 5
+                        state.minimum_sync_contract = max(state.minimum_sync_contract, 5)
                     else:
                         workout, retired = apply_domain_change(db, owner, op, state, workout)
-                    if published_as_snapshot:
+                    if published_as_snapshot or raises_measured_floor:
                         db.flush()
                         try:
-                            snapshot_contents(db, owner, contract=5)
+                            snapshot_contents(db, owner, contract=state.minimum_sync_contract)
                         except HTTPException as error:
                             detail = error.detail
                             if error.status_code != 413 or not isinstance(detail, dict):
                                 raise
                             raise DomainError(detail["code"]) from error
-                    elif state.minimum_sync_contract == 5 and not retired:
+                    elif state.minimum_sync_contract >= 5 and not retired:
                         db.flush()
                         if (
                             len(canonical_json(projection(db, owner, workout)).encode()) + 96
@@ -561,7 +615,7 @@ def accept(owner: UUID, op: SyncOperation5, contract: int = 1) -> dict[str, Any]
 
 
 def _remember(
-    db: Session, owner: UUID, op: SyncOperation5, digest: str, result: dict[str, Any]
+    db: Session, owner: UUID, op: SyncOperation6, digest: str, result: dict[str, Any]
 ) -> dict[str, Any]:
     db.add(
         Receipt(owner_id=owner, mutation_id=op.mutation_id, digest=digest, acknowledgement=result)
@@ -569,7 +623,7 @@ def _remember(
     return result
 
 
-def _rejected(op: SyncOperation5, code: str) -> dict[str, Any]:
+def _rejected(op: SyncOperation6, code: str) -> dict[str, Any]:
     return {
         "mutation_id": str(op.mutation_id),
         "aggregate_id": str(op.aggregate_id),
@@ -654,7 +708,7 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
     page: dict[str, Any] = {
         "roots": [],
         "retired_ids": [],
-        **({"routines": []} if contract in (3, 5) else {}),
+        **({"routines": []} if contract in (3, 5, 6) else {}),
     }
     total = 0
     for workout in db.scalars(
@@ -672,10 +726,10 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
             page = {
                 "roots": [],
                 "retired_ids": [],
-                **({"routines": []} if contract in (3, 5) else {}),
+                **({"routines": []} if contract in (3, 5, 6) else {}),
             }
         page["roots"].append(root)
-    if contract in (3, 5):
+    if contract in (3, 5, 6):
         from daily_motion.routines import routine_projections
 
         for routine in db.scalars(
@@ -706,7 +760,7 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
             page = {
                 "roots": [],
                 "retired_ids": [],
-                **({"routines": []} if contract in (3, 5) else {}),
+                **({"routines": []} if contract in (3, 5, 6) else {}),
             }
         page["retired_ids"].append(str(retired.id))
     pages.append(page)
@@ -801,7 +855,7 @@ def snapshot_page(owner: UUID, token: str, page: int, contract: int = 1) -> dict
 
 def disable_account(owner: UUID) -> None:
     """Internal lifecycle primitive; public reauthentication/erasure jobs are Phase 1."""
-    contract = 5
+    contract = 6
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract)
         state.status = "deleting"
@@ -816,7 +870,7 @@ def validate_snapshot(owner: UUID, token: str, contract: int = 1) -> dict[str, A
 
 
 def prune_feed(owner: UUID, before: datetime) -> None:
-    contract = 5
+    contract = 6
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract)
         expired = db.scalars(

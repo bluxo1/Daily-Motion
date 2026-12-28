@@ -1483,3 +1483,13 @@ A stale concurrent append preserves both branches until confirmed resolution.
 The focused Flutter and FastAPI/PostgreSQL runs are recorded in
 [implementation evidence](IMPLEMENTATION.md#active-set-insertion).
 Hosted and physical-device qualification remain open.
+
+## 2026-12-28 - Hold and carry measurements
+
+[PR #49](https://github.com/bluxo1/Daily-Motion/pull/49) merged at `f80ba01`.
+The next candidate adds original-unit time and distance observations behind
+`DM_MEASURED_WORKOUT_SYNC`. Contract-5 clients stop safely at the owner
+compatibility floor and keep their pending changes. PostgreSQL migration 0008
+and SQLite schema 12 require forward fixes once measured history exists.
+See [verification](IMPLEMENTATION.md#hold-and-carry-measurements). Bounded
+private workout notes are the next isolated implementation slice.

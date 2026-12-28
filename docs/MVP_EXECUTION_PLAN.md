@@ -13,7 +13,10 @@ The [active workout editing compatibility slice](API.md#active-workout-editing-c
 implements the contract-5 server boundary and matching Flutter reducer.
 Internal Flutter builds use v5 sync for empty start, catalog-based active
 exercise editing, set insertion and structural Keep local. Set insertion uses
-a snapshot cutoff so earlier contract-5 readers can synchronize. Public routine admission still
+a snapshot cutoff so earlier contract-5 readers can synchronize. PR #49 merged
+at `f80ba01`. The [hold and carry candidate](API.md#hold-and-carry-measurements)
+adds contract-6 entry, correction, history and sync behind an internal flag.
+Next, define and implement bounded private workout notes. Public routine admission still
 requires its product policy. Provider, physical-device and operator checks
 still gate release.
 

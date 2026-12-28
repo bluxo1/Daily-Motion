@@ -55,7 +55,7 @@ bool isUtcInstant(Object? value) {
   ).asMap().entries.every((e) => e.value == parts[e.key]);
 }
 
-enum SetEntryField { load, reps, effort, reason }
+enum SetEntryField { load, reps, duration, distance, effort, reason }
 
 class WorkoutValidation implements Exception {
   final String message;
@@ -164,6 +164,7 @@ void validateEnvelope(Json operation) {
     );
     switch (command) {
       case 'add_exercise':
+      case 'add_measured_exercise':
         _keys(payload, {'exercise'});
       case 'add_set':
         _keys(payload, {'exercise_id', 'set'});
@@ -172,9 +173,10 @@ void validateEnvelope(Json operation) {
       case 'skip_exercise':
         _keys(payload, {'exercise_id'});
       case 'substitute_exercise':
+      case 'substitute_measured_exercise':
         _keys(payload, {'exercise_id', 'exercise', 'reason'});
     }
-  } else if (['record_set', 'correct_set'].contains(command)) {
+  } else if (isObservationCommand(command)) {
     _keys(
       payload,
       {
@@ -201,7 +203,7 @@ void validateEnvelope(Json operation) {
         'Use stable child UUIDs.',
       );
     }
-    if (operation['command'] == 'record_set') {
+    if (isRecordCommand(command)) {
       require(
         payload['correction_reason'] == null,
         'Use a correction command to change history.',
@@ -235,30 +237,68 @@ void validateObservation(Json payload, Json exercise) {
     return;
   }
   require(actual != null, 'Enter the actual performance.');
-  _keys(actual!, {'load', 'reps', 'rep_convention'}, {'effort'});
-  final reps = actual['reps'];
-  require(
-    reps is int && reps >= 0 && reps <= _maxReps,
-    'Enter whole reps from 0 to 999.',
-    field: SetEntryField.reps,
-  );
-  require(
-    status == 'failed' || reps > 0,
-    'Zero reps requires an explicit failed attempt.',
-    field: SetEntryField.reps,
-  );
-  require(
-    actual['rep_convention'] == exercise['rep_convention'],
-    'Reps must follow the exercise convention.',
-  );
-  final load = actual['load'] as Json?;
+  final values = actual!;
+  final kind = exercise['measurement_kind'];
+  if (kind == 'duration' || kind == 'distance') {
+    _keys(values, {'load'}, {'duration', 'distance', 'effort'});
+    final duration = values['duration'] as Json?;
+    final distance = values['distance'] as Json?;
+    if (kind == 'duration') {
+      require(distance == null, 'This exercise tracks duration.');
+      require(
+        duration != null,
+        'Enter the actual duration.',
+        field: SetEntryField.duration,
+      );
+    } else {
+      require(
+        distance != null,
+        'Enter the actual distance.',
+        field: SetEntryField.distance,
+      );
+    }
+    if (duration != null) {
+      final amount = canonicalMeasurement(duration, SetEntryField.duration);
+      require(
+        status == 'failed' || amount != '0',
+        'Zero duration requires an explicit failed attempt.',
+        field: SetEntryField.duration,
+      );
+    }
+    if (distance != null) {
+      final amount = canonicalMeasurement(distance, SetEntryField.distance);
+      require(
+        status == 'failed' || amount != '0',
+        'Zero distance requires an explicit failed attempt.',
+        field: SetEntryField.distance,
+      );
+    }
+  } else {
+    _keys(values, {'load', 'reps', 'rep_convention'}, {'effort'});
+    final reps = values['reps'];
+    require(
+      reps is int && reps >= 0 && reps <= _maxReps,
+      'Enter whole reps from 0 to 999.',
+      field: SetEntryField.reps,
+    );
+    require(
+      status == 'failed' || reps > 0,
+      'Zero reps requires an explicit failed attempt.',
+      field: SetEntryField.reps,
+    );
+    require(
+      values['rep_convention'] == exercise['rep_convention'],
+      'Reps must follow the exercise convention.',
+    );
+  }
+  final load = values['load'] as Json?;
   if (exercise['loading_basis'] == 'bodyweight_only') {
     require(load == null, 'Bodyweight-only work has no external load.');
   } else {
     require(load != null, 'Enter the actual load.');
     validateLoad(load!, exercise['loading_basis'] as String);
   }
-  final effort = actual['effort'] as Json?;
+  final effort = values['effort'] as Json?;
   if (effort != null) {
     _keys(effort, {'scale', 'value'}, {'source'});
     require(
@@ -285,6 +325,47 @@ void validateObservation(Json payload, Json exercise) {
     );
   }
 }
+
+/// Converts the original decimal exactly using an integer factor.
+String canonicalMeasurement(Json measurement, SetEntryField field) {
+  _keys(measurement, {'value', 'unit'});
+  final duration = field == SetEntryField.duration;
+  final value = measurement['value'];
+  final scale = duration
+      ? const {'s': 1, 'min': 60}[measurement['unit']]
+      : const {'m': 1, 'km': 1000}[measurement['unit']];
+  require(
+    value is String && _decimal.hasMatch(value) && scale != null,
+    duration
+        ? 'Enter a valid duration in seconds or minutes.'
+        : 'Enter a valid distance in metres or kilometres.',
+    field: field,
+  );
+  final parts = (value as String).split('.');
+  final fraction = parts.length == 2 ? parts.last.length : 0;
+  final plain = (BigInt.parse(parts.join()) * BigInt.from(scale!))
+      .toString()
+      .padLeft(fraction + 1, '0');
+  if (fraction == 0) return plain;
+  final split = plain.length - fraction;
+  final tail = plain.substring(split).replaceFirst(RegExp(r'0+$'), '');
+  return tail.isEmpty
+      ? plain.substring(0, split)
+      : '${plain.substring(0, split)}.$tail';
+}
+
+bool isRecordCommand(Object? command) =>
+    command == 'record_set' || command == 'record_measurement';
+bool isObservationCommand(Object? command) =>
+    isRecordCommand(command) ||
+    command == 'correct_set' ||
+    command == 'correct_measurement';
+bool isMeasurementCommand(Object? command) => const {
+  'add_measured_exercise',
+  'substitute_measured_exercise',
+  'record_measurement',
+  'correct_measurement',
+}.contains(command);
 
 void validateCorrectionReason(Object? reason) =>
     _validateWorkoutReason(reason, 'correction');
@@ -319,7 +400,7 @@ void _validateExercise(Json exercise, Set<String> ids) {
       'rep_convention',
       'sets',
     },
-    {'side'},
+    {'side', 'measurement_kind'},
   );
   require(
     Uuid.isValidUUID(fromString: exercise['session_exercise_id'] as String) &&
@@ -405,6 +486,8 @@ void _validatePlannedSet(Json item, Set<String> ids, String loadingBasis) {
 bool isWorkoutEditCommand(Object? command) => const {
   'create_empty_session',
   'add_exercise',
+  'add_measured_exercise',
+  'substitute_measured_exercise',
   'add_set',
   'reorder_exercises',
   'skip_exercise',
@@ -458,7 +541,7 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
     if (command == 'delete_session') return null;
     if (isWorkoutEditCommand(command)) {
       _applyWorkoutEdit(state, command as String, payload);
-    } else if (command == 'record_set' || command == 'correct_set') {
+    } else if (isObservationCommand(command)) {
       final exercises = (state['exercises'] as List).cast<Json>();
       final matches = exercises
           .where(
@@ -474,8 +557,12 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
       require(matchingSets.length == 1, 'Set not found.');
       final item = matchingSets.single;
       final original = item['observation'] as Json?;
+      require(
+        (exercise['measurement_kind'] != null) == isMeasurementCommand(command),
+        'Use the exercise measurement type.',
+      );
       validateObservation(payload, exercise);
-      if (command == 'record_set') {
+      if (isRecordCommand(command)) {
         require(
           state['status'] == 'active' &&
               exercise['skipped'] != true &&
@@ -563,7 +650,7 @@ void _applyWorkoutEdit(Json state, String command, Json payload) {
     return;
   }
   Json? original;
-  if (command != 'add_exercise') {
+  if (command != 'add_exercise' && command != 'add_measured_exercise') {
     original = indexed[payload['exercise_id']];
     require(
       original != null && original['skipped'] != true,
@@ -587,6 +674,10 @@ void _applyWorkoutEdit(Json state, String command, Json payload) {
     exercises.insert(exercises.indexOf(original) + 1, added);
   }
 }
+
+bool workoutHasMeasurements(Json workout) => (workout['exercises'] as List).any(
+  (exercise) => exercise['measurement_kind'] != null,
+);
 
 Iterable<Json> allSets(Json state) sync* {
   for (final exercise in state['exercises'] as List) {

@@ -46,7 +46,8 @@ String _error(Object error, String fallback) =>
     error is WorkoutValidation ? error.message : fallback;
 
 class ExerciseCatalogScreen extends ConsumerStatefulWidget {
-  const ExerciseCatalogScreen({super.key});
+  const ExerciseCatalogScreen({super.key, this.allowMeasurements = false});
+  final bool allowMeasurements;
   @override
   ConsumerState<ExerciseCatalogScreen> createState() =>
       _ExerciseCatalogScreenState();
@@ -78,9 +79,10 @@ class _ExerciseCatalogScreenState extends ConsumerState<ExerciseCatalogScreen> {
       error = null;
     });
     try {
-      final current = (await repo.exerciseCatalog())
-          .where((d) => d.variantId == definition.variantId)
-          .single;
+      final current = <CatalogDefinition>[
+        ...await repo.exerciseCatalog(),
+        if (widget.allowMeasurements) ...measuredExercises,
+      ].where((d) => d.variantId == definition.variantId).single;
       require(
         !current.archived && current.revision == definition.revision,
         'This exercise changed. Review the refreshed definition before choosing it.',
@@ -232,7 +234,7 @@ class _ExerciseCatalogScreenState extends ConsumerState<ExerciseCatalogScreen> {
               });
             }
             final items = filterCatalog(
-              all,
+              [...all, if (widget.allowMeasurements) ...measuredExercises],
               search: search.text,
               equipment: equipment,
               category: category,
@@ -348,7 +350,12 @@ class _ExerciseCatalogScreenState extends ConsumerState<ExerciseCatalogScreen> {
                               Text(
                                 '${d.source == CatalogSource.firstParty ? 'Curated' : 'Private custom'} · ${_label(d.equipment)} · ${_label(d.category)}',
                               ),
-                              Text(d.conventions),
+                              Text(switch (d.measurementKind) {
+                                'duration' => '${d.loading.label} · duration',
+                                'distance' =>
+                                  '${d.loading.label} · distance and optional time',
+                                _ => d.conventions,
+                              }),
                               if (d.setup.isNotEmpty) Text('Setup: ${d.setup}'),
                               Text(
                                 'Variant ${d.variantId.substring(24)} · definition ${d.revision}${d.archived ? ' · archived' : ''}',

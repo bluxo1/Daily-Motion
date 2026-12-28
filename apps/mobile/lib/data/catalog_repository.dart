@@ -63,7 +63,10 @@ extension LocalExerciseCatalog on WorkoutRepository {
     await _guard();
     require(
       definition.source == CatalogSource.privateCustom &&
-          !curatedExercises.any((d) => d.variantId == definition.variantId),
+          ![
+            ...curatedExercises,
+            ...measuredExercises,
+          ].any((d) => d.variantId == definition.variantId),
       'A private definition needs its own variant identity.',
     );
     require(

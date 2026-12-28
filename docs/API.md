@@ -24,6 +24,38 @@ conflict as any stale edit. Confirmed choices never change the units or
 effort scales recorded in past workouts. The original account initialization
 and workout feed remain compatible.
 
+## Hold and carry measurements
+
+The internal Flutter flag `DM_MEASURED_WORKOUT_SYNC=true` enables measured
+exercise entry and contract 6 at `/v6/me` and `/v6/sync/*`. New workout
+mutation types are accepted in development and test environments.
+
+- `add_measured_exercise` and `substitute_measured_exercise` create an exercise
+  with `measurement_kind` of `duration` or `distance`. Working-set slots
+  omit planned repetitions. The replacement keeps the original exercise,
+  recorded sets and drafts.
+- `record_measurement` and `correct_measurement` record typed actuals
+  for that exercise. A hold requires duration in seconds or minutes. A
+  carry requires distance in metres or kilometres and can also record
+  duration. Existing equipment rules determine load and its kg/lb
+  convention. RIR/RPE remains optional.
+- Completed and partial observations require positive supplied duration and
+  distance. Failed attempts may explicitly record zero. Skipped sets have
+  no actual values. Supplied quantities are bounded decimal strings.
+  SQLite and PostgreSQL retain the input value and unit. Flutter derives exact
+  canonical seconds and metres using decimal arithmetic. History uses the
+  recorded units.
+
+Contract-5 and earlier schemas are unchanged. Once a measured mutation
+commits, the owner's minimum sync contract becomes 6 in the same transaction.
+Older clients receive `426 upgrade_required` before advancing their cursor or
+installing a snapshot. Contract 6 reads existing workout data and accepts
+previously frozen compatible requests. Conflict decisions keep reviewed
+revision, generation and receipt semantics, including identity remapping for
+copies. PostgreSQL migration 0008 and SQLite schema 12 mark this reader boundary.
+Pause new measured entry by disabling its internal flag for new users. Owners
+with measured data still require compatible readers and forward fixes.
+
 ## Active workout editing compatibility
 
 Development and test servers accept workout editing at `/v5/me` and

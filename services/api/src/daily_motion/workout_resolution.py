@@ -14,6 +14,11 @@ from daily_motion.contracts import (
     SaveBothResolution,
     canonical_json,
 )
+from daily_motion.measurement_contracts import (
+    ReplaceWorkoutStructure6,
+    RootProjection6,
+    WorkoutResolution6,
+)
 from daily_motion.models import Change, Receipt, RetiredId, Workout, WorkoutSet
 from daily_motion.structural_resolution import insert_projection_copy, install_structural_branch
 from daily_motion.sync import (
@@ -28,7 +33,6 @@ from daily_motion.sync import (
 from daily_motion.workout_editing_contracts import (
     ReplaceWorkoutStructure,
     RootProjection5,
-    WorkoutResolution5,
 )
 
 
@@ -60,9 +64,10 @@ def _validate_branch(
 
     compared_after = after
     compared_before = before
-    if contract == 5:
-        compared_after = RootProjection5.model_validate(after).model_dump(mode="json")
-        compared_before = RootProjection5.model_validate(before).model_dump(mode="json")
+    if contract >= 5:
+        schema = RootProjection6 if contract == 6 else RootProjection5
+        compared_after = schema.model_validate(after).model_dump(mode="json")
+        compared_before = schema.model_validate(before).model_dump(mode="json")
     if prescription(compared_after) != prescription(compared_before):
         raise DomainError("invalid_resolution_branch")
 
@@ -127,7 +132,7 @@ def _save_copy(
     return branch
 
 
-def resolve(owner: UUID, request: WorkoutResolution5, *, contract: int = 3) -> dict[str, Any]:
+def resolve(owner: UUID, request: WorkoutResolution6, *, contract: int = 3) -> dict[str, Any]:
     encoded = canonical_json(request.model_dump(mode="json")).encode()
     if len(encoded) > COMMAND_LIMIT:
         raise HTTPException(413, detail={"code": "command_capacity"})
@@ -174,8 +179,19 @@ def resolve(owner: UUID, request: WorkoutResolution5, *, contract: int = 3) -> d
                     copied: dict[str, Any] = {}
                     event: dict[str, Any]
                     if isinstance(request, ReplaceWorkoutStructure):
-                        install_structural_branch(db, owner, workout, request, before)
-                        state.minimum_sync_contract = 5
+                        install_structural_branch(
+                            db, owner, workout, request, before, contract=contract
+                        )
+                        state.minimum_sync_contract = max(
+                            state.minimum_sync_contract,
+                            6
+                            if isinstance(request, ReplaceWorkoutStructure6)
+                            and any(
+                                exercise.measurement_kind is not None
+                                for exercise in request.local.exercises
+                            )
+                            else 5,
+                        )
                         # Snapshots carry both projections. The cutoff entry needs
                         # no copy of private workout data outside either root.
                         event = {"source_revision": request.expected_revision}
@@ -189,9 +205,9 @@ def resolve(owner: UUID, request: WorkoutResolution5, *, contract: int = 3) -> d
                                 db,
                                 owner,
                                 request.copied_workout_id,
-                                _validate_branch(request, before, contract=5),
+                                _validate_branch(request, before, contract=contract),
                             )
-                            if contract == 5
+                            if contract >= 5
                             else _save_copy(db, owner, request, before)
                         )
                         event_root = request.copied_workout_id

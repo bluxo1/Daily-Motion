@@ -51,6 +51,17 @@ abstract interface class StructuralWorkoutTransport {
   Future<Json> resolveWorkoutV5(String frozenBody);
 }
 
+abstract interface class MeasuredWorkoutTransport {
+  bool get measuredWorkoutSyncEnabled;
+  Future<MeResponse6Dto> measurementMe();
+  Future<PushResponse6Dto> pushMeasuredWorkouts(String frozenBatch);
+  Future<PullResponse6Dto> pullMeasuredWorkouts(String? cursor);
+  Future<BootstrapManifest6Dto> bootstrapMeasuredWorkouts(String installation);
+  Future<SnapshotPage6Dto> measuredWorkoutPage(String token, int index);
+  Future<MeResponse6Dto> validateMeasuredWorkoutSnapshot(String token);
+  Future<Json> resolveWorkoutV6(String frozenBody);
+}
+
 abstract interface class TrainingPreferencesTransport {
   Future<TrainingPreferencesStateDto> trainingPreferences();
   Future<TrainingPreferencesResultDto> saveTrainingPreferences(String body);
@@ -62,6 +73,7 @@ class HttpSyncTransport
         RoutineSyncTransport,
         WorkoutResolutionTransport,
         StructuralWorkoutTransport,
+        MeasuredWorkoutTransport,
         TrainingPreferencesTransport {
   @override
   Future<Json> resolveWorkout(String frozenBody) => _request(
@@ -134,6 +146,69 @@ class HttpSyncTransport
     contract: 5,
   );
 
+  @override
+  Future<MeResponse6Dto> measurementMe() async =>
+      MeResponse6Dto.fromJson(await _request('GET', '/v6/me', contract: 6));
+
+  @override
+  Future<PushResponse6Dto> pushMeasuredWorkouts(String frozenBatch) async =>
+      PushResponse6Dto.fromJson(
+        await _request('POST', '/v6/sync/push', body: frozenBatch, contract: 6),
+      );
+
+  @override
+  Future<PullResponse6Dto> pullMeasuredWorkouts(String? cursor) async =>
+      PullResponse6Dto.fromJson(
+        await _request(
+          'GET',
+          '/v6/sync/pull',
+          query: {'cursor': ?cursor},
+          contract: 6,
+        ),
+      );
+
+  @override
+  Future<BootstrapManifest6Dto> bootstrapMeasuredWorkouts(
+    String installation,
+  ) async => BootstrapManifest6Dto.fromJson(
+    await _request(
+      'POST',
+      '/v6/sync/bootstrap',
+      body: canonicalJson({'installation_id': installation}),
+      contract: 6,
+    ),
+  );
+
+  @override
+  Future<SnapshotPage6Dto> measuredWorkoutPage(String token, int index) async =>
+      SnapshotPage6Dto.fromJson(
+        await _request(
+          'GET',
+          '/v6/sync/bootstrap/pages/$index',
+          query: {'token': token},
+          contract: 6,
+        ),
+      );
+
+  @override
+  Future<MeResponse6Dto> validateMeasuredWorkoutSnapshot(String token) async =>
+      MeResponse6Dto.fromJson(
+        await _request(
+          'GET',
+          '/v6/sync/bootstrap/validate',
+          query: {'token': token},
+          contract: 6,
+        ),
+      );
+
+  @override
+  Future<Json> resolveWorkoutV6(String frozenBody) => _request(
+    'POST',
+    '/v6/sync/workout-resolution',
+    body: frozenBody,
+    contract: 6,
+  );
+
   final Uri base;
   final Future<String?> Function() accessToken;
   final Duration timeout;
@@ -143,6 +218,8 @@ class HttpSyncTransport
   final bool routineSyncEnabled;
   @override
   final bool structuralWorkoutSyncEnabled;
+  @override
+  final bool measuredWorkoutSyncEnabled;
   String? _cycleToken;
   HttpSyncTransport(
     this.base,
@@ -152,6 +229,7 @@ class HttpSyncTransport
     this.allowLoopbackHttp = false,
     this.routineSyncEnabled = false,
     this.structuralWorkoutSyncEnabled = false,
+    this.measuredWorkoutSyncEnabled = false,
   }) : client = client ?? HttpClient() {
     if (base.scheme != 'https' &&
         !(allowLoopbackHttp &&
@@ -185,6 +263,7 @@ class HttpSyncTransport
       allowLoopbackHttp: allowLoopbackHttp,
       routineSyncEnabled: routineSyncEnabled,
       structuralWorkoutSyncEnabled: structuralWorkoutSyncEnabled,
+      measuredWorkoutSyncEnabled: measuredWorkoutSyncEnabled,
     );
   }
 

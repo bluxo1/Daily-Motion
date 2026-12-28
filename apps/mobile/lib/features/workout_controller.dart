@@ -109,6 +109,7 @@ class WorkoutController extends AsyncNotifier<List<Json>> {
       final int sequence;
       var basis = reviewedBasis;
       var convention = reviewedConvention;
+      var measured = exercise['measurement_kind'] != null;
       if (reason == null) {
         final workout = await target.workout(sessionId);
         require(workout != null, 'Workout not found.');
@@ -125,6 +126,7 @@ class WorkoutController extends AsyncNotifier<List<Json>> {
         require(sets.length == 1, 'Set not found.');
         basis = currentExercise['loading_basis'];
         convention = currentExercise['rep_convention'];
+        measured = currentExercise['measurement_kind'] != null;
         sequence = completionSequence(workout) + 1;
       } else {
         require(
@@ -136,6 +138,14 @@ class WorkoutController extends AsyncNotifier<List<Json>> {
       final status = values['execution_status'] as String;
       final load = (values['load'] as String).trim().replaceAll(',', '.');
       final effort = (values['effort'] as String).trim().replaceAll(',', '.');
+      Json? quantity(String field) {
+        final text =
+            (values[field] as String?)?.trim().replaceAll(',', '.') ?? '';
+        return text.isEmpty
+            ? null
+            : {'value': text, 'unit': values['${field}_unit']};
+      }
+
       final payload = <String, dynamic>{
         'session_exercise_id': exerciseId,
         'set_id': setId,
@@ -146,8 +156,13 @@ class WorkoutController extends AsyncNotifier<List<Json>> {
                 'load': basis == 'bodyweight_only'
                     ? null
                     : {'value': load, 'unit': values['unit'], 'basis': basis},
-                'reps': int.tryParse((values['reps'] as String).trim()),
-                'rep_convention': convention,
+                if (measured) ...{
+                  'duration': ?quantity('duration'),
+                  'distance': ?quantity('distance'),
+                } else ...{
+                  'reps': int.tryParse((values['reps'] as String).trim()),
+                  'rep_convention': convention,
+                },
                 'effort': effort.isEmpty
                     ? null
                     : {
@@ -160,14 +175,24 @@ class WorkoutController extends AsyncNotifier<List<Json>> {
         'order_source': 'logged',
         'correction_reason': ?reason,
       };
-      if (reviewed != null) {
+      if (reviewed != null || measured) {
         // Use the reducer's rules to report entry errors before wire validation.
         validateObservation(payload, exercise);
-        validateCorrectionReason(reason);
+        if (reviewed != null) validateCorrectionReason(reason);
       }
       try {
         final saved = reviewed == null
-            ? await target.commit(sessionId, 'record_set', payload)
+            ? await target.commit(
+                sessionId,
+                measured ? 'record_measurement' : 'record_set',
+                payload,
+              )
+            : measured
+            ? await target.correctReviewedMeasurement(
+                sessionId,
+                payload,
+                reviewed,
+              )
             : await target.correctReviewedSet(sessionId, payload, reviewed);
         await _refresh(target);
         return saved;

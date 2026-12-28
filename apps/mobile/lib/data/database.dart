@@ -22,9 +22,9 @@ class TrainingDatabase extends _$TrainingDatabase {
   );
 
   @override
-  // Contract-5 projections can contain empty workouts and removed exercises.
+  // Contract-6 projections can contain time and distance observations.
   // An older reader must leave this owner file and its journal intact.
-  int get schemaVersion => 11;
+  int get schemaVersion => 12;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

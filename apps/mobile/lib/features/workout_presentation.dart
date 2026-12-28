@@ -11,6 +11,10 @@ String loadConvention(Json exercise) => switch (exercise['loading_basis']) {
 };
 
 String exerciseConvention(Json exercise) {
+  final measurement = exercise['measurement_kind'];
+  if (measurement != null) {
+    return '${loadConvention(exercise)} · ${measurement == 'duration' ? 'duration' : 'distance and optional time'}';
+  }
   final reps = switch (exercise['rep_convention']) {
     'bilateral' => 'bilateral reps',
     'per_side' => 'reps per side',
@@ -26,6 +30,9 @@ String performanceSummary(Json values) {
   return [
     if (load != null) '${load['value']} ${load['unit']}',
     if (values['reps'] != null) '${values['reps']} reps',
+    for (final field in ['duration', 'distance'])
+      if (values[field] case final Json measurement)
+        '${measurement['value']} ${measurement['unit']}',
     if (effort != null)
       '${(effort['scale'] as String).toUpperCase()} ${effort['value']}',
   ].join(' · ');
