@@ -24,6 +24,31 @@ conflict as any stale edit. Confirmed choices never change the units or
 effort scales recorded in past workouts. The original account initialization
 and workout feed remain compatible.
 
+## Private workout note synchronization
+
+`GET /v4/workout-notes/{workout}` returns the verified owner's note for an
+existing workout. Opening an eligible workout on a new device restores its
+note through this endpoint after the workout has synchronized. A missing
+note has revision zero and null body. A different owner's workout and a
+missing workout both return the same not-found response.
+
+`PUT /v4/workout-notes/{workout}` accepts a bounded plain-text body or null
+to clear it, a mutation UUID, and the reviewed note revision and owner
+generation. A revision or generation mismatch returns the current note and
+preserves both edits. Identical retries of the latest accepted command
+return its receipt status. Reusing that mutation ID with different content
+is rejected. Server storage keeps the version of a cleared note to reject
+stale edits. An account reset changes the generation and requires review of
+queued edits.
+
+SQLite schema 14 persists the note's separate outbox and keeps a prepared
+request byte-identical until a server result. Existing device-only notes
+require an explicit opt-in before upload. Conflicting text stays on its
+device until the owner reviews both values and chooses a save or the account
+value. PostgreSQL migration 0009 adds the owner-scoped table. Notes travel
+only through this resource. Workout contracts, snapshots, feed cursors
+and conflict resolution requests retain their existing shapes.
+
 ## Hold and carry measurements
 
 The internal Flutter flag `DM_MEASURED_WORKOUT_SYNC=true` enables measured

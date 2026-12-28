@@ -84,6 +84,24 @@ class Workout(Base):
     ended_at: Mapped[str | None]
 
 
+class WorkoutNote(Base):
+    __tablename__ = "workout_notes"
+    __table_args__ = (
+        ForeignKeyConstraint(
+            ["owner_id", "session_id"],
+            ["training.workouts.owner_id", "training.workouts.id"],
+            ondelete="CASCADE",
+        ),
+        {"schema": "training"},
+    )
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    session_id: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[int] = mapped_column(BigInteger)
+    body: Mapped[str | None]
+    last_mutation_id: Mapped[UUID]
+    last_digest: Mapped[str]
+
+
 class Exercise(Base):
     __tablename__ = "exercises"
     __table_args__ = (

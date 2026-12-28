@@ -177,7 +177,7 @@ class FaultPreferencesDatabase extends TrainingDatabase {
     }
     await super.customStatement(statement, args);
     if (boundary == 'during' && ddl ||
-        boundary == 'after' && statement == 'PRAGMA user_version=13') {
+        boundary == 'after' && statement == 'PRAGMA user_version=14') {
       throw const FileSystemException('Controlled migration transaction fault');
     }
   }
@@ -208,13 +208,14 @@ void main() {
             .data
             .values
             .single,
-        13,
+        14,
       );
     } finally {
       repo.dispose();
       await db.close();
     }
     final after = frozenRows(file);
+    expect(after.remove('workout_note_sync'), isEmpty);
     expect(after.remove('workout_notes'), isEmpty);
     expect(after.remove('account_training_preferences'), isEmpty);
     expect(after.remove('workout_resolutions'), isEmpty);
@@ -252,6 +253,7 @@ void main() {
           await retry.close();
         }
         final after = frozenRows(file);
+        expect(after.remove('workout_note_sync'), isEmpty);
         expect(after.remove('workout_notes'), isEmpty);
         expect(after.remove('account_training_preferences'), isEmpty);
         expect(after.remove('workout_resolutions'), isEmpty);

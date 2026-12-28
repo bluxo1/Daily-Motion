@@ -80,6 +80,26 @@ class SyncCoordinator {
   final Future<void> Function()? onInstalled;
   final bool accountPreferencesEnabled;
   final _statuses = StreamController<SyncStatus>.broadcast();
+  final _noteChanges = StreamController<String>.broadcast();
+  Stream<String> get noteChanges => _noteChanges.stream;
+  final _noteViews = <String, int>{};
+
+  bool get noteSyncAvailable => transport is WorkoutNotesTransport;
+
+  void Function() watchWorkoutNote(String id) {
+    _noteViews.update(id, (count) => count + 1, ifAbsent: () => 1);
+    _again = true;
+    unawaited(synchronize());
+    return () {
+      final count = (_noteViews[id] ?? 1) - 1;
+      if (count == 0) {
+        _noteViews.remove(id);
+      } else {
+        _noteViews[id] = count;
+      }
+    };
+  }
+
   final _installations = StreamController<void>.broadcast();
   Stream<void> get installations => _installations.stream;
   Stream<SyncStatus> get statuses => _statuses.stream;
@@ -440,6 +460,13 @@ class SyncCoordinator {
           preferencesChannel as TrainingPreferencesTransport,
         );
       }
+      final notesChannel = connection;
+      if (_canTransfer && notesChannel is WorkoutNotesTransport) {
+        await _syncWorkoutNotes(
+          notesChannel as WorkoutNotesTransport,
+          identity.generation,
+        );
+      }
       if (!_canTransfer) return;
       await repository.clearSyncFailure();
       if (!_canTransfer) return;
@@ -770,6 +797,49 @@ class SyncCoordinator {
     await _notifyInstalled();
   }
 
+  Future<void> _syncWorkoutNotes(
+    WorkoutNotesTransport channel,
+    String generation,
+  ) async {
+    final pending = await repository.pendingWorkoutNoteIds();
+    var delivered = false;
+    for (final id in {...pending, ..._noteViews.keys}) {
+      if (!_canTransfer) return;
+      if (!await repository.workoutNoteHasCloudAnchor(id)) continue;
+      try {
+        var frozen = await repository.pendingWorkoutNoteBody(id);
+        if (frozen == null && _canTransfer) {
+          final note = await channel.workoutNote(id);
+          if (!_canTransfer) return;
+          if (await repository.installWorkoutNote(id, generation, note.json)) {
+            _noteChanges.add(id);
+          }
+          frozen = await repository.pendingWorkoutNoteBody(id);
+        }
+        if (frozen == null || !_canTransfer) continue;
+        final result = await channel.saveWorkoutNote(id, frozen);
+        if (!_canTransfer) return;
+        if (await repository.installWorkoutNote(
+          id,
+          generation,
+          result.json['note'] as Json,
+          frozen: frozen,
+          result: result.json['status'] as String,
+        )) {
+          delivered = true;
+          _noteChanges.add(id);
+          if (await repository.pendingWorkoutNoteBody(id) != null) {
+            _again = true;
+          }
+        }
+      } on SyncFailure catch (error) {
+        if (error.code == 'http_404') return;
+        if (error.code != 'workout_note_unavailable') rethrow;
+      }
+    }
+    if (delivered && pending.length == 20) _again = true;
+  }
+
   Future<void> close() async {
     _closed = true;
     _foreground = false;
@@ -778,5 +848,6 @@ class SyncCoordinator {
     await _running;
     await _statuses.close();
     await _installations.close();
+    await _noteChanges.close();
   }
 }

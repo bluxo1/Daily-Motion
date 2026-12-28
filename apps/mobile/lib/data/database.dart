@@ -23,7 +23,7 @@ class TrainingDatabase extends _$TrainingDatabase {
 
   @override
   // An older reader must leave this owner file and its private notes intact.
-  int get schemaVersion => 13;
+  int get schemaVersion => 14;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(
@@ -131,6 +131,9 @@ class TrainingDatabase extends _$TrainingDatabase {
       }
       if (from < 13) {
         await migrator.createTable(workoutNotes);
+      }
+      if (from < 14) {
+        await migrator.createTable(workoutNoteSync);
       }
       // Drift updates its version after the callback. Persist it with the DDL
       // too, so process loss after commit cannot retry an already-applied ALTER.

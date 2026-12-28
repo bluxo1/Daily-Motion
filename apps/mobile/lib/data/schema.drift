@@ -17,6 +17,15 @@ CREATE TABLE workout_notes (
   revision INTEGER NOT NULL CHECK(revision > 0),
   body TEXT CHECK(body IS NULL OR length(body) BETWEEN 1 AND 1000)
 );
+CREATE TABLE workout_note_sync (
+  session_id TEXT NOT NULL PRIMARY KEY REFERENCES sessions(id) ON DELETE CASCADE,
+  enabled INTEGER NOT NULL DEFAULT 0 CHECK(enabled IN (0,1)),
+  cloud TEXT,
+  pending_body TEXT,
+  pending_revision INTEGER,
+  conflicted INTEGER NOT NULL DEFAULT 0 CHECK(conflicted IN (0,1)),
+  CHECK ((pending_body IS NULL) = (pending_revision IS NULL))
+);
 CREATE TABLE exercises (
   id TEXT NOT NULL PRIMARY KEY,
   session_id TEXT NOT NULL REFERENCES sessions(id) ON DELETE CASCADE,
