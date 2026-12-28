@@ -629,7 +629,6 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       : ref.watch(syncStatusProvider).value?.label ??
                             'Saved on this device',
                 ),
-                WorkoutNoteSection(sessionId: widget.sessionId),
                 if (workout['conflict'] == true)
                   Align(
                     alignment: AlignmentDirectional.centerStart,
@@ -652,6 +651,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       child: const Text('Review sync conflict'),
                     ),
                   ),
+                WorkoutNoteSection(sessionId: widget.sessionId),
                 if (timer != null && workout['status'] == 'active') ...[
                   const SizedBox(height: 16),
                   Card(
