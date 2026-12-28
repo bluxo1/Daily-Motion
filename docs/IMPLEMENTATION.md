@@ -2981,3 +2981,28 @@ Flutter cases, and 10 focused Flutter cases. Both runs had zero skips. The
 [connected insertion test](../apps/mobile/test/workout_set_insertion_connected_http_test.dart)
 covers restart, unchanged frozen bytes, earlier-reader snapshot catch-up and
 two independent clients with conflicting appended sets.
+
+## Hold and carry measurements
+
+Internal Flutter builds can log planks, loaded static holds and loaded carries
+in active workouts. The set editor persists original-unit duration, distance
+and optional carry time through SQLite drafts, corrections and the existing
+outbox. Workout and exercise history display each recorded quantity.
+[Contract 6](API.md#hold-and-carry-measurements) guards the new projection
+without changing existing contract paths or schema definitions.
+
+The targeted runs passed 82 Flutter cases and 137 FastAPI/PostgreSQL and
+contract cases with zero skips. Flutter covered 320 logical pixels at 200%
+text and existing database migrations. Backend coverage included validation,
+projections, frozen receipts, measured conflict resolution, and a refused
+downgrade that preserved measured rows and the owner floor. Flutter analysis,
+Dart and Ruff formatting, Ruff lint and strict mypy passed.
+
+The [connected measurement journey](../apps/mobile/test/workout_measurements_connected_http_test.dart)
+passed against real FastAPI and PostgreSQL. It queued a hold, a distance carry,
+and a combined measurement offline, reopened the database with the original
+frozen creation intact, verified contract-5 refusal, and resolved concurrent
+measured corrections across two devices while preserving the local draft.
+Four connected harnesses passed all 16 Flutter cases with zero skips,
+including existing workout editing, set insertion and conflict resolution.
+The Docker recovery suite and release qualification remain open.

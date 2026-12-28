@@ -387,10 +387,25 @@ class WorkoutRepository {
     reviewedObservation: _observationForComparison(reviewedObservation),
   );
 
+  Future<bool> correctReviewedMeasurement(
+    String id,
+    Json payload,
+    Json reviewedObservation,
+  ) => _commit(
+    id,
+    'correct_measurement',
+    payload,
+    reviewedObservation: _observationForComparison(reviewedObservation),
+  );
+
   String _observationForComparison(Json observation) => canonicalJson(
     contractDefaults(
       {...observation, 'correction_reason': observation['correction_reason']},
-      transportSchemas['Observation'] as Json,
+      transportSchemas[observation['actual'] is Json &&
+                  !observation['actual'].containsKey('reps')
+              ? 'MeasurementObservation'
+              : 'Observation']
+          as Json,
       transportSchemas,
     ),
   );
@@ -405,10 +420,12 @@ class WorkoutRepository {
     int? reviewedSequence,
   }) async {
     final watch = Stopwatch()..start();
-    final timing = command == 'record_set' ? await _restClock.sample() : null;
+    final timing = isRecordCommand(command) ? await _restClock.sample() : null;
     final result = await db.transaction(() async {
       await _guard();
-      if (structural) await _requireLegacySync();
+      if (structural || isMeasurementCommand(command)) {
+        await _requireLegacySync();
+      }
       require(
         structural == isWorkoutEditCommand(command),
         'Use a compatible workout editor.',
@@ -459,7 +476,10 @@ class WorkoutRepository {
           command == 'create_session' || command == 'create_empty_session';
       final newExercises = creating
           ? (payload['exercises'] as List).cast<Json>()
-          : (command == 'add_exercise' || command == 'substitute_exercise')
+          : (command == 'add_exercise' ||
+                command == 'substitute_exercise' ||
+                command == 'add_measured_exercise' ||
+                command == 'substitute_measured_exercise')
           ? [payload['exercise'] as Json]
           : const <Json>[];
       if (creating || newExercises.isNotEmpty || command == 'add_set') {
@@ -501,7 +521,7 @@ class WorkoutRepository {
           );
         }
       }
-      if (command == 'record_set' &&
+      if (isRecordCommand(command) &&
           previous != null &&
           allSets(previous).any(
             (s) => s['set_id'] == payload['set_id'] && s['observation'] != null,
@@ -570,12 +590,17 @@ class WorkoutRepository {
       final domainOperation = _withoutRecoveryFields(operation);
       // A dependent offline edit can originate at revision zero. Its wire
       // revision is assigned only after its predecessor receives a receipt.
-      final validationOperation = structural && !creating && branchBase == 0
+      final validationOperation =
+          (structural || isMeasurementCommand(command)) &&
+              !creating &&
+              branchBase == 0
           ? {...domainOperation, 'expected_revision': 1}
           : domainOperation;
       validateEnvelope(validationOperation);
       try {
-        if (structural) {
+        if (isMeasurementCommand(command)) {
+          validateTransport('MeasuredWorkoutOperation', validationOperation);
+        } else if (structural) {
           validateTransport('EditWorkoutOperation', validationOperation);
         } else {
           validateTransport(
@@ -609,7 +634,7 @@ class WorkoutRepository {
           origin == null ? null : canonicalJson(origin),
         ],
       );
-      if (command == 'record_set' || command == 'correct_set') {
+      if (isObservationCommand(command)) {
         await db.customStatement(
           'INSERT INTO local_observations(session_id,local_seq,set_id,payload) VALUES(?,?,?,?)',
           [
@@ -626,7 +651,7 @@ class WorkoutRepository {
         await db.customStatement('DELETE FROM drafts WHERE set_id=?', [
           payload['set_id'],
         ]);
-        if (command == 'record_set' &&
+        if (isRecordCommand(command) &&
             payload['execution_status'] != 'skipped') {
           final item = allSets(next)
               .firstWhere((s) => s['set_id'] == payload['set_id']);
@@ -828,6 +853,7 @@ class WorkoutRepository {
   Future<String?> prepareHead(
     String id, {
     bool structural = true,
+    bool measurement = true,
   }) => db.transaction(() async {
     await _guard();
     final resolution = await _latestWorkoutResolution(id);
@@ -854,6 +880,7 @@ class WorkoutRepository {
     if (row == null || row.read<String>('state') != 'pending') return null;
     final op = jsonDecode(row.read<String>('operation')) as Json;
     if (!structural && isWorkoutEditCommand(op['command'])) return null;
+    if (!measurement && isMeasurementCommand(op['command'])) return null;
     if (await _recoveryRequired() && !await _eligibleRecoveryHead(row)) {
       return null;
     }

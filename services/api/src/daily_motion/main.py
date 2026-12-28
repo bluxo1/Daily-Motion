@@ -35,6 +35,17 @@ from daily_motion.contracts import (
     WorkoutResolutionResult,
 )
 from daily_motion.db import database_readiness
+from daily_motion.measurement_contracts import (
+    MEASURED_PAYLOADS,
+    BootstrapManifest6,
+    MeasuredWorkoutOperation,
+    MeResponse6,
+    PullResponse6,
+    PushRequest6,
+    PushResponse6,
+    SnapshotPage6,
+    WorkoutResolution6,
+)
 from daily_motion.routine_contracts import (
     BootstrapManifest3,
     MeResponse3,
@@ -129,6 +140,7 @@ def sync_openapi() -> dict[str, Any]:
             PushRequestV2,
             PublishRoutineTemplate,
             *EDIT_PAYLOADS.values(),
+            *MEASURED_PAYLOADS.values(),
         )
         for model in models:
             definition = model.model_json_schema(ref_template="#/components/schemas/{model}")
@@ -143,9 +155,9 @@ app.openapi = sync_openapi  # type: ignore[method-assign]
 
 @app.middleware("http")
 async def private_responses(request: Request, call_next: Any) -> Response:
-    expected = {"v3": "3", "v4": "4", "v5": "5"}.get(request.url.path.split("/")[1], "1")
+    expected = {"v3": "3", "v4": "4", "v5": "5", "v6": "6"}.get(request.url.path.split("/")[1], "1")
     if (
-        request.url.path.startswith(("/v1/", "/v3/", "/v4/", "/v5/"))
+        request.url.path.startswith(("/v1/", "/v3/", "/v4/", "/v5/", "/v6/"))
         and request.headers.get("X-DM-Contract", expected) != expected
     ):
         return Response(
@@ -331,3 +343,58 @@ def replace_workout_structure(request: WorkoutResolution5, owner: Owner) -> dict
     }:
         raise HTTPException(426, detail={"code": "upgrade_required"})
     return resolve(owner, request, contract=5)
+
+
+@app.get("/v6/me", response_model=MeResponse6)
+def get_me6(owner: Owner) -> dict[str, Any]:
+    return me(owner, 6)
+
+
+@app.post("/v6/sync/push", response_model=PushResponse6)
+def push6(request: PushRequest6, owner: Owner) -> dict[str, Any]:
+    if settings().environment not in {"development", "test"} and any(
+        isinstance(op, (EditWorkoutOperation, MeasuredWorkoutOperation))
+        for op in request.operations
+    ):
+        raise HTTPException(426, detail={"code": "upgrade_required"})
+    results = [accept(owner, op, 6) for op in request.operations]
+    context = me(owner, 6)
+    return {
+        key: context[key] for key in ["schema_version", "owner_id", "generation", "erasure_epoch"]
+    } | {"results": results}
+
+
+@app.get("/v6/sync/pull", response_model=PullResponse6)
+def get_pull6(
+    owner: Owner, cursor: str | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 100
+) -> dict[str, Any]:
+    return pull(owner, cursor, limit, 6)
+
+
+@app.post("/v6/sync/bootstrap", response_model=BootstrapManifest6)
+def post_bootstrap6(request: BootstrapRequest, owner: Owner) -> dict[str, Any]:
+    return bootstrap(owner, request.installation_id, 6)
+
+
+@app.get(
+    "/v6/sync/bootstrap/pages/{page}",
+    response_model=SnapshotPage6,
+    response_model_exclude_unset=True,
+)
+def get_page6(owner: Owner, token: str, page: Annotated[int, Path(ge=0)]) -> dict[str, Any]:
+    return snapshot_page(owner, token, page, 6)
+
+
+@app.get("/v6/sync/bootstrap/validate", response_model=MeResponse6)
+def validate6(owner: Owner, token: str) -> dict[str, Any]:
+    return validate_snapshot(owner, token, 6)
+
+
+@app.post("/v6/sync/workout-resolution", response_model=WorkoutResolutionResult)
+def resolve_workout_measurements(request: WorkoutResolution6, owner: Owner) -> dict[str, Any]:
+    if isinstance(request, ReplaceWorkoutStructure) and settings().environment not in {
+        "development",
+        "test",
+    }:
+        raise HTTPException(426, detail={"code": "upgrade_required"})
+    return resolve(owner, request, contract=6)

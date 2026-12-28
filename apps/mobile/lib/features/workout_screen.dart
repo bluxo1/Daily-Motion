@@ -326,7 +326,11 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
         };
       } else if (action == 'add' || action == 'substitute') {
         final choice = await Navigator.of(context).push<CatalogDefinition>(
-          MaterialPageRoute(builder: (_) => const ExerciseCatalogScreen()),
+          MaterialPageRoute(
+            builder: (_) => ExerciseCatalogScreen(
+              allowMeasurements: ref.read(measurementWorkoutEditingProvider),
+            ),
+          ),
         );
         if (choice == null || !mounted || !stillHere()) return;
         final selected = choice.prescription(
@@ -343,14 +347,18 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
             ),
           );
           if (reason == null || !stillHere()) return;
-          command = 'substitute_exercise';
+          command = choice.measurementKind == null
+              ? 'substitute_exercise'
+              : 'substitute_measured_exercise';
           payload = {
             'exercise': selected,
             'exercise_id': exercise!['session_exercise_id'],
             'reason': reason,
           };
         } else {
-          command = 'add_exercise';
+          command = choice.measurementKind == null
+              ? 'add_exercise'
+              : 'add_measured_exercise';
           payload = {'exercise': selected};
         }
       } else if (action == 'skip') {
@@ -758,6 +766,12 @@ class _SetEditorState extends ConsumerState<SetEditor>
   bool get wantKeepAlive => !widget.correction;
   final load = TextEditingController();
   final reps = TextEditingController();
+  final duration = TextEditingController();
+  final distance = TextEditingController();
+  String durationUnit = 's';
+  String distanceUnit = 'm';
+  bool get measured => widget.exercise['measurement_kind'] != null;
+  bool get tracksDistance => widget.exercise['measurement_kind'] == 'distance';
   final effort = TextEditingController();
   final reason = TextEditingController();
   final repsFocus = FocusNode(debugLabel: 'Actual reps');
@@ -813,6 +827,22 @@ class _SetEditorState extends ConsumerState<SetEditor>
           draft?['reps'] as String? ??
           (actual?['reps'] ?? plan['reps'])?.toString() ??
           '';
+      duration.text =
+          draft?['duration'] as String? ??
+          actual?['duration']?['value'] as String? ??
+          '';
+      distance.text =
+          draft?['distance'] as String? ??
+          actual?['distance']?['value'] as String? ??
+          '';
+      durationUnit =
+          draft?['duration_unit'] as String? ??
+          actual?['duration']?['unit'] as String? ??
+          's';
+      distanceUnit =
+          draft?['distance_unit'] as String? ??
+          actual?['distance']?['unit'] as String? ??
+          'm';
       effort.text =
           draft?['effort'] as String? ??
           actual?['effort']?['value'] as String? ??
@@ -849,7 +879,15 @@ class _SetEditorState extends ConsumerState<SetEditor>
 
   Json entry() => {
     'load': load.text,
-    'reps': reps.text,
+    if (measured) ...{
+      'duration': duration.text,
+      'duration_unit': durationUnit,
+      if (tracksDistance) ...{
+        'distance': distance.text,
+        'distance_unit': distanceUnit,
+      },
+    } else
+      'reps': reps.text,
     'effort': effort.text,
     'effort_scale': scale,
     'execution_status': outcome,
@@ -1154,6 +1192,52 @@ class _SetEditorState extends ConsumerState<SetEditor>
     }
   }
 
+  Widget measurementField(
+    SetEntryField field,
+    TextEditingController controller,
+    String selectedUnit,
+    Map<String, String> units,
+    String label,
+    ValueChanged<String> select, {
+    FocusNode? focus,
+  }) {
+    final enabled = !saving && !copying && widget.enabled;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        TextField(
+          controller: controller,
+          focusNode: focus,
+          enabled: enabled,
+          decoration: InputDecoration(labelText: '$label ($selectedUnit)'),
+          keyboardType: const TextInputType.numberWithOptions(decimal: true),
+          onChanged: (_) => entryEdited(field),
+        ),
+        const SizedBox(height: 8),
+        DropdownButtonFormField<String>(
+          key: ValueKey((field, selectedUnit)),
+          initialValue: selectedUnit,
+          isExpanded: true,
+          decoration: InputDecoration(
+            labelText: field == SetEntryField.duration
+                ? 'Duration unit'
+                : 'Distance unit',
+          ),
+          items: [
+            for (final unit in units.entries)
+              DropdownMenuItem(value: unit.key, child: Text(unit.value)),
+          ],
+          onChanged: enabled
+              ? (choice) {
+                  setState(() => select(choice!));
+                  entryEdited(field);
+                }
+              : null,
+        ),
+      ],
+    );
+  }
+
   @override
   void dispose() {
     repsFocus.dispose();
@@ -1161,6 +1245,8 @@ class _SetEditorState extends ConsumerState<SetEditor>
     reasonFocus.dispose();
     load.dispose();
     reps.dispose();
+    duration.dispose();
+    distance.dispose();
     effort.dispose();
     reason.dispose();
     super.dispose();
@@ -1251,7 +1337,7 @@ class _SetEditorState extends ConsumerState<SetEditor>
               child: const Text('Retry draft save'),
             ),
           ],
-          if (!widget.correction) ...[
+          if (!widget.correction && !measured) ...[
             OutlinedButton.icon(
               onPressed: saving || copying || draftFailed || !widget.enabled
                   ? null
@@ -1311,39 +1397,67 @@ class _SetEditorState extends ConsumerState<SetEditor>
               ),
             const SizedBox(height: 12),
           ],
-          TextField(
-            controller: reps,
-            focusNode: repsFocus,
-            enabled: !saving && !copying && widget.enabled,
-            decoration: const InputDecoration(labelText: 'Actual reps'),
-            keyboardType: TextInputType.number,
-            textInputAction: TextInputAction.next,
-            onEditingComplete: () => advanceField(reps, effortFocus),
-            onChanged: (_) => entryEdited(SetEntryField.reps),
-          ),
-          ...fieldFeedback(SetEntryField.reps),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: reps,
-            builder: (context, value, _) => Row(
-              mainAxisAlignment: MainAxisAlignment.end,
-              children: [
-                IconButton(
-                  tooltip: 'Decrease reps by one',
-                  icon: const Icon(Icons.remove),
-                  onPressed: canStepEntry && steppedReps(value.text, -1) != null
-                      ? () => stepReps(-1)
-                      : null,
-                ),
-                IconButton(
-                  tooltip: 'Increase reps by one',
-                  icon: const Icon(Icons.add),
-                  onPressed: canStepEntry && steppedReps(value.text, 1) != null
-                      ? () => stepReps(1)
-                      : null,
-                ),
-              ],
+          if (measured) ...[
+            if (tracksDistance) ...[
+              measurementField(
+                SetEntryField.distance,
+                distance,
+                distanceUnit,
+                {'m': 'Metres (m)', 'km': 'Kilometres (km)'},
+                'Actual distance',
+                (value) => distanceUnit = value,
+                focus: repsFocus,
+              ),
+              ...fieldFeedback(SetEntryField.distance),
+              const SizedBox(height: 12),
+            ],
+            measurementField(
+              SetEntryField.duration,
+              duration,
+              durationUnit,
+              {'s': 'Seconds (s)', 'min': 'Minutes (min)'},
+              tracksDistance ? 'Duration (optional)' : 'Actual duration',
+              (value) => durationUnit = value,
+              focus: tracksDistance ? null : repsFocus,
             ),
-          ),
+            ...fieldFeedback(SetEntryField.duration),
+          ] else ...[
+            TextField(
+              controller: reps,
+              focusNode: repsFocus,
+              enabled: !saving && !copying && widget.enabled,
+              decoration: const InputDecoration(labelText: 'Actual reps'),
+              keyboardType: TextInputType.number,
+              textInputAction: TextInputAction.next,
+              onEditingComplete: () => advanceField(reps, effortFocus),
+              onChanged: (_) => entryEdited(SetEntryField.reps),
+            ),
+            ...fieldFeedback(SetEntryField.reps),
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: reps,
+              builder: (context, value, _) => Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  IconButton(
+                    tooltip: 'Decrease reps by one',
+                    icon: const Icon(Icons.remove),
+                    onPressed:
+                        canStepEntry && steppedReps(value.text, -1) != null
+                        ? () => stepReps(-1)
+                        : null,
+                  ),
+                  IconButton(
+                    tooltip: 'Increase reps by one',
+                    icon: const Icon(Icons.add),
+                    onPressed:
+                        canStepEntry && steppedReps(value.text, 1) != null
+                        ? () => stepReps(1)
+                        : null,
+                  ),
+                ],
+              ),
+            ),
+          ],
           const SizedBox(height: 12),
           DropdownButtonFormField<String>(
             initialValue: outcome,
@@ -1359,7 +1473,13 @@ class _SetEditorState extends ConsumerState<SetEditor>
                 ? null
                 : (value) {
                     setState(() => outcome = value!);
-                    entryEdited(SetEntryField.reps);
+                    entryEdited(
+                      measured
+                          ? tracksDistance
+                                ? SetEntryField.distance
+                                : SetEntryField.duration
+                          : SetEntryField.reps,
+                    );
                   },
           ),
           const SizedBox(height: 12),

@@ -10,6 +10,12 @@ uses the same owner-wide refusal boundary at contract 5. Its new commands
 raise the minimum contract only upon acceptance. A legacy reader never
 advances a cursor over omitted edits or installs an incompatible snapshot.
 
+The internal [hold and carry extension](API.md#hold-and-carry-measurements)
+raises the owner-wide compatibility floor to 6 on the first accepted measured
+mutation. Earlier clients stop with an upgrade response and keep local data
+and frozen requests. Version-6 clients continue to use the same outbox,
+revision checks, idempotency receipts and transactional snapshot recovery.
+
 Status: accepted planning baseline. Updated: 2026-10-12. Implementation and fault qualification are still required.
 
 Connected Phase 0 desktop implementation evidence is recorded in

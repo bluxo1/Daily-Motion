@@ -115,6 +115,14 @@ class SyncCoordinator {
     return null;
   }
 
+  MeasuredWorkoutTransport? get measuredWorkoutConnection {
+    final candidate = connection;
+    if (candidate case final MeasuredWorkoutTransport channel) {
+      return channel.measuredWorkoutSyncEnabled ? channel : null;
+    }
+    return null;
+  }
+
   SyncCoordinator(
     this.repository,
     this.transport, {
@@ -229,10 +237,19 @@ class SyncCoordinator {
       if (!_canTransfer) return;
       final routineChannel = routineConnection;
       final structuralChannel = structuralWorkoutConnection;
-      final mixed = routineChannel != null || structuralChannel != null;
+      final measuredChannel = measuredWorkoutConnection;
+      final mixed =
+          routineChannel != null ||
+          structuralChannel != null ||
+          measuredChannel != null;
       // A validated context-only view for common lifecycle fields. Requests,
       // receipts and staged snapshots retain their original contract and bytes.
-      final identity = structuralChannel != null
+      final identity = measuredChannel != null
+          ? MeResponseDto.fromJson({
+              ...(await measuredChannel.measurementMe()).json,
+              'schema_version': 1,
+            })
+          : structuralChannel != null
           ? MeResponseDto.fromJson({
               ...(await structuralChannel.workoutMe()).json,
               'schema_version': 1,
@@ -264,20 +281,30 @@ class SyncCoordinator {
       if (!await _pull()) return;
       final resolutionChannel = connection;
       if (resolutionChannel is WorkoutResolutionTransport ||
-          structuralChannel != null) {
+          structuralChannel != null ||
+          measuredChannel != null) {
         var accepted = false;
         for (final body in await repository.pendingWorkoutResolutions()) {
           if (!_canTransfer) return;
-          final command = (jsonDecode(body) as Json)['command'];
+          final request = jsonDecode(body) as Json;
+          final command = request['command'];
           final structural = command == 'keep_local_with_backup';
+          if (measuredChannel == null &&
+              request['local'] is Json &&
+              workoutHasMeasurements(request['local'] as Json)) {
+            continue;
+          }
           if (structuralChannel == null &&
+              measuredChannel == null &&
               (structural ||
                   resolutionChannel is! WorkoutResolutionTransport)) {
             continue;
           }
           final Json response;
           try {
-            response = structuralChannel != null
+            response = measuredChannel != null
+                ? await measuredChannel.resolveWorkoutV6(body)
+                : structuralChannel != null
                 ? await structuralChannel.resolveWorkoutV5(body)
                 : await (resolutionChannel as WorkoutResolutionTransport)
                       .resolveWorkout(body);
@@ -303,11 +330,19 @@ class SyncCoordinator {
             // Installing its shadow preserves the conflicted working branch
             // until the acknowledgement transaction can replace it.
             if (structural) {
-              await _bootstrapWorkoutEdits(
-                structuralChannel!,
-                resolutionBody: body,
-                result: response,
-              );
+              if (measuredChannel != null) {
+                await _bootstrapMeasuredWorkouts(
+                  measuredChannel,
+                  resolutionBody: body,
+                  result: response,
+                );
+              } else {
+                await _bootstrapWorkoutEdits(
+                  structuralChannel!,
+                  resolutionBody: body,
+                  result: response,
+                );
+              }
               if (!_canTransfer) return;
               continue;
             }
@@ -333,7 +368,8 @@ class SyncCoordinator {
         for (final root in roots) {
           final body = await repository.prepareHead(
             root,
-            structural: structuralChannel != null,
+            structural: structuralChannel != null || measuredChannel != null,
+            measurement: measuredChannel != null,
           );
           if (body != null) heads.add(body);
         }
@@ -345,7 +381,9 @@ class SyncCoordinator {
         }
         final batch = packFrozenHeads(
           heads,
-          schemaVersion: structuralChannel != null
+          schemaVersion: measuredChannel != null
+              ? 6
+              : structuralChannel != null
               ? 5
               : mixed
               ? 3
@@ -366,7 +404,15 @@ class SyncCoordinator {
           await repository.markMixedAttempts(batch.mutations);
         }
         if (!_canTransfer) return;
-        if (structuralChannel != null) {
+        if (measuredChannel != null) {
+          final response = await measuredChannel.pushMeasuredWorkouts(
+            batch.body,
+          );
+          await repository.installMeasuredWorkoutAcknowledgements(
+            response,
+            batch.mutations,
+          );
+        } else if (structuralChannel != null) {
           final response = await structuralChannel.pushWorkoutEdits(batch.body);
           await repository.installWorkoutEditAcknowledgements(
             response,
@@ -526,7 +572,16 @@ class SyncCoordinator {
       if (!_canTransfer) return false;
       final structuralChannel = structuralWorkoutConnection;
       final routineChannel = routineConnection;
-      if (structuralChannel != null) {
+      final measuredChannel = measuredWorkoutConnection;
+      if (measuredChannel != null) {
+        final result = await measuredChannel.pullMeasuredWorkouts(cursor);
+        await repository.installMeasuredWorkoutPull(
+          result,
+          requestedCursor: cursor,
+        );
+        if (result.changes.isNotEmpty) await _notifyInstalled();
+        if (!result.hasMore) return _canTransfer;
+      } else if (structuralChannel != null) {
         final result = await structuralChannel.pullWorkoutEdits(cursor);
         await repository.installWorkoutEditPull(
           result,
@@ -558,6 +613,8 @@ class SyncCoordinator {
   }
 
   Future<void> _bootstrapActive() {
+    final measured = measuredWorkoutConnection;
+    if (measured != null) return _bootstrapMeasuredWorkouts(measured);
     final structural = structuralWorkoutConnection;
     final routines = routineConnection;
     if (structural != null) return _bootstrapWorkoutEdits(structural);
@@ -600,6 +657,52 @@ class SyncCoordinator {
     if (!_canTransfer) return;
     await repository.activateWorkoutEditBootstrap(
       context,
+      resolutionBody: resolutionBody,
+      result: result,
+    );
+    await _notifyInstalled();
+  }
+
+  Future<void> _bootstrapMeasuredWorkouts(
+    MeasuredWorkoutTransport channel, {
+    String? resolutionBody,
+    Json? result,
+  }) async {
+    final staged = await repository.stagedMeasuredWorkoutBootstrap();
+    var manifest = staged == null
+        ? null
+        : BootstrapManifest6Dto.fromJson(staged);
+    if (manifest != null &&
+        (resolutionBody != null ||
+            !DateTime.parse(manifest.expiresAt).isAfter(now().toUtc()))) {
+      await repository.discardBootstrap();
+      manifest = null;
+    }
+    if (manifest == null) {
+      final meta = await repository.syncMetadata();
+      if (!_canTransfer) return;
+      manifest = await channel.bootstrapMeasuredWorkouts(
+        meta['installation_id'] as String,
+      );
+      await repository.stageMeasuredWorkoutBootstrap(manifest);
+    }
+    final downloaded = await repository.stagedPageIndices();
+    for (var index = 0; index < manifest.pageCount; index++) {
+      if (!_canTransfer) return;
+      if (!downloaded.contains(index)) {
+        await repository.stageMeasuredWorkoutPage(
+          index,
+          await channel.measuredWorkoutPage(manifest.token, index),
+        );
+      }
+    }
+    if (!_canTransfer) return;
+    final current = await channel.validateMeasuredWorkoutSnapshot(
+      manifest.token,
+    );
+    if (!_canTransfer) return;
+    await repository.activateMeasuredWorkoutBootstrap(
+      current,
       resolutionBody: resolutionBody,
       result: result,
     );

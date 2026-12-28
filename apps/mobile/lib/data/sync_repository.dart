@@ -4,7 +4,9 @@ String _syncSchema(String schema, int contract) =>
     contract == 1 ? schema : '$schema$contract';
 
 String _workoutOperationSchema(Json operation) =>
-    isWorkoutEditCommand(operation['command'])
+    isMeasurementCommand(operation['command'])
+    ? 'MeasuredWorkoutOperation'
+    : isWorkoutEditCommand(operation['command'])
     ? 'EditWorkoutOperation'
     : 'Operation';
 
@@ -152,7 +154,7 @@ extension SynchronizationRepository on WorkoutRepository {
   });
 
   void _ownerContext(Json response, {int contract = 1}) {
-    if (![1, 3, 5].contains(contract) ||
+    if (![1, 3, 5, 6].contains(contract) ||
         response['schema_version'] != contract) {
       throw const ContractViolation('upgrade_required');
     }
@@ -175,6 +177,11 @@ extension SynchronizationRepository on WorkoutRepository {
     PushResponse5Dto response,
     List<String> sent,
   ) => _installAcknowledgements(response.json, sent, 5);
+
+  Future<void> installMeasuredWorkoutAcknowledgements(
+    PushResponse6Dto response,
+    List<String> sent,
+  ) => _installAcknowledgements(response.json, sent, 6);
 
   Future<void> _installAcknowledgements(
     Json response,
@@ -396,6 +403,11 @@ extension SynchronizationRepository on WorkoutRepository {
     required String? requestedCursor,
   }) => _installPull(page.json, requestedCursor, 5);
 
+  Future<void> installMeasuredWorkoutPull(
+    PullResponse6Dto page, {
+    required String? requestedCursor,
+  }) => _installPull(page.json, requestedCursor, 6);
+
   Future<void> _installPull(Json page, String? requestedCursor, int contract) =>
       db.transaction(() async {
         await _guard();
@@ -434,7 +446,7 @@ extension SynchronizationRepository on WorkoutRepository {
               await _installRoutineEcho(op, change['revision'] as int);
             } else {
               validateTransport(
-                contract == 5 ? _workoutOperationSchema(op) : 'Operation',
+                contract >= 5 ? _workoutOperationSchema(op) : 'Operation',
                 op,
               );
               final id = op['aggregate_id'] as String;
@@ -492,7 +504,8 @@ extension SynchronizationRepository on WorkoutRepository {
                       projection,
                       external: own == null,
                       routineAware: contract != 1,
-                      structural: contract == 5,
+                      structural: contract >= 5,
+                      measurement: contract == 6,
                     );
                   }
                 }
@@ -521,8 +534,13 @@ extension SynchronizationRepository on WorkoutRepository {
     bool routineAware = false,
     bool refreshEqualRevision = false,
     bool structural = false,
+    bool measurement = false,
   }) async {
-    final schema = structural ? 'RootProjection5' : 'RootProjection';
+    final schema = measurement
+        ? 'RootProjection6'
+        : structural
+        ? 'RootProjection5'
+        : 'RootProjection';
     validateTransport(schema, projection);
     projection = contractDefaults(
       projection,
@@ -784,7 +802,7 @@ extension SynchronizationRepository on WorkoutRepository {
         .getSingleOrNull();
     if (row == null) return null;
     final raw = jsonDecode(row.read<String>('manifest')) as Json;
-    if (![1, 3, 5].contains(raw['schema_version'])) {
+    if (![1, 3, 5, 6].contains(raw['schema_version'])) {
       throw const ContractViolation('upgrade_required');
     }
     if (raw['schema_version'] != contract) {
@@ -911,6 +929,25 @@ extension SynchronizationRepository on WorkoutRepository {
     Json? result,
   }) => db.transaction(() async {
     await _activateBootstrap(current.json, 5);
+    if (resolutionBody != null) {
+      await acknowledgeWorkoutResolution(resolutionBody, result!);
+    }
+  });
+
+  Future<Json?> stagedMeasuredWorkoutBootstrap() => _stagedManifest(6);
+
+  Future<void> stageMeasuredWorkoutBootstrap(BootstrapManifest6Dto manifest) =>
+      _stageBootstrap(manifest.json, 6);
+
+  Future<void> stageMeasuredWorkoutPage(int index, SnapshotPage6Dto page) =>
+      _stageBootstrapPage(index, page.json, 6);
+
+  Future<void> activateMeasuredWorkoutBootstrap(
+    MeResponse6Dto current, {
+    String? resolutionBody,
+    Json? result,
+  }) => db.transaction(() async {
+    await _activateBootstrap(current.json, 6);
     if (resolutionBody != null) {
       await acknowledgeWorkoutResolution(resolutionBody, result!);
     }
@@ -1052,7 +1089,8 @@ extension SynchronizationRepository on WorkoutRepository {
         generationChanged: generationChanged,
         routineAware: contract != 1,
         refreshEqualRevision: pendingCopies.contains(root['aggregate_id']),
-        structural: contract == 5,
+        structural: contract >= 5,
+        measurement: contract == 6,
       );
     }
     for (final row

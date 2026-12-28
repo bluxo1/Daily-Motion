@@ -7,6 +7,7 @@ from uuid import UUID, uuid4
 from sqlalchemy import delete
 from sqlalchemy.orm import Session
 
+from daily_motion.measurement_contracts import RootProjection6
 from daily_motion.models import Exercise, Workout, WorkoutSet
 from daily_motion.sync import DomainError, require_unused_ids, validate_record_conventions
 from daily_motion.workout_editing_contracts import ReplaceWorkoutStructure, RootProjection5
@@ -24,8 +25,14 @@ def _prescription(item: dict[str, Any]) -> dict[str, Any]:
     return {key: value for key, value in item.items() if key != "observation"}
 
 
-def _validate_structure(request: ReplaceWorkoutStructure, before: RootProjection5) -> set[UUID]:
-    local = request.local
+def _validate_structure(
+    request: ReplaceWorkoutStructure, before: RootProjection5 | RootProjection6
+) -> set[UUID]:
+    local = (
+        RootProjection6.model_validate(request.local.model_dump(mode="json"))
+        if isinstance(before, RootProjection6)
+        else request.local
+    )
     if (
         local.revision > request.expected_revision
         or (local.status == "active") != (local.ended_at is None)
@@ -198,8 +205,11 @@ def install_structural_branch(
     workout: Workout,
     request: ReplaceWorkoutStructure,
     before: dict[str, Any],
+    *,
+    contract: int = 5,
 ) -> None:
-    new_ids = _validate_structure(request, RootProjection5.model_validate(before))
+    schema = RootProjection6 if contract == 6 else RootProjection5
+    new_ids = _validate_structure(request, schema.model_validate(before))
     insert_projection_copy(db, owner, request.copied_workout_id, before, new_ids=frozenset(new_ids))
 
     # Preserve historical observation revisions. Only the current exercise/set

@@ -38,6 +38,7 @@ class WorkoutEditingOwner(Base):
         {"schema": "training"},
     )
     owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    minimum_sync_contract: Mapped[int] = mapped_column(default=5)
 
 
 class Profile(Base):

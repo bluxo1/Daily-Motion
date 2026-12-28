@@ -161,8 +161,7 @@ class WorkoutConflictReviewScreen extends ConsumerWidget {
     final local = review.local;
     final cloud = review.cloud;
     final structural = review.hasStructuralDifference;
-    final canReplaceStructure =
-        ref.watch(syncCoordinatorProvider)?.structuralWorkoutConnection != null;
+    final canReplaceStructure = ref.watch(structuralWorkoutEditingProvider);
     final localSets = _sets(local);
     final cloudSets = cloud == null ? <String, _SetEntry>{} : _sets(cloud);
     final changedIds = cloud == null
