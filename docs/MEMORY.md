@@ -1493,3 +1493,13 @@ compatibility floor and keep their pending changes. PostgreSQL migration 0008
 and SQLite schema 12 require forward fixes once measured history exists.
 See [verification](IMPLEMENTATION.md#hold-and-carry-measurements). Bounded
 private workout notes are the next isolated implementation slice.
+
+## 2026-12-28 - Device-local private workout notes
+
+PR #50 merged at `287c093`. The next branch implements one session-level
+private note in SQLite schema 13. Its own local edit revision protects
+against stale saves. Note text stays on the device and the existing workout
+request and projection contracts carry no note content. See
+[implementation evidence](IMPLEMENTATION.md#device-local-private-workout-notes)
+for verification. Account note synchronization and exercise, set and template
+notes are separate work.

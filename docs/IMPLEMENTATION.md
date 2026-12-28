@@ -3006,3 +3006,27 @@ measured corrections across two devices while preserving the local draft.
 Four connected harnesses passed all 16 Flutter cases with zero skips,
 including existing workout editing, set insertion and conflict resolution.
 The Docker recovery suite and release qualification remain open.
+
+## Device-local private workout notes
+
+[PR #50](https://github.com/bluxo1/Daily-Motion/pull/50) merged at `287c093`
+after all six required jobs passed. The following slice adds one
+[bounded private note per workout](DATA_MODEL.md#private-workout-notes).
+The active and historical workout screens share an offline editor. It checks
+the revision of the saved note and preserves typed edits for review if the
+saved value changed.
+
+SQLite schema 13 adds an owner-file table keyed to the workout. Workout
+discard and authoritative erasure cascade to the note. There is no server
+migration. Open the migrated file with a schema-13-compatible reader.
+
+Four [focused Flutter tests](../apps/mobile/test/workout_notes_test.dart)
+passed with zero skips. They cover text validation, file-backed migration and
+restart, frozen outbox preservation, stale writes, owner isolation and
+erasure, plus the editor at 320 logical pixels and 200% text scale. Flutter
+analysis, 25 migration and process-fault cases, and 22 contract tests passed.
+The [connected journey](../apps/mobile/test/workout_notes_connected_http_test.dart)
+passed against FastAPI and PostgreSQL with zero skips. A contract-1 client
+kept its private note while its workout synchronized with a contract-6 client
+and received the peer's recorded set. The peer saw no note. Device
+qualification and account synchronization of notes remain open.
