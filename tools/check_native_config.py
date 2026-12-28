@@ -24,7 +24,9 @@ assert network.find("base-config").attrib == {"cleartextTrafficPermitted": "fals
 (local_config,) = network.findall("domain-config")
 assert local_config.attrib == {"cleartextTrafficPermitted": "true"}
 (domain,) = list(local_config)
-assert domain.tag == "domain" and not domain.attrib and domain.text == "127.0.0.1"
+assert domain.tag == "domain"
+assert domain.attrib == {"includeSubdomains": "false"}
+assert domain.text == "127.0.0.1"
 info = plistlib.loads((mobile / "ios/Runner/Info.plist").read_bytes())
 assert info["NSAppTransportSecurity"] == {
     "NSExceptionDomains": {"127.0.0.1": {"NSExceptionAllowsInsecureHTTPLoads": True}}
