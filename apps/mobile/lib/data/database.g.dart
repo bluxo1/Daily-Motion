@@ -1002,6 +1002,447 @@ class WorkoutNotesCompanion extends UpdateCompanion<WorkoutNote> {
   }
 }
 
+class WorkoutNoteSync extends Table
+    with TableInfo<WorkoutNoteSync, WorkoutNoteSyncData> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  WorkoutNoteSync(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _sessionIdMeta = const VerificationMeta(
+    'sessionId',
+  );
+  late final GeneratedColumn<String> sessionId = GeneratedColumn<String>(
+    'session_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL PRIMARY KEY REFERENCES sessions(id)ON DELETE CASCADE',
+  );
+  static const VerificationMeta _enabledMeta = const VerificationMeta(
+    'enabled',
+  );
+  late final GeneratedColumn<int> enabled = GeneratedColumn<int>(
+    'enabled',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (enabled IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
+  static const VerificationMeta _cloudMeta = const VerificationMeta('cloud');
+  late final GeneratedColumn<String> cloud = GeneratedColumn<String>(
+    'cloud',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _pendingBodyMeta = const VerificationMeta(
+    'pendingBody',
+  );
+  late final GeneratedColumn<String> pendingBody = GeneratedColumn<String>(
+    'pending_body',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _pendingRevisionMeta = const VerificationMeta(
+    'pendingRevision',
+  );
+  late final GeneratedColumn<int> pendingRevision = GeneratedColumn<int>(
+    'pending_revision',
+    aliasedName,
+    true,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _conflictedMeta = const VerificationMeta(
+    'conflicted',
+  );
+  late final GeneratedColumn<int> conflicted = GeneratedColumn<int>(
+    'conflicted',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints: 'NOT NULL DEFAULT 0 CHECK (conflicted IN (0, 1))',
+    defaultValue: const CustomExpression('0'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    sessionId,
+    enabled,
+    cloud,
+    pendingBody,
+    pendingRevision,
+    conflicted,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'workout_note_sync';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<WorkoutNoteSyncData> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('session_id')) {
+      context.handle(
+        _sessionIdMeta,
+        sessionId.isAcceptableOrUnknown(data['session_id']!, _sessionIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_sessionIdMeta);
+    }
+    if (data.containsKey('enabled')) {
+      context.handle(
+        _enabledMeta,
+        enabled.isAcceptableOrUnknown(data['enabled']!, _enabledMeta),
+      );
+    }
+    if (data.containsKey('cloud')) {
+      context.handle(
+        _cloudMeta,
+        cloud.isAcceptableOrUnknown(data['cloud']!, _cloudMeta),
+      );
+    }
+    if (data.containsKey('pending_body')) {
+      context.handle(
+        _pendingBodyMeta,
+        pendingBody.isAcceptableOrUnknown(
+          data['pending_body']!,
+          _pendingBodyMeta,
+        ),
+      );
+    }
+    if (data.containsKey('pending_revision')) {
+      context.handle(
+        _pendingRevisionMeta,
+        pendingRevision.isAcceptableOrUnknown(
+          data['pending_revision']!,
+          _pendingRevisionMeta,
+        ),
+      );
+    }
+    if (data.containsKey('conflicted')) {
+      context.handle(
+        _conflictedMeta,
+        conflicted.isAcceptableOrUnknown(data['conflicted']!, _conflictedMeta),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {sessionId};
+  @override
+  WorkoutNoteSyncData map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return WorkoutNoteSyncData(
+      sessionId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}session_id'],
+      )!,
+      enabled: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}enabled'],
+      )!,
+      cloud: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cloud'],
+      ),
+      pendingBody: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}pending_body'],
+      ),
+      pendingRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}pending_revision'],
+      ),
+      conflicted: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}conflicted'],
+      )!,
+    );
+  }
+
+  @override
+  WorkoutNoteSync createAlias(String alias) {
+    return WorkoutNoteSync(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'CHECK((pending_body IS NULL)=(pending_revision IS NULL))',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class WorkoutNoteSyncData extends DataClass
+    implements Insertable<WorkoutNoteSyncData> {
+  final String sessionId;
+  final int enabled;
+  final String? cloud;
+  final String? pendingBody;
+  final int? pendingRevision;
+  final int conflicted;
+  const WorkoutNoteSyncData({
+    required this.sessionId,
+    required this.enabled,
+    this.cloud,
+    this.pendingBody,
+    this.pendingRevision,
+    required this.conflicted,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['session_id'] = Variable<String>(sessionId);
+    map['enabled'] = Variable<int>(enabled);
+    if (!nullToAbsent || cloud != null) {
+      map['cloud'] = Variable<String>(cloud);
+    }
+    if (!nullToAbsent || pendingBody != null) {
+      map['pending_body'] = Variable<String>(pendingBody);
+    }
+    if (!nullToAbsent || pendingRevision != null) {
+      map['pending_revision'] = Variable<int>(pendingRevision);
+    }
+    map['conflicted'] = Variable<int>(conflicted);
+    return map;
+  }
+
+  WorkoutNoteSyncCompanion toCompanion(bool nullToAbsent) {
+    return WorkoutNoteSyncCompanion(
+      sessionId: Value(sessionId),
+      enabled: Value(enabled),
+      cloud: cloud == null && nullToAbsent
+          ? const Value.absent()
+          : Value(cloud),
+      pendingBody: pendingBody == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pendingBody),
+      pendingRevision: pendingRevision == null && nullToAbsent
+          ? const Value.absent()
+          : Value(pendingRevision),
+      conflicted: Value(conflicted),
+    );
+  }
+
+  factory WorkoutNoteSyncData.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return WorkoutNoteSyncData(
+      sessionId: serializer.fromJson<String>(json['session_id']),
+      enabled: serializer.fromJson<int>(json['enabled']),
+      cloud: serializer.fromJson<String?>(json['cloud']),
+      pendingBody: serializer.fromJson<String?>(json['pending_body']),
+      pendingRevision: serializer.fromJson<int?>(json['pending_revision']),
+      conflicted: serializer.fromJson<int>(json['conflicted']),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'session_id': serializer.toJson<String>(sessionId),
+      'enabled': serializer.toJson<int>(enabled),
+      'cloud': serializer.toJson<String?>(cloud),
+      'pending_body': serializer.toJson<String?>(pendingBody),
+      'pending_revision': serializer.toJson<int?>(pendingRevision),
+      'conflicted': serializer.toJson<int>(conflicted),
+    };
+  }
+
+  WorkoutNoteSyncData copyWith({
+    String? sessionId,
+    int? enabled,
+    Value<String?> cloud = const Value.absent(),
+    Value<String?> pendingBody = const Value.absent(),
+    Value<int?> pendingRevision = const Value.absent(),
+    int? conflicted,
+  }) => WorkoutNoteSyncData(
+    sessionId: sessionId ?? this.sessionId,
+    enabled: enabled ?? this.enabled,
+    cloud: cloud.present ? cloud.value : this.cloud,
+    pendingBody: pendingBody.present ? pendingBody.value : this.pendingBody,
+    pendingRevision: pendingRevision.present
+        ? pendingRevision.value
+        : this.pendingRevision,
+    conflicted: conflicted ?? this.conflicted,
+  );
+  WorkoutNoteSyncData copyWithCompanion(WorkoutNoteSyncCompanion data) {
+    return WorkoutNoteSyncData(
+      sessionId: data.sessionId.present ? data.sessionId.value : this.sessionId,
+      enabled: data.enabled.present ? data.enabled.value : this.enabled,
+      cloud: data.cloud.present ? data.cloud.value : this.cloud,
+      pendingBody: data.pendingBody.present
+          ? data.pendingBody.value
+          : this.pendingBody,
+      pendingRevision: data.pendingRevision.present
+          ? data.pendingRevision.value
+          : this.pendingRevision,
+      conflicted: data.conflicted.present
+          ? data.conflicted.value
+          : this.conflicted,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorkoutNoteSyncData(')
+          ..write('sessionId: $sessionId, ')
+          ..write('enabled: $enabled, ')
+          ..write('cloud: $cloud, ')
+          ..write('pendingBody: $pendingBody, ')
+          ..write('pendingRevision: $pendingRevision, ')
+          ..write('conflicted: $conflicted')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    sessionId,
+    enabled,
+    cloud,
+    pendingBody,
+    pendingRevision,
+    conflicted,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is WorkoutNoteSyncData &&
+          other.sessionId == this.sessionId &&
+          other.enabled == this.enabled &&
+          other.cloud == this.cloud &&
+          other.pendingBody == this.pendingBody &&
+          other.pendingRevision == this.pendingRevision &&
+          other.conflicted == this.conflicted);
+}
+
+class WorkoutNoteSyncCompanion extends UpdateCompanion<WorkoutNoteSyncData> {
+  final Value<String> sessionId;
+  final Value<int> enabled;
+  final Value<String?> cloud;
+  final Value<String?> pendingBody;
+  final Value<int?> pendingRevision;
+  final Value<int> conflicted;
+  final Value<int> rowid;
+  const WorkoutNoteSyncCompanion({
+    this.sessionId = const Value.absent(),
+    this.enabled = const Value.absent(),
+    this.cloud = const Value.absent(),
+    this.pendingBody = const Value.absent(),
+    this.pendingRevision = const Value.absent(),
+    this.conflicted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  WorkoutNoteSyncCompanion.insert({
+    required String sessionId,
+    this.enabled = const Value.absent(),
+    this.cloud = const Value.absent(),
+    this.pendingBody = const Value.absent(),
+    this.pendingRevision = const Value.absent(),
+    this.conflicted = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : sessionId = Value(sessionId);
+  static Insertable<WorkoutNoteSyncData> custom({
+    Expression<String>? sessionId,
+    Expression<int>? enabled,
+    Expression<String>? cloud,
+    Expression<String>? pendingBody,
+    Expression<int>? pendingRevision,
+    Expression<int>? conflicted,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (sessionId != null) 'session_id': sessionId,
+      if (enabled != null) 'enabled': enabled,
+      if (cloud != null) 'cloud': cloud,
+      if (pendingBody != null) 'pending_body': pendingBody,
+      if (pendingRevision != null) 'pending_revision': pendingRevision,
+      if (conflicted != null) 'conflicted': conflicted,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  WorkoutNoteSyncCompanion copyWith({
+    Value<String>? sessionId,
+    Value<int>? enabled,
+    Value<String?>? cloud,
+    Value<String?>? pendingBody,
+    Value<int?>? pendingRevision,
+    Value<int>? conflicted,
+    Value<int>? rowid,
+  }) {
+    return WorkoutNoteSyncCompanion(
+      sessionId: sessionId ?? this.sessionId,
+      enabled: enabled ?? this.enabled,
+      cloud: cloud ?? this.cloud,
+      pendingBody: pendingBody ?? this.pendingBody,
+      pendingRevision: pendingRevision ?? this.pendingRevision,
+      conflicted: conflicted ?? this.conflicted,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (sessionId.present) {
+      map['session_id'] = Variable<String>(sessionId.value);
+    }
+    if (enabled.present) {
+      map['enabled'] = Variable<int>(enabled.value);
+    }
+    if (cloud.present) {
+      map['cloud'] = Variable<String>(cloud.value);
+    }
+    if (pendingBody.present) {
+      map['pending_body'] = Variable<String>(pendingBody.value);
+    }
+    if (pendingRevision.present) {
+      map['pending_revision'] = Variable<int>(pendingRevision.value);
+    }
+    if (conflicted.present) {
+      map['conflicted'] = Variable<int>(conflicted.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('WorkoutNoteSyncCompanion(')
+          ..write('sessionId: $sessionId, ')
+          ..write('enabled: $enabled, ')
+          ..write('cloud: $cloud, ')
+          ..write('pendingBody: $pendingBody, ')
+          ..write('pendingRevision: $pendingRevision, ')
+          ..write('conflicted: $conflicted, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class Exercises extends Table with TableInfo<Exercises, Exercise> {
   @override
   final GeneratedDatabase attachedDatabase;
@@ -10058,6 +10499,7 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
   late final LocalIdentity localIdentity = LocalIdentity(this);
   late final Sessions sessions = Sessions(this);
   late final WorkoutNotes workoutNotes = WorkoutNotes(this);
+  late final WorkoutNoteSync workoutNoteSync = WorkoutNoteSync(this);
   late final Exercises exercises = Exercises(this);
   late final Index exercisesBySession = Index(
     'exercises_by_session',
@@ -10104,6 +10546,7 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
     localIdentity,
     sessions,
     workoutNotes,
+    workoutNoteSync,
     exercises,
     exercisesBySession,
     workoutSets,
@@ -10139,6 +10582,13 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('workout_notes', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'sessions',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('workout_note_sync', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -10891,6 +11341,27 @@ final class $SessionsReferences
     );
   }
 
+  static MultiTypedResultKey<WorkoutNoteSync, List<WorkoutNoteSyncData>>
+  _workoutNoteSyncRefsTable(_$TrainingDatabase db) =>
+      MultiTypedResultKey.fromTable(
+        db.workoutNoteSync,
+        aliasName: 'sessions__id__workout_note_sync__session_id',
+      );
+
+  $WorkoutNoteSyncProcessedTableManager get workoutNoteSyncRefs {
+    final manager = $WorkoutNoteSyncTableManager(
+      $_db,
+      $_db.workoutNoteSync,
+    ).filter((f) => f.sessionId.id.sqlEquals($_itemColumn<String>('id')!));
+
+    final cache = $_typedResult.readTableOrNull(
+      _workoutNoteSyncRefsTable($_db),
+    );
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: cache),
+    );
+  }
+
   static MultiTypedResultKey<Exercises, List<Exercise>> _exercisesRefsTable(
     _$TrainingDatabase db,
   ) => MultiTypedResultKey.fromTable(
@@ -11021,6 +11492,31 @@ class $SessionsFilterComposer extends Composer<_$TrainingDatabase, Sessions> {
           }) => $WorkoutNotesFilterComposer(
             $db: $db,
             $table: $db.workoutNotes,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
+  Expression<bool> workoutNoteSyncRefs(
+    Expression<bool> Function($WorkoutNoteSyncFilterComposer f) f,
+  ) {
+    final $WorkoutNoteSyncFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.workoutNoteSync,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $WorkoutNoteSyncFilterComposer(
+            $db: $db,
+            $table: $db.workoutNoteSync,
             $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
             joinBuilder: joinBuilder,
             $removeJoinBuilderFromRootComposer:
@@ -11218,6 +11714,31 @@ class $SessionsAnnotationComposer
     return f(composer);
   }
 
+  Expression<T> workoutNoteSyncRefs<T extends Object>(
+    Expression<T> Function($WorkoutNoteSyncAnnotationComposer a) f,
+  ) {
+    final $WorkoutNoteSyncAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.id,
+      referencedTable: $db.workoutNoteSync,
+      getReferencedColumn: (t) => t.sessionId,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $WorkoutNoteSyncAnnotationComposer(
+            $db: $db,
+            $table: $db.workoutNoteSync,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return f(composer);
+  }
+
   Expression<T> exercisesRefs<T extends Object>(
     Expression<T> Function($ExercisesAnnotationComposer a) f,
   ) {
@@ -11334,6 +11855,7 @@ class $SessionsTableManager
           Session,
           PrefetchHooks Function({
             bool workoutNotesRefs,
+            bool workoutNoteSyncRefs,
             bool exercisesRefs,
             bool localObservationsRefs,
             bool restTimersRefs,
@@ -11394,6 +11916,7 @@ class $SessionsTableManager
           prefetchHooksCallback:
               ({
                 workoutNotesRefs = false,
+                workoutNoteSyncRefs = false,
                 exercisesRefs = false,
                 localObservationsRefs = false,
                 restTimersRefs = false,
@@ -11403,6 +11926,7 @@ class $SessionsTableManager
                   db: db,
                   explicitlyWatchedTables: [
                     if (workoutNotesRefs) db.workoutNotes,
+                    if (workoutNoteSyncRefs) db.workoutNoteSync,
                     if (exercisesRefs) db.exercises,
                     if (localObservationsRefs) db.localObservations,
                     if (restTimersRefs) db.restTimers,
@@ -11425,6 +11949,26 @@ class $SessionsTableManager
                             table,
                             p0,
                           ).workoutNotesRefs,
+                          referencedItemsForCurrentItem:
+                              (item, referencedItems) => referencedItems.where(
+                                (e) => e.sessionId == item.id,
+                              ),
+                          typedResults: items,
+                        ),
+                      if (workoutNoteSyncRefs)
+                        await $_getPrefetchedData<
+                          Session,
+                          Sessions,
+                          WorkoutNoteSyncData
+                        >(
+                          currentTable: table,
+                          referencedTable: $SessionsReferences
+                              ._workoutNoteSyncRefsTable(db),
+                          managerFromTypedResult: (p0) => $SessionsReferences(
+                            db,
+                            table,
+                            p0,
+                          ).workoutNoteSyncRefs,
                           referencedItemsForCurrentItem:
                               (item, referencedItems) => referencedItems.where(
                                 (e) => e.sessionId == item.id,
@@ -11519,6 +12063,7 @@ typedef $SessionsProcessedTableManager =
       Session,
       PrefetchHooks Function({
         bool workoutNotesRefs,
+        bool workoutNoteSyncRefs,
         bool exercisesRefs,
         bool localObservationsRefs,
         bool restTimersRefs,
@@ -11798,6 +12343,351 @@ typedef $WorkoutNotesProcessedTableManager =
       $WorkoutNotesUpdateCompanionBuilder,
       (WorkoutNote, $WorkoutNotesReferences),
       WorkoutNote,
+      PrefetchHooks Function({bool sessionId})
+    >;
+typedef $WorkoutNoteSyncCreateCompanionBuilder =
+    WorkoutNoteSyncCompanion Function({
+      required String sessionId,
+      Value<int> enabled,
+      Value<String?> cloud,
+      Value<String?> pendingBody,
+      Value<int?> pendingRevision,
+      Value<int> conflicted,
+      Value<int> rowid,
+    });
+typedef $WorkoutNoteSyncUpdateCompanionBuilder =
+    WorkoutNoteSyncCompanion Function({
+      Value<String> sessionId,
+      Value<int> enabled,
+      Value<String?> cloud,
+      Value<String?> pendingBody,
+      Value<int?> pendingRevision,
+      Value<int> conflicted,
+      Value<int> rowid,
+    });
+
+final class $WorkoutNoteSyncReferences
+    extends
+        BaseReferences<
+          _$TrainingDatabase,
+          WorkoutNoteSync,
+          WorkoutNoteSyncData
+        > {
+  $WorkoutNoteSyncReferences(super.$_db, super.$_table, super.$_typedResult);
+
+  static Sessions _sessionIdTable(_$TrainingDatabase db) =>
+      db.sessions.createAlias('workout_note_sync__session_id__sessions__id');
+
+  $SessionsProcessedTableManager get sessionId {
+    final $_column = $_itemColumn<String>('session_id')!;
+
+    final manager = $SessionsTableManager(
+      $_db,
+      $_db.sessions,
+    ).filter((f) => f.id.sqlEquals($_column));
+    final item = $_typedResult.readTableOrNull(_sessionIdTable($_db));
+    if (item == null) return manager;
+    return ProcessedTableManager(
+      manager.$state.copyWith(prefetchedData: [item]),
+    );
+  }
+}
+
+class $WorkoutNoteSyncFilterComposer
+    extends Composer<_$TrainingDatabase, WorkoutNoteSync> {
+  $WorkoutNoteSyncFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<int> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cloud => $composableBuilder(
+    column: $table.cloud,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get pendingBody => $composableBuilder(
+    column: $table.pendingBody,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get pendingRevision => $composableBuilder(
+    column: $table.pendingRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get conflicted => $composableBuilder(
+    column: $table.conflicted,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  $SessionsFilterComposer get sessionId {
+    final $SessionsFilterComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $SessionsFilterComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $WorkoutNoteSyncOrderingComposer
+    extends Composer<_$TrainingDatabase, WorkoutNoteSync> {
+  $WorkoutNoteSyncOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<int> get enabled => $composableBuilder(
+    column: $table.enabled,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cloud => $composableBuilder(
+    column: $table.cloud,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get pendingBody => $composableBuilder(
+    column: $table.pendingBody,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get pendingRevision => $composableBuilder(
+    column: $table.pendingRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get conflicted => $composableBuilder(
+    column: $table.conflicted,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  $SessionsOrderingComposer get sessionId {
+    final $SessionsOrderingComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $SessionsOrderingComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $WorkoutNoteSyncAnnotationComposer
+    extends Composer<_$TrainingDatabase, WorkoutNoteSync> {
+  $WorkoutNoteSyncAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<int> get enabled =>
+      $composableBuilder(column: $table.enabled, builder: (column) => column);
+
+  GeneratedColumn<String> get cloud =>
+      $composableBuilder(column: $table.cloud, builder: (column) => column);
+
+  GeneratedColumn<String> get pendingBody => $composableBuilder(
+    column: $table.pendingBody,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get pendingRevision => $composableBuilder(
+    column: $table.pendingRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get conflicted => $composableBuilder(
+    column: $table.conflicted,
+    builder: (column) => column,
+  );
+
+  $SessionsAnnotationComposer get sessionId {
+    final $SessionsAnnotationComposer composer = $composerBuilder(
+      composer: this,
+      getCurrentColumn: (t) => t.sessionId,
+      referencedTable: $db.sessions,
+      getReferencedColumn: (t) => t.id,
+      builder:
+          (
+            joinBuilder, {
+            $addJoinBuilderToRootComposer,
+            $removeJoinBuilderFromRootComposer,
+          }) => $SessionsAnnotationComposer(
+            $db: $db,
+            $table: $db.sessions,
+            $addJoinBuilderToRootComposer: $addJoinBuilderToRootComposer,
+            joinBuilder: joinBuilder,
+            $removeJoinBuilderFromRootComposer:
+                $removeJoinBuilderFromRootComposer,
+          ),
+    );
+    return composer;
+  }
+}
+
+class $WorkoutNoteSyncTableManager
+    extends
+        RootTableManager<
+          _$TrainingDatabase,
+          WorkoutNoteSync,
+          WorkoutNoteSyncData,
+          $WorkoutNoteSyncFilterComposer,
+          $WorkoutNoteSyncOrderingComposer,
+          $WorkoutNoteSyncAnnotationComposer,
+          $WorkoutNoteSyncCreateCompanionBuilder,
+          $WorkoutNoteSyncUpdateCompanionBuilder,
+          (WorkoutNoteSyncData, $WorkoutNoteSyncReferences),
+          WorkoutNoteSyncData,
+          PrefetchHooks Function({bool sessionId})
+        > {
+  $WorkoutNoteSyncTableManager(_$TrainingDatabase db, WorkoutNoteSync table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $WorkoutNoteSyncFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $WorkoutNoteSyncOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $WorkoutNoteSyncAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> sessionId = const Value.absent(),
+                Value<int> enabled = const Value.absent(),
+                Value<String?> cloud = const Value.absent(),
+                Value<String?> pendingBody = const Value.absent(),
+                Value<int?> pendingRevision = const Value.absent(),
+                Value<int> conflicted = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WorkoutNoteSyncCompanion(
+                sessionId: sessionId,
+                enabled: enabled,
+                cloud: cloud,
+                pendingBody: pendingBody,
+                pendingRevision: pendingRevision,
+                conflicted: conflicted,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String sessionId,
+                Value<int> enabled = const Value.absent(),
+                Value<String?> cloud = const Value.absent(),
+                Value<String?> pendingBody = const Value.absent(),
+                Value<int?> pendingRevision = const Value.absent(),
+                Value<int> conflicted = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => WorkoutNoteSyncCompanion.insert(
+                sessionId: sessionId,
+                enabled: enabled,
+                cloud: cloud,
+                pendingBody: pendingBody,
+                pendingRevision: pendingRevision,
+                conflicted: conflicted,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<WorkoutNoteSync, WorkoutNoteSyncData>(table),
+                  $WorkoutNoteSyncReferences(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: ({sessionId = false}) {
+            return PrefetchHooks(
+              db: db,
+              explicitlyWatchedTables: [],
+              addJoins:
+                  <
+                    T extends TableManagerState<
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic,
+                      dynamic
+                    >
+                  >(state) {
+                    if (sessionId) {
+                      state = state.withJoin(
+                        currentTable: table,
+                        currentColumn: table.sessionId,
+                        referencedTable: $WorkoutNoteSyncReferences
+                            ._sessionIdTable(db),
+                        referencedColumn: $WorkoutNoteSyncReferences
+                            ._sessionIdTable(db)
+                            .id,
+                      ) as T;
+                    }
+
+                    return state;
+                  },
+              getPrefetchedDataCallback: (items) async {
+                return [];
+              },
+            );
+          },
+        ),
+      );
+}
+
+typedef $WorkoutNoteSyncProcessedTableManager =
+    ProcessedTableManager<
+      _$TrainingDatabase,
+      WorkoutNoteSync,
+      WorkoutNoteSyncData,
+      $WorkoutNoteSyncFilterComposer,
+      $WorkoutNoteSyncOrderingComposer,
+      $WorkoutNoteSyncAnnotationComposer,
+      $WorkoutNoteSyncCreateCompanionBuilder,
+      $WorkoutNoteSyncUpdateCompanionBuilder,
+      (WorkoutNoteSyncData, $WorkoutNoteSyncReferences),
+      WorkoutNoteSyncData,
       PrefetchHooks Function({bool sessionId})
     >;
 typedef $ExercisesCreateCompanionBuilder = ExercisesCompanion Function({
@@ -18094,6 +18984,8 @@ class $TrainingDatabaseManager {
       $SessionsTableManager(_db, _db.sessions);
   $WorkoutNotesTableManager get workoutNotes =>
       $WorkoutNotesTableManager(_db, _db.workoutNotes);
+  $WorkoutNoteSyncTableManager get workoutNoteSync =>
+      $WorkoutNoteSyncTableManager(_db, _db.workoutNoteSync);
   $ExercisesTableManager get exercises =>
       $ExercisesTableManager(_db, _db.exercises);
   $WorkoutSetsTableManager get workoutSets =>

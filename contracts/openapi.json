@@ -2299,6 +2299,119 @@
         "title": "Prescription",
         "type": "object"
       },
+      "PrivateNoteCommand": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "expected_generation": {
+            "format": "uuid",
+            "title": "Expected Generation",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "mutation_id": {
+            "format": "uuid",
+            "title": "Mutation Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "expected_generation",
+          "expected_revision",
+          "mutation_id",
+          "body"
+        ],
+        "title": "PrivateNoteCommand",
+        "type": "object"
+      },
+      "PrivateNoteResult": {
+        "additionalProperties": false,
+        "properties": {
+          "note": {
+            "$ref": "#/components/schemas/PrivateNoteState"
+          },
+          "status": {
+            "enum": [
+              "accepted",
+              "duplicate",
+              "conflict"
+            ],
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "status",
+          "note"
+        ],
+        "title": "PrivateNoteResult",
+        "type": "object"
+      },
+      "PrivateNoteState": {
+        "additionalProperties": false,
+        "properties": {
+          "body": {
+            "anyOf": [
+              {
+                "maxLength": 1000,
+                "minLength": 1,
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Body"
+          },
+          "generation": {
+            "format": "uuid",
+            "title": "Generation",
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "revision": {
+            "maximum": 9007199254740991.0,
+            "minimum": 0.0,
+            "title": "Revision",
+            "type": "integer"
+          },
+          "session_id": {
+            "format": "uuid",
+            "title": "Session Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_id",
+          "session_id",
+          "generation",
+          "revision",
+          "body"
+        ],
+        "title": "PrivateNoteState",
+        "type": "object"
+      },
       "ProjectedExercise": {
         "additionalProperties": false,
         "properties": {
@@ -5650,6 +5763,104 @@
           }
         ],
         "summary": "Resolve Workout"
+      }
+    },
+    "/v4/workout-notes/{workout}": {
+      "get": {
+        "operationId": "private_workout_note_v4_workout_notes__workout__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workout",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workout",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateNoteState"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Private Workout Note"
+      },
+      "put": {
+        "operationId": "save_private_workout_note_v4_workout_notes__workout__put",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "workout",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Workout",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PrivateNoteCommand"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PrivateNoteResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Save Private Workout Note"
       }
     },
     "/v5/me": {

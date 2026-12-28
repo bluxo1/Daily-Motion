@@ -130,8 +130,8 @@ def backup(lab: RecoveryLab) -> dict[str, Any]:
             snapshot = bootstrap(owner_a)
             bootstrap(owner_b)
             baseline = fingerprint(admin)
-            assert baseline["revision"] == "0008"
-            assert len(baseline["rows"]) == 17
+            assert baseline["revision"] == "0009"
+            assert len(baseline["rows"]) == 18
             assert baseline["rows"]["workout_editing_owners"]["count"] == 0
             # Legacy recovery still covers all 11 original tables nonempty.
             # V2 attempts and contract-5 admission have separate coverage.

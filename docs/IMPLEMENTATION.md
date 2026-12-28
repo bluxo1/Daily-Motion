@@ -3030,3 +3030,36 @@ passed against FastAPI and PostgreSQL with zero skips. A contract-1 client
 kept its private note while its workout synchronized with a contract-6 client
 and received the peer's recorded set. The peer saw no note. Device
 qualification and account synchronization of notes remain open.
+
+## Cross-device private workout notes
+
+[PR #51](https://github.com/bluxo1/Daily-Motion/pull/51) merged at `56a2d5c`
+after all six required jobs passed.
+
+A separate owner-scoped [note resource](API.md#private-workout-note-synchronization)
+lets an owner opt in per workout. The note editor still saves without a network
+round trip. It uses a SQLite journal for an approved edit and freezes request
+bytes until a result is installed. New edits survive a lost response and can
+follow the first receipt under its accepted revision. A stale revision or
+generation preserves the local note and exposes the current account value for
+explicit review. A clean install fetches a saved account note when the
+synchronized workout is opened.
+
+PostgreSQL migration 0009 adds a forced-RLS table with a composite owner/workout
+foreign key. Workout deletion cascades to the note. Account retirement removes
+note text and denies subsequent access. SQLite schema 14 adds the separate
+note journal and leaves existing device-only notes unenrolled. The 30 previous
+API paths and 98 schemas compare equal to the prior OpenAPI.
+
+The targeted API runs passed 123 cases with zero skips, including two
+[connected Flutter harnesses](../services/api/tests/test_workout_note_sync_connected.py)
+using real FastAPI and PostgreSQL. They covered owner isolation, privacy of
+validation errors, opt-in, offline restart, byte-identical retry after a lost
+acknowledgement, restoration into a fresh owner file, concurrent edits,
+explicit resubmission, clear propagation and contract-1 compatibility.
+Flutter analysis and the eight final note and conflict-review cases passed.
+The wider Windows run reported 814 passes and 46 environment-bound skips.
+Its one failure concerned the note upload button label, which passed in the
+focused rerun. Ruff, strict mypy, documentation and credential checks passed.
+Hosted rollout, physical-device qualification and the Docker recovery suite
+remain open.

@@ -12,7 +12,13 @@ from sqlalchemy import delete, text
 from sqlalchemy.dialects.postgresql import insert
 
 from daily_motion.config import settings
-from daily_motion.models import AccountRetirement, OwnerState, Profile, TrainingPreferences
+from daily_motion.models import (
+    AccountRetirement,
+    OwnerState,
+    Profile,
+    TrainingPreferences,
+    WorkoutNote,
+)
 from daily_motion.sync import me, next_transaction, owner_guard
 
 
@@ -119,3 +125,4 @@ def mark_account_retired(owner: UUID) -> None:
 
         erase_routine_planning(db, owner)
         db.execute(delete(TrainingPreferences).where(TrainingPreferences.owner_id == owner))
+        db.execute(delete(WorkoutNote).where(WorkoutNote.owner_id == owner))
