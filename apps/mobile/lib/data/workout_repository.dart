@@ -462,9 +462,10 @@ class WorkoutRepository {
           : (command == 'add_exercise' || command == 'substitute_exercise')
           ? [payload['exercise'] as Json]
           : const <Json>[];
-      if (creating || newExercises.isNotEmpty) {
+      if (creating || newExercises.isNotEmpty || command == 'add_set') {
         final ids = <String>[
           if (creating) id,
+          if (command == 'add_set') payload['set']['set_id'] as String,
           for (final exercise in newExercises) ...[
             exercise['session_exercise_id'] as String,
             for (final item in exercise['sets'] as List)

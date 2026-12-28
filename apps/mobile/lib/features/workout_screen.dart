@@ -15,6 +15,7 @@ import 'workout_presentation.dart';
 import 'exercise_progress.dart';
 import 'exercise_catalog_screen.dart';
 import 'substitution_reason_dialog.dart';
+import 'add_workout_set_dialog.dart';
 
 AnimationStyle? _workoutModalAnimationStyle(BuildContext context) {
   // iOS reports Reduce Motion separately from Android's Remove animations.
@@ -303,7 +304,27 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
 
       final Json payload;
       final String command;
-      if (action == 'add' || action == 'substitute') {
+      if (action == 'add_set') {
+        final selection =
+            await showDialog<({String classification, String purpose})>(
+              context: context,
+              animationStyle: _workoutModalAnimationStyle(context),
+              builder: (_) => AddWorkoutSetDialog(
+                exerciseName: exercise!['name'] as String,
+              ),
+            );
+        if (selection == null || !stillHere()) return;
+        command = 'add_set';
+        payload = {
+          'exercise_id': exercise!['session_exercise_id'],
+          'set': {
+            'set_id': repository.newId(),
+            'set_class': selection.classification,
+            'set_purpose': selection.purpose,
+            'planned': {'rest_seconds': 0},
+          },
+        };
+      } else if (action == 'add' || action == 'substitute') {
         final choice = await Navigator.of(context).push<CatalogDefinition>(
           MaterialPageRoute(builder: (_) => const ExerciseCatalogScreen()),
         );
@@ -426,6 +447,11 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                   index: index,
                 ),
                 itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: 'add_set',
+                    enabled: !skipped && sets.length < 100,
+                    child: const Text('Add set'),
+                  ),
                   PopupMenuItem(
                     value: 'earlier',
                     enabled: index > 0,

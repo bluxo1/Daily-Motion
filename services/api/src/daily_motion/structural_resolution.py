@@ -52,13 +52,20 @@ def _validate_structure(request: ReplaceWorkoutStructure, before: RootProjection
         ids.add(identifier)
         definition = _exercise_definition(exercise.model_dump(mode="json"))
         original = originals.get(identifier)
-        if original is not None and (
-            _exercise_definition(original.model_dump(mode="json")) != definition
-            or original.replaces_exercise_id != exercise.replaces_exercise_id
-            or original.substitution_reason != exercise.substitution_reason
-            or [item.set_id for item in original.sets] != [item.set_id for item in exercise.sets]
-        ):
-            raise DomainError("invalid_resolution_branch")
+        if original is not None:
+            if (
+                _exercise_definition(original.model_dump(mode="json")) != definition
+                or original.replaces_exercise_id != exercise.replaces_exercise_id
+                or original.substitution_reason != exercise.substitution_reason
+            ):
+                raise DomainError("invalid_resolution_branch")
+            # Appends may diverge after the common prefix. A surviving exercise
+            # cannot reorder, reparent, or insert before its shared planned sets.
+            cloud_order = [item.set_id for item in original.sets]
+            local_order = [item.set_id for item in exercise.sets]
+            shared_count = len(set(cloud_order).intersection(local_order))
+            if not shared_count or cloud_order[:shared_count] != local_order[:shared_count]:
+                raise DomainError("invalid_resolution_branch")
 
         parent = exercise.replaces_exercise_id
         if (parent is None) != (exercise.substitution_reason is None):

@@ -14,6 +14,7 @@ from daily_motion.contracts import (
     ExerciseSnapshot,
     KeepLocalResolution,
     Operation,
+    PlannedSet,
     ProjectedExercise,
     RootProjection,
     SaveBothResolution,
@@ -42,6 +43,11 @@ class AddExercise(StrictModel):
     exercise: ExerciseSnapshot
 
 
+class AddSet(StrictModel):
+    exercise_id: UUID
+    set: PlannedSet
+
+
 class ReorderExercises(StrictModel):
     exercise_ids: Annotated[list[UUID], Field(min_length=2, max_length=50)]
 
@@ -58,6 +64,7 @@ class SubstituteExercise(SkipExercise):
 EDIT_PAYLOADS: dict[str, type[StrictModel]] = {
     "create_empty_session": CreateEmptySession,
     "add_exercise": AddExercise,
+    "add_set": AddSet,
     "reorder_exercises": ReorderExercises,
     "skip_exercise": SkipExercise,
     "substitute_exercise": SubstituteExercise,
@@ -68,6 +75,7 @@ class EditWorkoutOperation(WorkoutOperationEnvelope):
     command: Literal[
         "create_empty_session",
         "add_exercise",
+        "add_set",
         "reorder_exercises",
         "skip_exercise",
         "substitute_exercise",

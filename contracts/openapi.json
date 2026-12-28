@@ -230,6 +230,25 @@
         "title": "AddExercise",
         "type": "object"
       },
+      "AddSet": {
+        "additionalProperties": false,
+        "properties": {
+          "exercise_id": {
+            "format": "uuid",
+            "title": "Exercise Id",
+            "type": "string"
+          },
+          "set": {
+            "$ref": "#/components/schemas/PlannedSet"
+          }
+        },
+        "required": [
+          "exercise_id",
+          "set"
+        ],
+        "title": "AddSet",
+        "type": "object"
+      },
       "BootstrapManifest": {
         "additionalProperties": false,
         "properties": {
@@ -602,6 +621,7 @@
             "enum": [
               "create_empty_session",
               "add_exercise",
+              "add_set",
               "reorder_exercises",
               "skip_exercise",
               "substitute_exercise"
@@ -636,6 +656,7 @@
             "type": "object",
             "x-command-schemas": {
               "add_exercise": "AddExercise",
+              "add_set": "AddSet",
               "create_empty_session": "CreateEmptySession",
               "reorder_exercises": "ReorderExercises",
               "skip_exercise": "SkipExercise",
