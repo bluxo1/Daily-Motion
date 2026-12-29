@@ -677,6 +677,7 @@ void main() {
       plan: routinePlan(name: 'Device A advanced again'),
     );
     await a.synchronize();
+    final routineIdsBeforeCopy = (await a.repo.routines()).map((r) => r.id);
     await b.sync.synchronize(force: true);
     expect(b.sync.status.phase, SyncPhase.attention);
     final retry = (await b.repo.routineConflictReview(first.id))!;
@@ -708,7 +709,7 @@ void main() {
     expect((await a.repo.routine(copy))!.plan.json, pending.plan.json);
     expect(
       (await a.repo.routines()).map((r) => r.id),
-      unorderedEquals([first.id, copy]),
+      unorderedEquals([...routineIdsBeforeCopy, copy]),
     );
     expect((await a.repo.workout(workout))!['status'], 'completed');
   }, skip: !enabled);

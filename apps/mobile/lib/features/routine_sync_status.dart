@@ -196,7 +196,9 @@ class _RoutineSyncStatusState extends ConsumerState<RoutineSyncStatus> {
     final details = read.hasValue && !read.isLoading && !read.hasError
         ? read.value
         : null;
-    final capable = coordinator?.routineConnection != null;
+    final capable =
+        coordinator?.routineConnection != null ||
+        coordinator?.supersetConnection != null;
     if (widget.routine.ownerId != repository.ownerId ||
         status?.phase == SyncPhase.accountDisabled) {
       return const SizedBox.shrink();

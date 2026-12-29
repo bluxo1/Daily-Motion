@@ -267,6 +267,7 @@ class SyncCoordinator {
       final structuralChannel = structuralWorkoutConnection;
       final measuredChannel = measuredWorkoutConnection;
       final supersetChannel = supersetConnection;
+      final canPushRoutines = routineChannel != null || supersetChannel != null;
       final mixed =
           supersetChannel != null ||
           routineChannel != null ||
@@ -429,7 +430,7 @@ class SyncCoordinator {
           );
           if (body != null) heads.add(body);
         }
-        if (routineChannel != null || supersetChannel != null) {
+        if (canPushRoutines) {
           for (final root in await repository.pendingRoutineRoots()) {
             final body = await repository.prepareRoutineHead(
               root,
@@ -519,12 +520,10 @@ class SyncCoordinator {
       final phase = _again
           ? SyncPhase.pending
           : await repository.attentionCount() > 0 ||
-                routineChannel != null &&
-                    await repository.routineAttentionCount() > 0
+                canPushRoutines && await repository.routineAttentionCount() > 0
           ? SyncPhase.attention
           : await repository.pendingCount() > 0 ||
-                routineChannel != null &&
-                    await repository.routinePendingCount() > 0
+                canPushRoutines && await repository.routinePendingCount() > 0
           ? SyncPhase.pending
           : SyncPhase.synchronized;
       if (_canTransfer) _status(_again ? SyncPhase.pending : phase);

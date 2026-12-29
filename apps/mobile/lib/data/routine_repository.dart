@@ -6,7 +6,11 @@ bool _isRoutineUuid(String value) =>
 
 const _routineProjection =
     'SELECT r.id,r.current_template_id,r.local_revision,'
-    't.local_revision AS template_revision,t.prescription '
+    't.local_revision AS template_revision,t.prescription,EXISTS('
+    'SELECT 1 FROM routine_resolutions a WHERE a.owner_id=r.owner_id '
+    'AND a.routine_id=r.id AND a.local_revision=r.local_revision-1 '
+    'AND a.cloud_template_id=r.current_template_id '
+    "AND a.decision IN ('keepRemote','saveBoth')) AS reviewed_selection "
     'FROM routines r LEFT JOIN workout_templates t ON '
     't.owner_id=r.owner_id AND t.routine_id=r.id AND t.id=r.current_template_id ';
 
@@ -15,9 +19,12 @@ const _routineProjection =
 extension LocalRoutines on WorkoutRepository {
   SavedRoutine _decodeRoutine(QueryRow row) {
     final templateRevision = row.readNullable<int>('template_revision');
+    final editorRevision = row.read<int>('local_revision');
     require(
       templateRevision != null &&
-          templateRevision <= row.read<int>('local_revision') &&
+          (templateRevision == editorRevision ||
+              templateRevision < editorRevision &&
+                  row.read<int>('reviewed_selection') == 1) &&
           row.readNullable<String>('prescription') != null,
       'The saved routine could not be read safely. Its data has been retained.',
     );
@@ -25,7 +32,7 @@ extension LocalRoutines on WorkoutRepository {
       ownerId: ownerId,
       id: row.read<String>('id'),
       templateId: row.read<String>('current_template_id'),
-      localRevision: row.read<int>('local_revision'),
+      localRevision: editorRevision,
       plan: RoutinePlan.fromJson(
         jsonDecode(row.read<String>('prescription')) as Json,
       ),
