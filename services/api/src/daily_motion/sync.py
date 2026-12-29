@@ -532,21 +532,26 @@ def _apply_supersets(
     return workout
 
 
+def _internal_workout_write_allowed(owner: UUID, contract: int) -> bool:
+    config = settings()
+    if contract == 7:
+        return config.allows_v7_internal_writes(owner)
+    return config.environment in {"development", "test"}
+
+
 def accept(owner: UUID, op: SyncOperation7, contract: int = 1) -> dict[str, Any]:
     if isinstance(op, RoutineOperation) and contract not in (3, 5, 6, 7):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     if isinstance(op, EditWorkoutOperation) and (
-        contract not in (5, 6, 7) or settings().environment not in {"development", "test"}
+        contract not in (5, 6, 7) or not _internal_workout_write_allowed(owner, contract)
     ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     if isinstance(op, MeasuredWorkoutOperation) and (
-        contract not in (6, 7) or settings().environment not in {"development", "test"}
+        contract not in (6, 7) or not _internal_workout_write_allowed(owner, contract)
     ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     superset_command = isinstance(op, (SupersetWorkoutOperation, RoutineOperation7))
-    if superset_command and (
-        contract != 7 or settings().environment not in {"development", "test"}
-    ):
+    if superset_command and (contract != 7 or not settings().allows_v7_internal_writes(owner)):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     body = op.model_dump(mode="json")
     published_as_snapshot = isinstance(op, EditWorkoutOperation) and op.command == "add_set"

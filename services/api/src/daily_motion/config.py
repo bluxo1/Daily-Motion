@@ -2,6 +2,7 @@ import os
 from functools import lru_cache
 from typing import Literal
 from urllib.parse import urlsplit
+from uuid import UUID
 
 from fastapi import HTTPException
 from pydantic import Field, ValidationError, model_validator
@@ -38,19 +39,28 @@ class Settings(BaseSettings):
     sync_signing_key: str = Field(default="", repr=False)
     # Public keys only, for an explicitly configured local development identity issuer.
     jwt_public_key_file: str = ""
-    environment: Literal["development", "test", "staging", "production"] = "production"
+    environment: Literal["development", "test", "staging", "production", "showcase"] = "production"
     supabase_url: str = ""
     supabase_publishable_key: str = Field(default="", repr=False)
 
+    showcase_owner_ids: frozenset[UUID] = Field(default_factory=frozenset, repr=False)
+
     @model_validator(mode="after")
-    def isolate_test_auth(self) -> "Settings":
+    def isolate_environments(self) -> "Settings":
         if self.jwt_public_key_file and self.environment not in {"development", "test"}:
             raise ValueError("Synthetic verification keys require development or test")
+        if (self.environment == "showcase") != bool(self.showcase_owner_ids):
+            raise ValueError("Showcase requires a dedicated owner allowlist")
         return self
+
+    def allows_v7_internal_writes(self, owner: UUID) -> bool:
+        return self.environment in {"development", "test"} or (
+            self.environment == "showcase" and owner in self.showcase_owner_ids
+        )
 
     def validate_hosted(self) -> None:
         """Fail closed for live configuration; never include raw values in errors."""
-        if self.environment not in {"staging", "production"}:
+        if self.environment in {"development", "test"}:
             return
         try:
             origin = urlsplit(self.supabase_url)

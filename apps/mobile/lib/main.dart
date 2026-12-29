@@ -14,9 +14,8 @@ import 'design/theme.dart';
 import 'features/home_screen.dart';
 import 'features/workout_controller.dart';
 import 'features/sync_provider.dart';
-import 'features/internal_routine_access.dart';
+import 'build_features.dart';
 import 'sync/coordinator.dart';
-import 'sync/transport.dart';
 import 'auth/account_controller.dart';
 import 'auth/auth_app.dart';
 import 'auth/configuration.dart';
@@ -28,7 +27,7 @@ import 'platform/device_services.dart';
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   const fixture = bool.fromEnvironment('DM_FOUNDATION_FIXTURE');
-  if (!fixture || kReleaseMode) {
+  if (!fixture || kReleaseMode || showcaseBuild) {
     const supabaseUrl = String.fromEnvironment('DM_SUPABASE_URL');
     const publishableKey = String.fromEnvironment(
       'DM_SUPABASE_PUBLISHABLE_KEY',
@@ -41,10 +40,7 @@ Future<void> main() async {
         supabaseUrl: supabaseUrl,
         apiUrl: apiUrl,
         publishableKey: publishableKey,
-        environment: const String.fromEnvironment(
-          'DM_ENVIRONMENT',
-          defaultValue: 'production',
-        ),
+        environment: buildEnvironment,
         release: kReleaseMode,
         syntheticFixture: fixture,
         syntheticToken: syntheticToken,
@@ -66,21 +62,10 @@ Future<void> main() async {
           ),
           restClock: const DeviceServices(),
         ),
-        syncTransport: (owner, token) => HttpSyncTransport(
+        syncTransport: (owner, token) => buildFeatures.connect(
           configuration.api,
           token,
           allowLoopbackHttp: configuration.development,
-          supersetSyncEnabled:
-              !kReleaseMode && const bool.fromEnvironment('DM_SUPERSET_SYNC'),
-          measuredWorkoutSyncEnabled:
-              !kReleaseMode &&
-              const bool.fromEnvironment('DM_MEASURED_WORKOUT_SYNC'),
-          structuralWorkoutSyncEnabled:
-              !kReleaseMode &&
-              const bool.fromEnvironment('DM_STRUCTURAL_WORKOUT_SYNC'),
-          routineSyncEnabled: internalRoutineAccess(
-            const bool.fromEnvironment('DM_LOCAL_ROUTINES'),
-          ),
         ),
       );
       runApp(AccountApplication(controller: controller));
@@ -128,22 +113,10 @@ Future<void> main() async {
         ? null
         : SyncCoordinator(
             repository,
-            HttpSyncTransport(
+            buildFeatures.connect(
               Uri.parse(apiUrl),
               () async => token.isEmpty ? null : token,
               allowLoopbackHttp: !kReleaseMode,
-              supersetSyncEnabled:
-                  !kReleaseMode &&
-                  const bool.fromEnvironment('DM_SUPERSET_SYNC'),
-              measuredWorkoutSyncEnabled:
-                  !kReleaseMode &&
-                  const bool.fromEnvironment('DM_MEASURED_WORKOUT_SYNC'),
-              structuralWorkoutSyncEnabled:
-                  !kReleaseMode &&
-                  const bool.fromEnvironment('DM_STRUCTURAL_WORKOUT_SYNC'),
-              routineSyncEnabled: internalRoutineAccess(
-                const bool.fromEnvironment('DM_LOCAL_ROUTINES'),
-              ),
             ),
             onInstalled: () async {
               await container.read(workoutsProvider.notifier).refresh();

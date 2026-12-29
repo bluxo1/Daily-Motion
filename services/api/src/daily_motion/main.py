@@ -459,7 +459,7 @@ def get_me7(owner: Owner) -> dict[str, Any]:
 
 @app.post("/v7/sync/push", response_model=PushResponse7)
 def push7(request: PushRequest7, owner: Owner) -> dict[str, Any]:
-    if settings().environment not in {"development", "test"} and any(
+    if not settings().allows_v7_internal_writes(owner) and any(
         isinstance(
             op,
             (
@@ -507,7 +507,7 @@ def validate7(owner: Owner, token: str) -> dict[str, Any]:
 
 @app.post("/v7/sync/workout-resolution", response_model=WorkoutResolutionResult)
 def resolve_workout_supersets(request: WorkoutResolution7, owner: Owner) -> dict[str, Any]:
-    if settings().environment not in {"development", "test"} and (
+    if not settings().allows_v7_internal_writes(owner) and (
         request.command == "keep_local_with_backup"
         or (hasattr(request, "local") and getattr(request.local, "supersets", None))
     ):

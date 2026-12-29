@@ -44,6 +44,8 @@ class AccountState {
     'invalid_email' => 'Enter a valid email address.',
     'secure_storage_unavailable' || 'local_identity_unavailable' =>
       'Protected storage is unavailable. Unlock this device and retry.',
+    'showcase_access_denied' =>
+      'This account has no access to this showcase. Use an invited account.',
     'account_inactive' =>
       'This account is disabled. Sign in with an active account.',
     'authentication_required' || 'invalid_credentials' =>

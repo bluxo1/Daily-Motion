@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../build_features.dart';
 import 'workout_controller.dart';
 import 'workout_screen.dart';
 import 'sync_provider.dart';
@@ -21,8 +21,7 @@ class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({
     super.key,
     this.syntheticFixture = true,
-    this.localRoutinesEnabled =
-        !kReleaseMode && const bool.fromEnvironment('DM_LOCAL_ROUTINES'),
+    this.localRoutinesEnabled = localRoutinesRequested,
   });
   @override
   ConsumerState<HomeScreen> createState() => _HomeScreenState();

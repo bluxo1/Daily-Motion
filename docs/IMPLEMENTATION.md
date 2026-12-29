@@ -5,6 +5,19 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## Portfolio showcase
+
+The [showcase guide](SHOWCASE.md) documents the debug/profile preset, the
+dedicated hosted configuration, contract compatibility and the two-device
+walkthrough. The connected showcase acceptance case exercises an invited
+owner, a separate invited owner and a denied subject, followed by account
+preferences, offline grouped and measured workout completion, file-backed
+restart, cross-device history, progress and notes, and routine conflict
+resolution on contract 7. The connected journey and all three server
+configuration cases passed locally with PostgreSQL 17.7. The harness uses
+signed test identities and a restricted database role. Hosted OTP, physical devices and public Phase 1
+qualification remain open.
+
 ## Simple supersets
 
 The [internal superset workflow](SIMPLE_SUPERSETS.md) adds explicit ordered

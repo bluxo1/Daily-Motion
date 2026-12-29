@@ -106,6 +106,8 @@ jobs:
       - if: runner.os == 'Linux'
         run: flutter build apk --profile
       - if: runner.os == 'Linux'
+        run: flutter build apk --profile --dart-define-from-file=../../infra/showcase/mobile.example.json
+      - if: runner.os == 'Linux'
         run: flutter build apk --release
       - if: runner.os == 'Linux'
         run: flutter build apk --debug -t lib/qualification/routine_prototype.dart
