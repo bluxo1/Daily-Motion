@@ -203,6 +203,21 @@ CREATE TABLE routine_cloud_templates (
   FOREIGN KEY(owner_id,routine_id) REFERENCES routines(owner_id,id) ON DELETE CASCADE
 );
 
+-- A local resolution retires only the pending branch, with its original bytes.
+CREATE TABLE routine_resolutions (
+  owner_id TEXT NOT NULL,
+  routine_id TEXT NOT NULL,
+  local_revision INTEGER NOT NULL,
+  decision TEXT NOT NULL,
+  generation TEXT,
+  cloud_template_id TEXT NOT NULL,
+  local_template_id TEXT NOT NULL,
+  copy_id TEXT,
+  archived_mutations TEXT NOT NULL,
+  PRIMARY KEY(owner_id, routine_id, local_revision),
+  FOREIGN KEY(owner_id,routine_id) REFERENCES routines(owner_id,id) ON DELETE CASCADE
+);
+
 -- Device-local choices only; no cloud revision or inferred onboarding state.
 CREATE TABLE entry_preferences (
   owner_id TEXT NOT NULL PRIMARY KEY REFERENCES local_identity(owner_id) ON DELETE CASCADE,

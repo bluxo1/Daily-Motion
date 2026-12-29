@@ -9191,6 +9191,605 @@ class RoutineCloudTemplatesCompanion
   }
 }
 
+class RoutineResolutions extends Table
+    with TableInfo<RoutineResolutions, RoutineResolution> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  RoutineResolutions(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _routineIdMeta = const VerificationMeta(
+    'routineId',
+  );
+  late final GeneratedColumn<String> routineId = GeneratedColumn<String>(
+    'routine_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _localRevisionMeta = const VerificationMeta(
+    'localRevision',
+  );
+  late final GeneratedColumn<int> localRevision = GeneratedColumn<int>(
+    'local_revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _decisionMeta = const VerificationMeta(
+    'decision',
+  );
+  late final GeneratedColumn<String> decision = GeneratedColumn<String>(
+    'decision',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _generationMeta = const VerificationMeta(
+    'generation',
+  );
+  late final GeneratedColumn<String> generation = GeneratedColumn<String>(
+    'generation',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _cloudTemplateIdMeta = const VerificationMeta(
+    'cloudTemplateId',
+  );
+  late final GeneratedColumn<String> cloudTemplateId = GeneratedColumn<String>(
+    'cloud_template_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _localTemplateIdMeta = const VerificationMeta(
+    'localTemplateId',
+  );
+  late final GeneratedColumn<String> localTemplateId = GeneratedColumn<String>(
+    'local_template_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _copyIdMeta = const VerificationMeta('copyId');
+  late final GeneratedColumn<String> copyId = GeneratedColumn<String>(
+    'copy_id',
+    aliasedName,
+    true,
+    type: DriftSqlType.string,
+    requiredDuringInsert: false,
+    $customConstraints: '',
+  );
+  static const VerificationMeta _archivedMutationsMeta = const VerificationMeta(
+    'archivedMutations',
+  );
+  late final GeneratedColumn<String> archivedMutations =
+      GeneratedColumn<String>(
+        'archived_mutations',
+        aliasedName,
+        false,
+        type: DriftSqlType.string,
+        requiredDuringInsert: true,
+        $customConstraints: 'NOT NULL',
+      );
+  @override
+  List<GeneratedColumn> get $columns => [
+    ownerId,
+    routineId,
+    localRevision,
+    decision,
+    generation,
+    cloudTemplateId,
+    localTemplateId,
+    copyId,
+    archivedMutations,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'routine_resolutions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RoutineResolution> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerIdMeta);
+    }
+    if (data.containsKey('routine_id')) {
+      context.handle(
+        _routineIdMeta,
+        routineId.isAcceptableOrUnknown(data['routine_id']!, _routineIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_routineIdMeta);
+    }
+    if (data.containsKey('local_revision')) {
+      context.handle(
+        _localRevisionMeta,
+        localRevision.isAcceptableOrUnknown(
+          data['local_revision']!,
+          _localRevisionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_localRevisionMeta);
+    }
+    if (data.containsKey('decision')) {
+      context.handle(
+        _decisionMeta,
+        decision.isAcceptableOrUnknown(data['decision']!, _decisionMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_decisionMeta);
+    }
+    if (data.containsKey('generation')) {
+      context.handle(
+        _generationMeta,
+        generation.isAcceptableOrUnknown(data['generation']!, _generationMeta),
+      );
+    }
+    if (data.containsKey('cloud_template_id')) {
+      context.handle(
+        _cloudTemplateIdMeta,
+        cloudTemplateId.isAcceptableOrUnknown(
+          data['cloud_template_id']!,
+          _cloudTemplateIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_cloudTemplateIdMeta);
+    }
+    if (data.containsKey('local_template_id')) {
+      context.handle(
+        _localTemplateIdMeta,
+        localTemplateId.isAcceptableOrUnknown(
+          data['local_template_id']!,
+          _localTemplateIdMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_localTemplateIdMeta);
+    }
+    if (data.containsKey('copy_id')) {
+      context.handle(
+        _copyIdMeta,
+        copyId.isAcceptableOrUnknown(data['copy_id']!, _copyIdMeta),
+      );
+    }
+    if (data.containsKey('archived_mutations')) {
+      context.handle(
+        _archivedMutationsMeta,
+        archivedMutations.isAcceptableOrUnknown(
+          data['archived_mutations']!,
+          _archivedMutationsMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_archivedMutationsMeta);
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {ownerId, routineId, localRevision};
+  @override
+  RoutineResolution map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RoutineResolution(
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
+      routineId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}routine_id'],
+      )!,
+      localRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}local_revision'],
+      )!,
+      decision: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}decision'],
+      )!,
+      generation: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}generation'],
+      ),
+      cloudTemplateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}cloud_template_id'],
+      )!,
+      localTemplateId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}local_template_id'],
+      )!,
+      copyId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}copy_id'],
+      ),
+      archivedMutations: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}archived_mutations'],
+      )!,
+    );
+  }
+
+  @override
+  RoutineResolutions createAlias(String alias) {
+    return RoutineResolutions(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'PRIMARY KEY(owner_id, routine_id, local_revision)',
+    'FOREIGN KEY(owner_id, routine_id)REFERENCES routines(owner_id, id)ON DELETE CASCADE',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class RoutineResolution extends DataClass
+    implements Insertable<RoutineResolution> {
+  final String ownerId;
+  final String routineId;
+  final int localRevision;
+  final String decision;
+  final String? generation;
+  final String cloudTemplateId;
+  final String localTemplateId;
+  final String? copyId;
+  final String archivedMutations;
+  const RoutineResolution({
+    required this.ownerId,
+    required this.routineId,
+    required this.localRevision,
+    required this.decision,
+    this.generation,
+    required this.cloudTemplateId,
+    required this.localTemplateId,
+    this.copyId,
+    required this.archivedMutations,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['owner_id'] = Variable<String>(ownerId);
+    map['routine_id'] = Variable<String>(routineId);
+    map['local_revision'] = Variable<int>(localRevision);
+    map['decision'] = Variable<String>(decision);
+    if (!nullToAbsent || generation != null) {
+      map['generation'] = Variable<String>(generation);
+    }
+    map['cloud_template_id'] = Variable<String>(cloudTemplateId);
+    map['local_template_id'] = Variable<String>(localTemplateId);
+    if (!nullToAbsent || copyId != null) {
+      map['copy_id'] = Variable<String>(copyId);
+    }
+    map['archived_mutations'] = Variable<String>(archivedMutations);
+    return map;
+  }
+
+  RoutineResolutionsCompanion toCompanion(bool nullToAbsent) {
+    return RoutineResolutionsCompanion(
+      ownerId: Value(ownerId),
+      routineId: Value(routineId),
+      localRevision: Value(localRevision),
+      decision: Value(decision),
+      generation: generation == null && nullToAbsent
+          ? const Value.absent()
+          : Value(generation),
+      cloudTemplateId: Value(cloudTemplateId),
+      localTemplateId: Value(localTemplateId),
+      copyId: copyId == null && nullToAbsent
+          ? const Value.absent()
+          : Value(copyId),
+      archivedMutations: Value(archivedMutations),
+    );
+  }
+
+  factory RoutineResolution.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RoutineResolution(
+      ownerId: serializer.fromJson<String>(json['owner_id']),
+      routineId: serializer.fromJson<String>(json['routine_id']),
+      localRevision: serializer.fromJson<int>(json['local_revision']),
+      decision: serializer.fromJson<String>(json['decision']),
+      generation: serializer.fromJson<String?>(json['generation']),
+      cloudTemplateId: serializer.fromJson<String>(json['cloud_template_id']),
+      localTemplateId: serializer.fromJson<String>(json['local_template_id']),
+      copyId: serializer.fromJson<String?>(json['copy_id']),
+      archivedMutations: serializer.fromJson<String>(
+        json['archived_mutations'],
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'owner_id': serializer.toJson<String>(ownerId),
+      'routine_id': serializer.toJson<String>(routineId),
+      'local_revision': serializer.toJson<int>(localRevision),
+      'decision': serializer.toJson<String>(decision),
+      'generation': serializer.toJson<String?>(generation),
+      'cloud_template_id': serializer.toJson<String>(cloudTemplateId),
+      'local_template_id': serializer.toJson<String>(localTemplateId),
+      'copy_id': serializer.toJson<String?>(copyId),
+      'archived_mutations': serializer.toJson<String>(archivedMutations),
+    };
+  }
+
+  RoutineResolution copyWith({
+    String? ownerId,
+    String? routineId,
+    int? localRevision,
+    String? decision,
+    Value<String?> generation = const Value.absent(),
+    String? cloudTemplateId,
+    String? localTemplateId,
+    Value<String?> copyId = const Value.absent(),
+    String? archivedMutations,
+  }) => RoutineResolution(
+    ownerId: ownerId ?? this.ownerId,
+    routineId: routineId ?? this.routineId,
+    localRevision: localRevision ?? this.localRevision,
+    decision: decision ?? this.decision,
+    generation: generation.present ? generation.value : this.generation,
+    cloudTemplateId: cloudTemplateId ?? this.cloudTemplateId,
+    localTemplateId: localTemplateId ?? this.localTemplateId,
+    copyId: copyId.present ? copyId.value : this.copyId,
+    archivedMutations: archivedMutations ?? this.archivedMutations,
+  );
+  RoutineResolution copyWithCompanion(RoutineResolutionsCompanion data) {
+    return RoutineResolution(
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      routineId: data.routineId.present ? data.routineId.value : this.routineId,
+      localRevision: data.localRevision.present
+          ? data.localRevision.value
+          : this.localRevision,
+      decision: data.decision.present ? data.decision.value : this.decision,
+      generation: data.generation.present
+          ? data.generation.value
+          : this.generation,
+      cloudTemplateId: data.cloudTemplateId.present
+          ? data.cloudTemplateId.value
+          : this.cloudTemplateId,
+      localTemplateId: data.localTemplateId.present
+          ? data.localTemplateId.value
+          : this.localTemplateId,
+      copyId: data.copyId.present ? data.copyId.value : this.copyId,
+      archivedMutations: data.archivedMutations.present
+          ? data.archivedMutations.value
+          : this.archivedMutations,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RoutineResolution(')
+          ..write('ownerId: $ownerId, ')
+          ..write('routineId: $routineId, ')
+          ..write('localRevision: $localRevision, ')
+          ..write('decision: $decision, ')
+          ..write('generation: $generation, ')
+          ..write('cloudTemplateId: $cloudTemplateId, ')
+          ..write('localTemplateId: $localTemplateId, ')
+          ..write('copyId: $copyId, ')
+          ..write('archivedMutations: $archivedMutations')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    ownerId,
+    routineId,
+    localRevision,
+    decision,
+    generation,
+    cloudTemplateId,
+    localTemplateId,
+    copyId,
+    archivedMutations,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RoutineResolution &&
+          other.ownerId == this.ownerId &&
+          other.routineId == this.routineId &&
+          other.localRevision == this.localRevision &&
+          other.decision == this.decision &&
+          other.generation == this.generation &&
+          other.cloudTemplateId == this.cloudTemplateId &&
+          other.localTemplateId == this.localTemplateId &&
+          other.copyId == this.copyId &&
+          other.archivedMutations == this.archivedMutations);
+}
+
+class RoutineResolutionsCompanion extends UpdateCompanion<RoutineResolution> {
+  final Value<String> ownerId;
+  final Value<String> routineId;
+  final Value<int> localRevision;
+  final Value<String> decision;
+  final Value<String?> generation;
+  final Value<String> cloudTemplateId;
+  final Value<String> localTemplateId;
+  final Value<String?> copyId;
+  final Value<String> archivedMutations;
+  final Value<int> rowid;
+  const RoutineResolutionsCompanion({
+    this.ownerId = const Value.absent(),
+    this.routineId = const Value.absent(),
+    this.localRevision = const Value.absent(),
+    this.decision = const Value.absent(),
+    this.generation = const Value.absent(),
+    this.cloudTemplateId = const Value.absent(),
+    this.localTemplateId = const Value.absent(),
+    this.copyId = const Value.absent(),
+    this.archivedMutations = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RoutineResolutionsCompanion.insert({
+    required String ownerId,
+    required String routineId,
+    required int localRevision,
+    required String decision,
+    this.generation = const Value.absent(),
+    required String cloudTemplateId,
+    required String localTemplateId,
+    this.copyId = const Value.absent(),
+    required String archivedMutations,
+    this.rowid = const Value.absent(),
+  }) : ownerId = Value(ownerId),
+       routineId = Value(routineId),
+       localRevision = Value(localRevision),
+       decision = Value(decision),
+       cloudTemplateId = Value(cloudTemplateId),
+       localTemplateId = Value(localTemplateId),
+       archivedMutations = Value(archivedMutations);
+  static Insertable<RoutineResolution> custom({
+    Expression<String>? ownerId,
+    Expression<String>? routineId,
+    Expression<int>? localRevision,
+    Expression<String>? decision,
+    Expression<String>? generation,
+    Expression<String>? cloudTemplateId,
+    Expression<String>? localTemplateId,
+    Expression<String>? copyId,
+    Expression<String>? archivedMutations,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (ownerId != null) 'owner_id': ownerId,
+      if (routineId != null) 'routine_id': routineId,
+      if (localRevision != null) 'local_revision': localRevision,
+      if (decision != null) 'decision': decision,
+      if (generation != null) 'generation': generation,
+      if (cloudTemplateId != null) 'cloud_template_id': cloudTemplateId,
+      if (localTemplateId != null) 'local_template_id': localTemplateId,
+      if (copyId != null) 'copy_id': copyId,
+      if (archivedMutations != null) 'archived_mutations': archivedMutations,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RoutineResolutionsCompanion copyWith({
+    Value<String>? ownerId,
+    Value<String>? routineId,
+    Value<int>? localRevision,
+    Value<String>? decision,
+    Value<String?>? generation,
+    Value<String>? cloudTemplateId,
+    Value<String>? localTemplateId,
+    Value<String?>? copyId,
+    Value<String>? archivedMutations,
+    Value<int>? rowid,
+  }) {
+    return RoutineResolutionsCompanion(
+      ownerId: ownerId ?? this.ownerId,
+      routineId: routineId ?? this.routineId,
+      localRevision: localRevision ?? this.localRevision,
+      decision: decision ?? this.decision,
+      generation: generation ?? this.generation,
+      cloudTemplateId: cloudTemplateId ?? this.cloudTemplateId,
+      localTemplateId: localTemplateId ?? this.localTemplateId,
+      copyId: copyId ?? this.copyId,
+      archivedMutations: archivedMutations ?? this.archivedMutations,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (routineId.present) {
+      map['routine_id'] = Variable<String>(routineId.value);
+    }
+    if (localRevision.present) {
+      map['local_revision'] = Variable<int>(localRevision.value);
+    }
+    if (decision.present) {
+      map['decision'] = Variable<String>(decision.value);
+    }
+    if (generation.present) {
+      map['generation'] = Variable<String>(generation.value);
+    }
+    if (cloudTemplateId.present) {
+      map['cloud_template_id'] = Variable<String>(cloudTemplateId.value);
+    }
+    if (localTemplateId.present) {
+      map['local_template_id'] = Variable<String>(localTemplateId.value);
+    }
+    if (copyId.present) {
+      map['copy_id'] = Variable<String>(copyId.value);
+    }
+    if (archivedMutations.present) {
+      map['archived_mutations'] = Variable<String>(archivedMutations.value);
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RoutineResolutionsCompanion(')
+          ..write('ownerId: $ownerId, ')
+          ..write('routineId: $routineId, ')
+          ..write('localRevision: $localRevision, ')
+          ..write('decision: $decision, ')
+          ..write('generation: $generation, ')
+          ..write('cloudTemplateId: $cloudTemplateId, ')
+          ..write('localTemplateId: $localTemplateId, ')
+          ..write('copyId: $copyId, ')
+          ..write('archivedMutations: $archivedMutations, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
 class EntryPreferences extends Table
     with TableInfo<EntryPreferences, EntryPreference> {
   @override
@@ -10534,6 +11133,7 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
   late final RoutineMutations routineMutations = RoutineMutations(this);
   late final RoutineCloudTemplates routineCloudTemplates =
       RoutineCloudTemplates(this);
+  late final RoutineResolutions routineResolutions = RoutineResolutions(this);
   late final EntryPreferences entryPreferences = EntryPreferences(this);
   late final WorkoutResolutions workoutResolutions = WorkoutResolutions(this);
   late final AccountTrainingPreferences accountTrainingPreferences =
@@ -10570,6 +11170,7 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
     routineSyncState,
     routineMutations,
     routineCloudTemplates,
+    routineResolutions,
     entryPreferences,
     workoutResolutions,
     accountTrainingPreferences,
@@ -10659,6 +11260,13 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
         limitUpdateKind: UpdateKind.delete,
       ),
       result: [TableUpdate('routine_cloud_templates', kind: UpdateKind.delete)],
+    ),
+    WritePropagation(
+      on: TableUpdateQuery.onTableName(
+        'routines',
+        limitUpdateKind: UpdateKind.delete,
+      ),
+      result: [TableUpdate('routine_resolutions', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -17926,6 +18534,311 @@ typedef $RoutineCloudTemplatesProcessedTableManager =
       RoutineCloudTemplate,
       PrefetchHooks Function()
     >;
+typedef $RoutineResolutionsCreateCompanionBuilder =
+    RoutineResolutionsCompanion Function({
+      required String ownerId,
+      required String routineId,
+      required int localRevision,
+      required String decision,
+      Value<String?> generation,
+      required String cloudTemplateId,
+      required String localTemplateId,
+      Value<String?> copyId,
+      required String archivedMutations,
+      Value<int> rowid,
+    });
+typedef $RoutineResolutionsUpdateCompanionBuilder =
+    RoutineResolutionsCompanion Function({
+      Value<String> ownerId,
+      Value<String> routineId,
+      Value<int> localRevision,
+      Value<String> decision,
+      Value<String?> generation,
+      Value<String> cloudTemplateId,
+      Value<String> localTemplateId,
+      Value<String?> copyId,
+      Value<String> archivedMutations,
+      Value<int> rowid,
+    });
+
+class $RoutineResolutionsFilterComposer
+    extends Composer<_$TrainingDatabase, RoutineResolutions> {
+  $RoutineResolutionsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get routineId => $composableBuilder(
+    column: $table.routineId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get localRevision => $composableBuilder(
+    column: $table.localRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get decision => $composableBuilder(
+    column: $table.decision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get generation => $composableBuilder(
+    column: $table.generation,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get cloudTemplateId => $composableBuilder(
+    column: $table.cloudTemplateId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get localTemplateId => $composableBuilder(
+    column: $table.localTemplateId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get copyId => $composableBuilder(
+    column: $table.copyId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get archivedMutations => $composableBuilder(
+    column: $table.archivedMutations,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $RoutineResolutionsOrderingComposer
+    extends Composer<_$TrainingDatabase, RoutineResolutions> {
+  $RoutineResolutionsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get routineId => $composableBuilder(
+    column: $table.routineId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get localRevision => $composableBuilder(
+    column: $table.localRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get decision => $composableBuilder(
+    column: $table.decision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get generation => $composableBuilder(
+    column: $table.generation,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get cloudTemplateId => $composableBuilder(
+    column: $table.cloudTemplateId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get localTemplateId => $composableBuilder(
+    column: $table.localTemplateId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get copyId => $composableBuilder(
+    column: $table.copyId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get archivedMutations => $composableBuilder(
+    column: $table.archivedMutations,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $RoutineResolutionsAnnotationComposer
+    extends Composer<_$TrainingDatabase, RoutineResolutions> {
+  $RoutineResolutionsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get routineId =>
+      $composableBuilder(column: $table.routineId, builder: (column) => column);
+
+  GeneratedColumn<int> get localRevision => $composableBuilder(
+    column: $table.localRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get decision =>
+      $composableBuilder(column: $table.decision, builder: (column) => column);
+
+  GeneratedColumn<String> get generation => $composableBuilder(
+    column: $table.generation,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get cloudTemplateId => $composableBuilder(
+    column: $table.cloudTemplateId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get localTemplateId => $composableBuilder(
+    column: $table.localTemplateId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get copyId =>
+      $composableBuilder(column: $table.copyId, builder: (column) => column);
+
+  GeneratedColumn<String> get archivedMutations => $composableBuilder(
+    column: $table.archivedMutations,
+    builder: (column) => column,
+  );
+}
+
+class $RoutineResolutionsTableManager
+    extends
+        RootTableManager<
+          _$TrainingDatabase,
+          RoutineResolutions,
+          RoutineResolution,
+          $RoutineResolutionsFilterComposer,
+          $RoutineResolutionsOrderingComposer,
+          $RoutineResolutionsAnnotationComposer,
+          $RoutineResolutionsCreateCompanionBuilder,
+          $RoutineResolutionsUpdateCompanionBuilder,
+          (
+            RoutineResolution,
+            BaseReferences<
+              _$TrainingDatabase,
+              RoutineResolutions,
+              RoutineResolution
+            >,
+          ),
+          RoutineResolution,
+          PrefetchHooks Function()
+        > {
+  $RoutineResolutionsTableManager(
+    _$TrainingDatabase db,
+    RoutineResolutions table,
+  ) : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $RoutineResolutionsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $RoutineResolutionsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $RoutineResolutionsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> ownerId = const Value.absent(),
+                Value<String> routineId = const Value.absent(),
+                Value<int> localRevision = const Value.absent(),
+                Value<String> decision = const Value.absent(),
+                Value<String?> generation = const Value.absent(),
+                Value<String> cloudTemplateId = const Value.absent(),
+                Value<String> localTemplateId = const Value.absent(),
+                Value<String?> copyId = const Value.absent(),
+                Value<String> archivedMutations = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RoutineResolutionsCompanion(
+                ownerId: ownerId,
+                routineId: routineId,
+                localRevision: localRevision,
+                decision: decision,
+                generation: generation,
+                cloudTemplateId: cloudTemplateId,
+                localTemplateId: localTemplateId,
+                copyId: copyId,
+                archivedMutations: archivedMutations,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String ownerId,
+                required String routineId,
+                required int localRevision,
+                required String decision,
+                Value<String?> generation = const Value.absent(),
+                required String cloudTemplateId,
+                required String localTemplateId,
+                Value<String?> copyId = const Value.absent(),
+                required String archivedMutations,
+                Value<int> rowid = const Value.absent(),
+              }) => RoutineResolutionsCompanion.insert(
+                ownerId: ownerId,
+                routineId: routineId,
+                localRevision: localRevision,
+                decision: decision,
+                generation: generation,
+                cloudTemplateId: cloudTemplateId,
+                localTemplateId: localTemplateId,
+                copyId: copyId,
+                archivedMutations: archivedMutations,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<RoutineResolutions, RoutineResolution>(table),
+                  BaseReferences<
+                    _$TrainingDatabase,
+                    RoutineResolutions,
+                    RoutineResolution
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $RoutineResolutionsProcessedTableManager =
+    ProcessedTableManager<
+      _$TrainingDatabase,
+      RoutineResolutions,
+      RoutineResolution,
+      $RoutineResolutionsFilterComposer,
+      $RoutineResolutionsOrderingComposer,
+      $RoutineResolutionsAnnotationComposer,
+      $RoutineResolutionsCreateCompanionBuilder,
+      $RoutineResolutionsUpdateCompanionBuilder,
+      (
+        RoutineResolution,
+        BaseReferences<
+          _$TrainingDatabase,
+          RoutineResolutions,
+          RoutineResolution
+        >,
+      ),
+      RoutineResolution,
+      PrefetchHooks Function()
+    >;
 typedef $EntryPreferencesCreateCompanionBuilder =
     EntryPreferencesCompanion Function({
       required String ownerId,
@@ -19026,6 +19939,8 @@ class $TrainingDatabaseManager {
       $RoutineMutationsTableManager(_db, _db.routineMutations);
   $RoutineCloudTemplatesTableManager get routineCloudTemplates =>
       $RoutineCloudTemplatesTableManager(_db, _db.routineCloudTemplates);
+  $RoutineResolutionsTableManager get routineResolutions =>
+      $RoutineResolutionsTableManager(_db, _db.routineResolutions);
   $EntryPreferencesTableManager get entryPreferences =>
       $EntryPreferencesTableManager(_db, _db.entryPreferences);
   $WorkoutResolutionsTableManager get workoutResolutions =>

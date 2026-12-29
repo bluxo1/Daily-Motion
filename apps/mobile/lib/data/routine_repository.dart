@@ -14,9 +14,10 @@ const _routineProjection =
 /// Routine revisions are local CAS tokens, not sync revisions or receipts.
 extension LocalRoutines on WorkoutRepository {
   SavedRoutine _decodeRoutine(QueryRow row) {
+    final templateRevision = row.readNullable<int>('template_revision');
     require(
-      row.readNullable<int>('template_revision') ==
-              row.read<int>('local_revision') &&
+      templateRevision != null &&
+          templateRevision <= row.read<int>('local_revision') &&
           row.readNullable<String>('prescription') != null,
       'The saved routine could not be read safely. Its data has been retained.',
     );
@@ -81,33 +82,38 @@ extension LocalRoutines on WorkoutRepository {
         (current?.localRevision ?? 0) == expectedRevision,
         'This routine changed in another editor. Reload before saving; your draft is retained.',
       );
-      if (current == null) {
-        await db.customStatement(
-          'INSERT INTO routines(id,owner_id,local_revision) VALUES(?,?,0)',
-          [id, ownerId],
-        );
-      }
-      final revision = expectedRevision + 1;
-      final template = newId();
-      require(
-        _isRoutineUuid(template),
-        'Use a stable lowercase template UUID.',
-      );
-      await db.customStatement(
-        'INSERT INTO workout_templates(id,owner_id,routine_id,local_revision,prescription) VALUES(?,?,?,?,?)',
-        [template, ownerId, id, revision, encoded],
-      );
-      await db.customStatement(
-        'UPDATE routines SET current_template_id=?,local_revision=? WHERE owner_id=? AND id=?',
-        [template, revision, ownerId, id],
-      );
-      await db.journalRoutineTemplate(ownerId, id, template);
+      await _writeRoutineTemplate(id, current, encoded);
       changed = true;
       return (await _routine(id))!;
     });
     watch.stop();
     if (changed) _signalCommit(watch.elapsed);
     return saved;
+  }
+
+  Future<void> _writeRoutineTemplate(
+    String id,
+    SavedRoutine? current,
+    String prescription,
+  ) async {
+    if (current == null) {
+      await db.customStatement(
+        'INSERT INTO routines(id,owner_id,local_revision) VALUES(?,?,0)',
+        [id, ownerId],
+      );
+    }
+    final revision = (current?.localRevision ?? 0) + 1;
+    final template = newId();
+    require(_isRoutineUuid(template), 'Use a stable lowercase template UUID.');
+    await db.customStatement(
+      'INSERT INTO workout_templates(id,owner_id,routine_id,local_revision,prescription) VALUES(?,?,?,?,?)',
+      [template, ownerId, id, revision, prescription],
+    );
+    await db.customStatement(
+      'UPDATE routines SET current_template_id=?,local_revision=? WHERE owner_id=? AND id=?',
+      [template, revision, ownerId, id],
+    );
+    await db.journalRoutineTemplate(ownerId, id, template);
   }
 
   /// Caller retains the same attempt UUID until its result is known. The

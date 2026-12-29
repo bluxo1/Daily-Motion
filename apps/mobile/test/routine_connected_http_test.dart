@@ -665,6 +665,52 @@ void main() {
       (await cloudRoutine(a, first.id))['current_template_id'],
       accepted.templateId,
     );
+
+    final review = (await b.repo.routineConflictReview(first.id))!;
+    await b.repo.resolveRoutineConflict(
+      review,
+      RoutineResolutionChoice.keepLocal,
+    );
+    final latest = await a.repo.saveRoutine(
+      id: first.id,
+      expectedRevision: accepted.localRevision,
+      plan: routinePlan(name: 'Device A advanced again'),
+    );
+    await a.synchronize();
+    await b.sync.synchronize(force: true);
+    expect(b.sync.status.phase, SyncPhase.attention);
+    final retry = (await b.repo.routineConflictReview(first.id))!;
+    expect(retry.local.plan.json, pending.plan.json);
+    expect(retry.cloudTemplateId, latest.templateId);
+
+    final copy = (await b.repo.resolveRoutineConflict(
+      retry,
+      RoutineResolutionChoice.saveBoth,
+    ))!;
+    final frozen = await b.repo.prepareRoutineHead(copy);
+    await b.reopen();
+    expect(await b.repo.prepareRoutineHead(copy), frozen);
+    b.transport.loseResponse = true;
+    await b.sync.synchronize(force: true);
+    b.sync.foreground(false);
+    expect(b.sync.status.phase, SyncPhase.pending);
+    final batch = b.transport.requests.single;
+    final originalResult = b.transport.lostResponse!.results.single as Json;
+    await b.reopen();
+    await b.synchronize();
+    final duplicate = await b.transport.pushRoutines(batch);
+    expect(duplicate.results.single, {
+      ...originalResult,
+      'status': 'duplicate',
+    });
+    await a.synchronize();
+    expect((await a.repo.routine(first.id))!.templateId, latest.templateId);
+    expect((await a.repo.routine(copy))!.plan.json, pending.plan.json);
+    expect(
+      (await a.repo.routines()).map((r) => r.id),
+      unorderedEquals([first.id, copy]),
+    );
+    expect((await a.repo.workout(workout))!['status'], 'completed');
   }, skip: !enabled);
 
   test('routine response loss and restart preserve frozen requests and newer server shadow', () async {

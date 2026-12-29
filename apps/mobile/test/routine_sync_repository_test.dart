@@ -8,6 +8,7 @@ import 'package:daily_motion/domain/workout.dart';
 import 'package:daily_motion/domain/routine.dart';
 import 'package:daily_motion/sync/contract_validation.dart';
 import 'package:daily_motion/sync/transport_contract.dart';
+import 'package:drift/drift.dart' show Variable;
 import 'package:flutter_test/flutter_test.dart';
 
 import 'repository_test.dart' show owner, fixture;
@@ -190,6 +191,185 @@ void main() {
 
   Matcher violation(String code) =>
       throwsA(isA<ContractViolation>().having((e) => e.code, 'code', code));
+
+  for (final choice in RoutineResolutionChoice.values) {
+    test(
+      'routine resolution persists and retries atomically: ${choice.name}',
+      () async {
+        final first = await saved();
+        await acknowledge(first);
+        final base = (await repo.routine(routineId))!;
+        final local = await repo.saveRoutine(
+          id: routineId,
+          expectedRevision: base.localRevision,
+          plan: routinePlan(name: 'Local branch'),
+        );
+        final raw = (await repo.prepareRoutineHead(routineId))!;
+        final pending = jsonDecode(raw) as Json;
+        final remote = operation(base: 1, predecessor: base.templateId);
+        remote['payload']['prescription'] = routinePlan(name: 'Remote branch')
+            .json;
+        await pull(
+          page([
+            {'position': 1, 'revision': 1, 'operation': first},
+            {'position': 2, 'revision': 2, 'operation': remote},
+          ]),
+        );
+        await repo.installRoutineAcknowledgements(
+          PushResponse3Dto.fromJson({
+            ...context,
+            'results': [
+              {
+                'mutation_id': pending['mutation_id'],
+                'aggregate_id': routineId,
+                'status': 'conflict',
+                'expected_revision': 1,
+                'current_revision': 2,
+                'error': {'code': 'revision_conflict', 'retryable': false},
+              },
+            ],
+          }),
+          [pending['mutation_id'] as String],
+        );
+        final stale = (await repo.routineConflictReview(routineId))!;
+        final latest = await repo.saveRoutine(
+          id: routineId,
+          expectedRevision: local.localRevision,
+          plan: routinePlan(name: 'Last local edit'),
+        );
+        await expectLater(
+          repo.resolveRoutineConflict(stale, choice),
+          throwsA(isA<WorkoutValidation>()),
+        );
+        // Open an existing schema-15 file with both queued edits still present.
+        await db.customStatement('DROP TABLE routine_resolutions');
+        await db.customStatement('PRAGMA user_version=15');
+        await reopen();
+        final review = (await repo.routineConflictReview(routineId))!;
+        expect(review.local.plan.json, latest.plan.json);
+        expect(review.cloudPlan!.name, 'Remote branch');
+        expect(await repo.routinePendingCount(), 2);
+
+        final other = WorkoutRepository(db, repo.newId());
+        await expectLater(
+          other.resolveRoutineConflict(review, choice),
+          throwsA(isA<WorkoutValidation>()),
+        );
+        other.dispose();
+        if (choice == RoutineResolutionChoice.saveBoth) {
+          final before = await durableState();
+          await db.customStatement(
+            "CREATE TRIGGER stop_copy BEFORE INSERT ON routines BEGIN SELECT RAISE(ABORT, 'test rollback'); END",
+          );
+          await expectLater(
+            repo.resolveRoutineConflict(review, choice),
+            throwsA(anything),
+          );
+          expect(await durableState(), before);
+          await db.customStatement('DROP TRIGGER stop_copy');
+        }
+        final copies = await Future.wait([
+          repo.resolveRoutineConflict(review, choice),
+          repo.resolveRoutineConflict(review, choice),
+        ]);
+        expect(copies.last, copies.first);
+        await reopen();
+        expect(await repo.resolveRoutineConflict(review, choice), copies.first);
+        expect(await repo.routineConflictReview(routineId), isNull);
+        final archive = await db
+            .customSelect('SELECT * FROM routine_resolutions')
+            .getSingle();
+        final archived =
+            jsonDecode(archive.read<String>('archived_mutations')) as List;
+        expect(archived, hasLength(2));
+        expect(archived.first['frozen_body'], raw);
+        expect(archived.last['template_id'], latest.templateId);
+        final original = (await repo.routine(routineId))!;
+        expect(original.localRevision, greaterThan(latest.localRevision));
+        if (choice == RoutineResolutionChoice.keepLocal) {
+          expect(original.plan.json, latest.plan.json);
+          expect(original.templateId, isNot(latest.templateId));
+          final frozen =
+              jsonDecode((await repo.prepareRoutineHead(routineId))!) as Json;
+          expect(frozen['expected_revision'], 2);
+          expect(
+            frozen['payload']['predecessor_template_id'],
+            review.cloudTemplateId,
+          );
+          await acknowledge(frozen);
+        } else {
+          expect(original.templateId, review.cloudTemplateId);
+          expect(original.plan.json, review.cloudPlan!.json);
+        }
+        if (choice == RoutineResolutionChoice.saveBoth) {
+          final copy = copies.first!;
+          final frozen =
+              jsonDecode((await repo.prepareRoutineHead(copy))!) as Json;
+          expect(frozen['command'], 'create_routine');
+          expect(frozen['payload']['prescription'], latest.plan.json);
+          await acknowledge(frozen);
+          expect(await repo.routines(), hasLength(2));
+        } else {
+          expect(await repo.routines(), hasLength(1));
+        }
+        expect(await repo.routinePendingCount(), 0);
+        final retained = await db
+            .customSelect(
+              'SELECT prescription FROM workout_templates WHERE id=?',
+              variables: [Variable(latest.templateId)],
+            )
+            .getSingle();
+        expect(
+          jsonDecode(retained.read<String>('prescription')),
+          latest.plan.json,
+        );
+      },
+    );
+  }
+
+  test(
+    'selecting an older published template keeps editor revisions monotonic',
+    () async {
+      final first = await saved();
+      await acknowledge(first);
+      final base = (await repo.routine(routineId))!;
+      final edited = await repo.saveRoutine(
+        id: routineId,
+        expectedRevision: base.localRevision,
+        plan: routinePlan(name: 'Before restore'),
+      );
+      await acknowledge(
+        jsonDecode((await repo.prepareRoutineHead(routineId))!) as Json,
+      );
+      final generation = repo.newId();
+      await stage([
+        snapshot(routines: [root(first)]),
+      ], generation: generation);
+      await activate(generation: generation);
+      final review = (await repo.routineConflictReview(routineId))!;
+      await repo.resolveRoutineConflict(
+        review,
+        RoutineResolutionChoice.keepRemote,
+      );
+      final restored = (await repo.routine(routineId))!;
+      expect(restored.templateId, base.templateId);
+      expect(restored.localRevision, greaterThan(edited.localRevision));
+      await expectLater(
+        repo.saveRoutine(
+          id: routineId,
+          expectedRevision: edited.localRevision,
+          plan: edited.plan,
+        ),
+        throwsA(isA<WorkoutValidation>()),
+      );
+      final savedAgain = await repo.saveRoutine(
+        id: routineId,
+        expectedRevision: restored.localRevision,
+        plan: edited.plan,
+      );
+      expect(savedAgain.localRevision, restored.localRevision + 1);
+    },
+  );
 
   Iterable<List<String>> interleavings(List<String> actions) sync* {
     if (actions.isEmpty) {

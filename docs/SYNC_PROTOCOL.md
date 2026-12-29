@@ -176,7 +176,35 @@ outbox in the same transaction that clears the original conflict. Drafts stay
 in the archive because the copy has new set identities. Stale requests leave
 the local branch available for another review.
 
-Routine conflicts do not rewrite already started sessions. Historical corrections are explicit commands, not background repairs of the user's performance.
+### Routine conflict resolution
+
+Review shows the working plan and the last downloaded cloud plan, including
+exercise order, set targets and ordered superset membership. Resolve later
+leaves both branches and the outbox in place. If a cloud plan is unavailable,
+review remains available and the choices wait for a downloaded plan.
+
+Keep local publishes the complete reviewed local plan as a fresh immutable
+template on the existing routine. The new publication uses the reviewed cloud
+revision and predecessor. A competing publication creates another conflict.
+Keep remote selects the downloaded cloud template on this device. Save both
+also selects that template and creates a new routine with the local plan and
+fresh routine and template IDs. Any newer cloud publications continue to arrive
+through normal pull. Exercise and set IDs are scoped to the prescription and
+remain intact with the group's membership and order.
+
+The choice is confirmed locally against the current editor revision, cloud
+template and sync generation. SQLite commits the outcome, any new journal entry
+and the archive of superseded mutations together. This retains the original
+frozen bytes and immutable templates, and an exact local retry reuses the same
+outcome. New writes are pending until the existing push/receipt path accepts
+them. The owner can use the resulting plans offline, and new device downloads
+see the resolution after ordinary sync. The wire contracts and PostgreSQL
+schema stay the same. SQLite 16 adds a private resolution archive. Older
+builds require an upgrade to open that local database because editor revision
+can now advance when a previous template is selected.
+
+Existing workouts keep their self-contained snapshots. Historical corrections
+remain explicit commands.
 
 ## Bootstrap and cursor expiry
 
