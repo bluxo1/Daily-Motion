@@ -18,8 +18,13 @@ final measurementWorkoutEditingProvider = Provider<bool>(
       ref.watch(syncCoordinatorProvider)?.measuredWorkoutConnection != null,
 );
 
+final supersetEditingProvider = Provider<bool>(
+  (ref) => ref.watch(syncCoordinatorProvider)?.supersetConnection != null,
+);
+
 final structuralWorkoutEditingProvider = Provider<bool>(
   (ref) =>
       ref.watch(measurementWorkoutEditingProvider) ||
+      ref.watch(supersetEditingProvider) ||
       ref.watch(syncCoordinatorProvider)?.structuralWorkoutConnection != null,
 );

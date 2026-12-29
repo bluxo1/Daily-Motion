@@ -75,14 +75,14 @@ def _find(db: Session, owner: UUID, workout: UUID) -> WorkoutNote | None:
 
 def read_note(owner: UUID, workout: UUID) -> dict[str, Any]:
     with next_transaction(owner) as db:
-        state = owner_guard(db, owner, 6)
+        state = owner_guard(db, owner, 7)
         return _snapshot(owner, workout, state.generation, _find(db, owner, workout))
 
 
 def write_note(owner: UUID, workout: UUID, command: PrivateNoteCommand) -> dict[str, Any]:
     digest = hashlib.sha256(canonical_json(command.model_dump(mode="json")).encode()).hexdigest()
     with next_transaction(owner) as db:
-        state = owner_guard(db, owner, 6)
+        state = owner_guard(db, owner, 7)
         note = _find(db, owner, workout)
         snapshot = _snapshot(owner, workout, state.generation, note)
         if state.generation != command.expected_generation:

@@ -29,7 +29,6 @@ from daily_motion.measurement_contracts import (
     MeasuredWorkoutOperation,
     RecordMeasurement,
     SubstituteMeasuredExercise,
-    SyncOperation6,
 )
 from daily_motion.models import (
     AccountRetirement,
@@ -46,6 +45,14 @@ from daily_motion.models import (
     WorkoutSet,
 )
 from daily_motion.routine_contracts import RoutineOperation
+from daily_motion.superset_contracts import (
+    CreateGroupedSession,
+    RoutineOperation7,
+    SetSupersets,
+    SupersetWorkoutOperation,
+    SyncOperation7,
+    validate_members,
+)
 from daily_motion.workout_editing_contracts import (
     AddExercise,
     AddSet,
@@ -84,7 +91,7 @@ def owner_guard(db: Session, owner: UUID, contract: int = 1) -> OwnerState:
 
 
 def require_sync_contract(state: OwnerState, contract: int) -> None:
-    if contract not in (1, 3, 5, 6) or contract < state.minimum_sync_contract:
+    if contract not in (1, 3, 5, 6, 7) or contract < state.minimum_sync_contract:
         raise HTTPException(426, detail={"code": "upgrade_required"})
 
 
@@ -479,18 +486,66 @@ def _apply_workout_edit(
         raise DomainError("exercise_capacity")
     require_unused_ids(db, owner, [new.session_exercise_id, *(item.set_id for item in new.sets)])
     _insert_exercise(db, owner, workout.id, ordinal, new, substitution)
+    if substitution is not None and workout.supersets:
+        old_id = str(substitution.exercise_id)
+        replacement = str(new.session_exercise_id)
+        workout.supersets = [
+            {
+                **group,
+                "exercise_ids": [
+                    replacement if member == old_id else member for member in group["exercise_ids"]
+                ],
+            }
+            for group in workout.supersets
+        ]
     return workout
 
 
-def accept(owner: UUID, op: SyncOperation6, contract: int = 1) -> dict[str, Any]:
-    if isinstance(op, RoutineOperation) and contract not in (3, 5, 6):
+def _apply_supersets(
+    db: Session, owner: UUID, op: SupersetWorkoutOperation, workout: Workout | None
+) -> Workout:
+    if op.command == "create_grouped_session":
+        plan = CreateGroupedSession.model_validate(op.payload)
+        if workout is not None:
+            raise DomainError("already_exists")
+        workout = insert_workout(db, owner, op.aggregate_id, plan, op.occurred_at)
+        workout.supersets = [group.model_dump(mode="json") for group in plan.supersets]
+        return workout
+    if workout is None:
+        raise DomainError("not_found")
+    if workout.status != "active":
+        raise DomainError("invalid_transition")
+    groups = SetSupersets.model_validate(op.payload).supersets
+    if not groups and not workout.supersets:
+        raise DomainError("no_superset_change")
+    exercise_ids = set(
+        db.scalars(
+            select(Exercise.id).where(Exercise.owner_id == owner, Exercise.session_id == workout.id)
+        )
+    )
+    try:
+        validate_members(groups, exercise_ids)
+    except ValueError as exc:
+        raise DomainError("invalid_superset_members") from exc
+    workout.supersets = [group.model_dump(mode="json") for group in groups] or None
+    workout.revision += 1
+    return workout
+
+
+def accept(owner: UUID, op: SyncOperation7, contract: int = 1) -> dict[str, Any]:
+    if isinstance(op, RoutineOperation) and contract not in (3, 5, 6, 7):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     if isinstance(op, EditWorkoutOperation) and (
-        contract not in (5, 6) or settings().environment not in {"development", "test"}
+        contract not in (5, 6, 7) or settings().environment not in {"development", "test"}
     ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     if isinstance(op, MeasuredWorkoutOperation) and (
-        contract != 6 or settings().environment not in {"development", "test"}
+        contract not in (6, 7) or settings().environment not in {"development", "test"}
+    ):
+        raise HTTPException(426, detail={"code": "upgrade_required"})
+    superset_command = isinstance(op, (SupersetWorkoutOperation, RoutineOperation7))
+    if superset_command and (
+        contract != 7 or settings().environment not in {"development", "test"}
     ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     body = op.model_dump(mode="json")
@@ -546,11 +601,14 @@ def accept(owner: UUID, op: SyncOperation6, contract: int = 1) -> dict[str, Any]
                         else:
                             workout = _apply_workout_edit(db, owner, op, workout)
                         retired = []
-                        state.minimum_sync_contract = 6
+                        state.minimum_sync_contract = max(state.minimum_sync_contract, 6)
                     elif isinstance(op, EditWorkoutOperation):
                         workout = _apply_workout_edit(db, owner, op, workout)
                         retired = []
                         state.minimum_sync_contract = max(state.minimum_sync_contract, 5)
+                    elif isinstance(op, SupersetWorkoutOperation):
+                        workout = _apply_supersets(db, owner, op, workout)
+                        retired = []
                     else:
                         workout, retired = apply_domain_change(db, owner, op, state, workout)
                     if published_as_snapshot or raises_measured_floor:
@@ -562,13 +620,22 @@ def accept(owner: UUID, op: SyncOperation6, contract: int = 1) -> dict[str, Any]
                             if error.status_code != 413 or not isinstance(detail, dict):
                                 raise
                             raise DomainError(detail["code"]) from error
-                    elif state.minimum_sync_contract >= 5 and not retired:
+                    elif state.minimum_sync_contract >= 5 and not retired and not superset_command:
                         db.flush()
                         if (
                             len(canonical_json(projection(db, owner, workout)).encode()) + 96
                             > PAGE_LIMIT
                         ):
                             raise DomainError("snapshot_root_capacity")
+                if superset_command:
+                    state.minimum_sync_contract = 7
+                    db.flush()
+                    try:
+                        snapshot_contents(db, owner, contract=7)
+                    except HTTPException as error:
+                        if error.status_code != 413 or not isinstance(error.detail, dict):
+                            raise
+                        raise DomainError(error.detail["code"]) from error
                 accepted_revision = workout.revision
                 accepted_at = datetime.now(UTC)
                 state.position += 1
@@ -615,7 +682,7 @@ def accept(owner: UUID, op: SyncOperation6, contract: int = 1) -> dict[str, Any]
 
 
 def _remember(
-    db: Session, owner: UUID, op: SyncOperation6, digest: str, result: dict[str, Any]
+    db: Session, owner: UUID, op: SyncOperation7, digest: str, result: dict[str, Any]
 ) -> dict[str, Any]:
     db.add(
         Receipt(owner_id=owner, mutation_id=op.mutation_id, digest=digest, acknowledgement=result)
@@ -623,7 +690,7 @@ def _remember(
     return result
 
 
-def _rejected(op: SyncOperation6, code: str) -> dict[str, Any]:
+def _rejected(op: SyncOperation7, code: str) -> dict[str, Any]:
     return {
         "mutation_id": str(op.mutation_id),
         "aggregate_id": str(op.aggregate_id),
@@ -700,6 +767,7 @@ def projection(db: Session, owner: UUID, workout: Workout) -> dict[str, Any]:
         "started_at": workout.started_at,
         "ended_at": workout.ended_at,
         "exercises": exercises,
+        **({"supersets": workout.supersets} if workout.supersets else {}),
     }
 
 
@@ -708,7 +776,7 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
     page: dict[str, Any] = {
         "roots": [],
         "retired_ids": [],
-        **({"routines": []} if contract in (3, 5, 6) else {}),
+        **({"routines": []} if contract >= 3 else {}),
     }
     total = 0
     for workout in db.scalars(
@@ -726,10 +794,10 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
             page = {
                 "roots": [],
                 "retired_ids": [],
-                **({"routines": []} if contract in (3, 5, 6) else {}),
+                **({"routines": []} if contract >= 3 else {}),
             }
         page["roots"].append(root)
-    if contract in (3, 5, 6):
+    if contract >= 3:
         from daily_motion.routines import routine_projections
 
         for routine in db.scalars(
@@ -760,7 +828,7 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
             page = {
                 "roots": [],
                 "retired_ids": [],
-                **({"routines": []} if contract in (3, 5, 6) else {}),
+                **({"routines": []} if contract >= 3 else {}),
             }
         page["retired_ids"].append(str(retired.id))
     pages.append(page)
@@ -855,7 +923,7 @@ def snapshot_page(owner: UUID, token: str, page: int, contract: int = 1) -> dict
 
 def disable_account(owner: UUID) -> None:
     """Internal lifecycle primitive; public reauthentication/erasure jobs are Phase 1."""
-    contract = 6
+    contract = 7
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract)
         state.status = "deleting"
@@ -870,7 +938,7 @@ def validate_snapshot(owner: UUID, token: str, contract: int = 1) -> dict[str, A
 
 
 def prune_feed(owner: UUID, before: datetime) -> None:
-    contract = 6
+    contract = 7
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract)
         expired = db.scalars(

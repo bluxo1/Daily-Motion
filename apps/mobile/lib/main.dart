@@ -70,6 +70,8 @@ Future<void> main() async {
           configuration.api,
           token,
           allowLoopbackHttp: configuration.development,
+          supersetSyncEnabled:
+              !kReleaseMode && const bool.fromEnvironment('DM_SUPERSET_SYNC'),
           measuredWorkoutSyncEnabled:
               !kReleaseMode &&
               const bool.fromEnvironment('DM_MEASURED_WORKOUT_SYNC'),
@@ -130,6 +132,9 @@ Future<void> main() async {
               Uri.parse(apiUrl),
               () async => token.isEmpty ? null : token,
               allowLoopbackHttp: !kReleaseMode,
+              supersetSyncEnabled:
+                  !kReleaseMode &&
+                  const bool.fromEnvironment('DM_SUPERSET_SYNC'),
               measuredWorkoutSyncEnabled:
                   !kReleaseMode &&
                   const bool.fromEnvironment('DM_MEASURED_WORKOUT_SYNC'),

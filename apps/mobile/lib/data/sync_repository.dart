@@ -4,7 +4,9 @@ String _syncSchema(String schema, int contract) =>
     contract == 1 ? schema : '$schema$contract';
 
 String _workoutOperationSchema(Json operation) =>
-    isMeasurementCommand(operation['command'])
+    isSupersetCommand(operation['command'])
+    ? 'SupersetWorkoutOperation'
+    : isMeasurementCommand(operation['command'])
     ? 'MeasuredWorkoutOperation'
     : isWorkoutEditCommand(operation['command'])
     ? 'EditWorkoutOperation'
@@ -154,7 +156,7 @@ extension SynchronizationRepository on WorkoutRepository {
   });
 
   void _ownerContext(Json response, {int contract = 1}) {
-    if (![1, 3, 5, 6].contains(contract) ||
+    if (![1, 3, 5, 6, 7].contains(contract) ||
         response['schema_version'] != contract) {
       throw const ContractViolation('upgrade_required');
     }
@@ -182,6 +184,11 @@ extension SynchronizationRepository on WorkoutRepository {
     PushResponse6Dto response,
     List<String> sent,
   ) => _installAcknowledgements(response.json, sent, 6);
+
+  Future<void> installSupersetAcknowledgements(
+    PushResponse7Dto response,
+    List<String> sent,
+  ) => _installAcknowledgements(response.json, sent, 7);
 
   Future<void> _installAcknowledgements(
     Json response,
@@ -408,6 +415,11 @@ extension SynchronizationRepository on WorkoutRepository {
     required String? requestedCursor,
   }) => _installPull(page.json, requestedCursor, 6);
 
+  Future<void> installSupersetPull(
+    PullResponse7Dto page, {
+    required String? requestedCursor,
+  }) => _installPull(page.json, requestedCursor, 7);
+
   Future<void> _installPull(Json page, String? requestedCursor, int contract) =>
       db.transaction(() async {
         await _guard();
@@ -505,7 +517,7 @@ extension SynchronizationRepository on WorkoutRepository {
                       external: own == null,
                       routineAware: contract != 1,
                       structural: contract >= 5,
-                      measurement: contract == 6,
+                      measurement: contract >= 6,
                     );
                   }
                 }
@@ -536,12 +548,24 @@ extension SynchronizationRepository on WorkoutRepository {
     bool structural = false,
     bool measurement = false,
   }) async {
-    final schema = measurement
+    final schema = projection.containsKey('supersets')
+        ? 'RootProjection7'
+        : measurement
         ? 'RootProjection6'
         : structural
         ? 'RootProjection5'
         : 'RootProjection';
     validateTransport(schema, projection);
+    if (projection['supersets'] != null) {
+      try {
+        validateSupersets(
+          projection['supersets'],
+          (projection['exercises'] as List).cast<Json>(),
+        );
+      } on WorkoutValidation {
+        throw const ContractViolation('invalid_remote_state');
+      }
+    }
     projection = contractDefaults(
       projection,
       transportSchemas[schema] as Json,
@@ -802,7 +826,7 @@ extension SynchronizationRepository on WorkoutRepository {
         .getSingleOrNull();
     if (row == null) return null;
     final raw = jsonDecode(row.read<String>('manifest')) as Json;
-    if (![1, 3, 5, 6].contains(raw['schema_version'])) {
+    if (![1, 3, 5, 6, 7].contains(raw['schema_version'])) {
       throw const ContractViolation('upgrade_required');
     }
     if (raw['schema_version'] != contract) {
@@ -953,6 +977,25 @@ extension SynchronizationRepository on WorkoutRepository {
     }
   });
 
+  Future<Json?> stagedSupersetBootstrap() => _stagedManifest(7);
+
+  Future<void> stageSupersetBootstrap(BootstrapManifest7Dto manifest) =>
+      _stageBootstrap(manifest.json, 7);
+
+  Future<void> stageSupersetPage(int index, SnapshotPage7Dto page) =>
+      _stageBootstrapPage(index, page.json, 7);
+
+  Future<void> activateSupersetBootstrap(
+    MeResponse7Dto current, {
+    String? resolutionBody,
+    Json? result,
+  }) => db.transaction(() async {
+    await _activateBootstrap(current.json, 7);
+    if (resolutionBody != null) {
+      await acknowledgeWorkoutResolution(resolutionBody, result!);
+    }
+  });
+
   Future<void> _activateBootstrap(
     Json rawCurrent,
     int contract,
@@ -1090,7 +1133,7 @@ extension SynchronizationRepository on WorkoutRepository {
         routineAware: contract != 1,
         refreshEqualRevision: pendingCopies.contains(root['aggregate_id']),
         structural: contract >= 5,
-        measurement: contract == 6,
+        measurement: contract >= 6,
       );
     }
     for (final row

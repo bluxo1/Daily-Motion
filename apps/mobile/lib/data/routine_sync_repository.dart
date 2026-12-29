@@ -3,7 +3,15 @@ part of 'workout_repository.dart';
 /// Model-level command/lineage invariants are not expressible in the generated
 /// structural schema. Match the server without modifying frozen request bytes.
 void _validateRoutineOperation(Json operation) {
-  validateTransport('RoutineOperation', operation);
+  validateTransport(
+    (operation['payload'] as Json?)?['prescription'] is Json &&
+            (operation['payload']['prescription'] as Json).containsKey(
+              'supersets',
+            )
+        ? 'RoutineOperation7'
+        : 'RoutineOperation',
+    operation,
+  );
   final creation = operation['expected_revision'] == 0;
   if (creation != (operation['command'] == 'create_routine') ||
       creation != (operation['payload']['predecessor_template_id'] == null)) {
@@ -14,7 +22,7 @@ void _validateRoutineOperation(Json operation) {
 /// Accepted immutable templates are separate from the editor's local CAS
 /// versions. A shadow may advance while the current local plan stays pending.
 Json _validatedRoutineRoot(Json value) {
-  validateTransport('RoutineProjection', value);
+  validateTransport('RoutineProjection7', value);
   final root = copyJson(value);
   final templates = (root['templates'] as List).cast<Json>();
   if (root['template_offset'] != 0 || templates.length != root['revision']) {
@@ -75,7 +83,7 @@ List<Json> _assembleRoutineFragments(List<Json> fragments) {
   final roots = <String, Json>{};
   final templateIds = <String>{};
   for (final fragment in fragments) {
-    validateTransport('RoutineProjection', fragment);
+    validateTransport('RoutineProjection7', fragment);
     final id = fragment['aggregate_id'] as String;
     var root = roots[id];
     if (root == null) {
@@ -239,84 +247,99 @@ extension RoutineSynchronization on WorkoutRepository {
     ];
   });
 
-  Future<String?> prepareRoutineHead(String id) => db.transaction(() async {
-    await _guard();
-    await _requireLegacySync();
-    final state = await _routineSyncRow(id);
-    if (state == null || state.read<int>('has_conflict') != 0) return null;
-    final row = await db
-        .customSelect(
-          "SELECT * FROM routine_mutations WHERE owner_id=? AND routine_id=? AND state!='acknowledged' ORDER BY local_sequence LIMIT 1",
-          variables: [Variable(ownerId), Variable(id)],
-        )
-        .getSingleOrNull();
-    if (row == null || row.read<String>('state') != 'pending') return null;
-    final frozen = row.readNullable<String>('frozen_body');
-    if (frozen != null) {
-      _validateRoutineOperation(jsonDecode(frozen) as Json);
-      if (row.readNullable<String>('request_digest') !=
-          sha256.convert(utf8.encode(frozen)).toString()) {
-        throw const ContractViolation('mutation_digest_mismatch');
-      }
-      return frozen;
-    }
-    var revision = row.read<int>('origin_base');
-    var templateBase = row.readNullable<String>('base_template_id');
-    final predecessor = row.readNullable<String>('predecessor_id');
-    if (predecessor != null) {
-      final prior = await db
-          .customSelect(
-            'SELECT * FROM routine_mutations WHERE owner_id=? AND routine_id=? AND mutation_id=?',
-            variables: [Variable(ownerId), Variable(id), Variable(predecessor)],
-          )
-          .getSingle();
-      if (prior.read<String>('state') != 'acknowledged') return null;
-      revision = prior.read<int>('accepted_revision');
-      templateBase = prior.read<String>('template_id');
-    }
-    final template = await db
-        .customSelect(
-          'SELECT prescription FROM workout_templates WHERE owner_id=? AND routine_id=? AND id=?',
-          variables: [
-            Variable(ownerId),
-            Variable(id),
-            Variable(row.read<String>('template_id')),
+  Future<String?> prepareRoutineHead(String id, {bool supersets = false}) =>
+      db.transaction(() async {
+        await _guard();
+        await _requireLegacySync();
+        final state = await _routineSyncRow(id);
+        if (state == null || state.read<int>('has_conflict') != 0) return null;
+        final row = await db
+            .customSelect(
+              "SELECT * FROM routine_mutations WHERE owner_id=? AND routine_id=? AND state!='acknowledged' ORDER BY local_sequence LIMIT 1",
+              variables: [Variable(ownerId), Variable(id)],
+            )
+            .getSingleOrNull();
+        if (row == null || row.read<String>('state') != 'pending') return null;
+        final frozen = row.readNullable<String>('frozen_body');
+        if (frozen != null) {
+          final operation = jsonDecode(frozen) as Json;
+          _validateRoutineOperation(operation);
+          if (!supersets &&
+              (operation['payload']['prescription'] as Json).containsKey(
+                'supersets',
+              )) {
+            return null;
+          }
+          if (row.readNullable<String>('request_digest') !=
+              sha256.convert(utf8.encode(frozen)).toString()) {
+            throw const ContractViolation('mutation_digest_mismatch');
+          }
+          return frozen;
+        }
+        var revision = row.read<int>('origin_base');
+        var templateBase = row.readNullable<String>('base_template_id');
+        final predecessor = row.readNullable<String>('predecessor_id');
+        if (predecessor != null) {
+          final prior = await db
+              .customSelect(
+                'SELECT * FROM routine_mutations WHERE owner_id=? AND routine_id=? AND mutation_id=?',
+                variables: [
+                  Variable(ownerId),
+                  Variable(id),
+                  Variable(predecessor),
+                ],
+              )
+              .getSingle();
+          if (prior.read<String>('state') != 'acknowledged') return null;
+          revision = prior.read<int>('accepted_revision');
+          templateBase = prior.read<String>('template_id');
+        }
+        final template = await db
+            .customSelect(
+              'SELECT prescription FROM workout_templates WHERE owner_id=? AND routine_id=? AND id=?',
+              variables: [
+                Variable(ownerId),
+                Variable(id),
+                Variable(row.read<String>('template_id')),
+              ],
+            )
+            .getSingle();
+        final identity = await syncMetadata();
+        final prescription =
+            jsonDecode(template.read<String>('prescription')) as Json;
+        if (!supersets && prescription.containsKey('supersets')) return null;
+        final operation = {
+          'mutation_id': row.read<String>('mutation_id'),
+          'installation_id': identity['installation_id'],
+          'aggregate_type': 'routine',
+          'aggregate_id': id,
+          'expected_revision': revision,
+          'command': revision == 0 ? 'create_routine' : 'publish_template',
+          'occurred_at': row.read<String>('enqueued_at'),
+          'recorded_at': row.read<String>('enqueued_at'),
+          'payload': {
+            'template_id': row.read<String>('template_id'),
+            'predecessor_template_id': templateBase,
+            'prescription': prescription,
+          },
+        };
+        _validateRoutineOperation(operation);
+        final body = canonicalJson(operation);
+        if (utf8.encode(body).length > commandByteLimit) {
+          await _markRoutineOversized(row.read<String>('mutation_id'));
+          return null;
+        }
+        await db.customStatement(
+          'UPDATE routine_mutations SET frozen_body=?,request_digest=? WHERE mutation_id=? AND owner_id=?',
+          [
+            body,
+            sha256.convert(utf8.encode(body)).toString(),
+            row.read<String>('mutation_id'),
+            ownerId,
           ],
-        )
-        .getSingle();
-    final identity = await syncMetadata();
-    final operation = {
-      'mutation_id': row.read<String>('mutation_id'),
-      'installation_id': identity['installation_id'],
-      'aggregate_type': 'routine',
-      'aggregate_id': id,
-      'expected_revision': revision,
-      'command': revision == 0 ? 'create_routine' : 'publish_template',
-      'occurred_at': row.read<String>('enqueued_at'),
-      'recorded_at': row.read<String>('enqueued_at'),
-      'payload': {
-        'template_id': row.read<String>('template_id'),
-        'predecessor_template_id': templateBase,
-        'prescription': jsonDecode(template.read<String>('prescription')),
-      },
-    };
-    _validateRoutineOperation(operation);
-    final body = canonicalJson(operation);
-    if (utf8.encode(body).length > commandByteLimit) {
-      await _markRoutineOversized(row.read<String>('mutation_id'));
-      return null;
-    }
-    await db.customStatement(
-      'UPDATE routine_mutations SET frozen_body=?,request_digest=? WHERE mutation_id=? AND owner_id=?',
-      [
-        body,
-        sha256.convert(utf8.encode(body)).toString(),
-        row.read<String>('mutation_id'),
-        ownerId,
-      ],
-    );
-    return body;
-  });
+        );
+        return body;
+      });
 
   Future<void> _markRoutineOversized(String mutation) async {
     await db.customStatement(

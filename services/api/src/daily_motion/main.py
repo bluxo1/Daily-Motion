@@ -57,6 +57,19 @@ from daily_motion.routine_contracts import (
     PushResponse3,
     SnapshotPage3,
 )
+from daily_motion.superset_contracts import (
+    SUPERSET_PAYLOADS,
+    BootstrapManifest7,
+    MeResponse7,
+    PublishRoutineTemplate7,
+    PullResponse7,
+    PushRequest7,
+    PushResponse7,
+    RoutineOperation7,
+    SnapshotPage7,
+    SupersetWorkoutOperation,
+    WorkoutResolution7,
+)
 from daily_motion.sync import accept, bootstrap, me, pull, snapshot_page, validate_snapshot
 from daily_motion.training_preferences import read_preferences, write_preferences
 from daily_motion.workout_editing_contracts import (
@@ -174,8 +187,10 @@ def sync_openapi() -> dict[str, Any]:
             OperationV2,
             PushRequestV2,
             PublishRoutineTemplate,
+            PublishRoutineTemplate7,
             *EDIT_PAYLOADS.values(),
             *MEASURED_PAYLOADS.values(),
+            *SUPERSET_PAYLOADS.values(),
         )
         for model in models:
             definition = model.model_json_schema(ref_template="#/components/schemas/{model}")
@@ -190,9 +205,11 @@ app.openapi = sync_openapi  # type: ignore[method-assign]
 
 @app.middleware("http")
 async def private_responses(request: Request, call_next: Any) -> Response:
-    expected = {"v3": "3", "v4": "4", "v5": "5", "v6": "6"}.get(request.url.path.split("/")[1], "1")
+    expected = {"v3": "3", "v4": "4", "v5": "5", "v6": "6", "v7": "7"}.get(
+        request.url.path.split("/")[1], "1"
+    )
     if (
-        request.url.path.startswith(("/v1/", "/v3/", "/v4/", "/v5/", "/v6/"))
+        request.url.path.startswith(("/v1/", "/v3/", "/v4/", "/v5/", "/v6/", "/v7/"))
         and request.headers.get("X-DM-Contract", expected) != expected
     ):
         return Response(
@@ -433,3 +450,66 @@ def resolve_workout_measurements(request: WorkoutResolution6, owner: Owner) -> d
     }:
         raise HTTPException(426, detail={"code": "upgrade_required"})
     return resolve(owner, request, contract=6)
+
+
+@app.get("/v7/me", response_model=MeResponse7)
+def get_me7(owner: Owner) -> dict[str, Any]:
+    return me(owner, 7)
+
+
+@app.post("/v7/sync/push", response_model=PushResponse7)
+def push7(request: PushRequest7, owner: Owner) -> dict[str, Any]:
+    if settings().environment not in {"development", "test"} and any(
+        isinstance(
+            op,
+            (
+                EditWorkoutOperation,
+                MeasuredWorkoutOperation,
+                SupersetWorkoutOperation,
+                RoutineOperation7,
+            ),
+        )
+        for op in request.operations
+    ):
+        raise HTTPException(426, detail={"code": "upgrade_required"})
+    results = [accept(owner, op, 7) for op in request.operations]
+    context = me(owner, 7)
+    return {
+        key: context[key] for key in ["schema_version", "owner_id", "generation", "erasure_epoch"]
+    } | {"results": results}
+
+
+@app.get("/v7/sync/pull", response_model=PullResponse7)
+def get_pull7(
+    owner: Owner, cursor: str | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 100
+) -> dict[str, Any]:
+    return pull(owner, cursor, limit, 7)
+
+
+@app.post("/v7/sync/bootstrap", response_model=BootstrapManifest7)
+def post_bootstrap7(request: BootstrapRequest, owner: Owner) -> dict[str, Any]:
+    return bootstrap(owner, request.installation_id, 7)
+
+
+@app.get(
+    "/v7/sync/bootstrap/pages/{page}",
+    response_model=SnapshotPage7,
+    response_model_exclude_unset=True,
+)
+def get_page7(owner: Owner, token: str, page: Annotated[int, Path(ge=0)]) -> dict[str, Any]:
+    return snapshot_page(owner, token, page, 7)
+
+
+@app.get("/v7/sync/bootstrap/validate", response_model=MeResponse7)
+def validate7(owner: Owner, token: str) -> dict[str, Any]:
+    return validate_snapshot(owner, token, 7)
+
+
+@app.post("/v7/sync/workout-resolution", response_model=WorkoutResolutionResult)
+def resolve_workout_supersets(request: WorkoutResolution7, owner: Owner) -> dict[str, Any]:
+    if settings().environment not in {"development", "test"} and (
+        request.command == "keep_local_with_backup"
+        or (hasattr(request, "local") and getattr(request.local, "supersets", None))
+    ):
+        raise HTTPException(426, detail={"code": "upgrade_required"})
+    return resolve(owner, request, contract=7)

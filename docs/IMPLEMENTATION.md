@@ -5,6 +5,14 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## Simple supersets
+
+The [internal superset workflow](SIMPLE_SUPERSETS.md) adds explicit ordered
+membership to reusable routines and active workouts. Round recommendations
+follow the prescription and logging retains observation chronology. The
+existing durable rest timer uses the group target when a round qualifies.
+Contract 7 carries the same plans through the workout and routine feeds.
+
 ## 2026-12-20 - Field-specific correction validation
 
 PR #38 merged as `47bc719`. Before submitting a correction, the controller

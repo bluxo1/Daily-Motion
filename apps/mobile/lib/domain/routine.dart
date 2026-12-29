@@ -10,17 +10,26 @@ class RoutinePlan {
   final String _encoded;
   RoutinePlan._(this._encoded);
 
-  factory RoutinePlan({required String name, required List<Json> exercises}) =>
-      RoutinePlan.fromJson({
-        'name': name.trim(),
-        'timezone': 'Asia/Kolkata',
-        'exercises': exercises,
-      });
+  factory RoutinePlan({
+    required String name,
+    required List<Json> exercises,
+    List<Json> supersets = const [],
+  }) => RoutinePlan.fromJson({
+    'name': name.trim(),
+    'timezone': 'Asia/Kolkata',
+    'exercises': exercises,
+    if (supersets.isNotEmpty) 'supersets': supersets,
+  });
 
   factory RoutinePlan.fromJson(Json value) {
     final content = copyJson(value);
+    final grouped = content.containsKey('supersets');
+    final command = grouped ? 'create_grouped_session' : 'create_session';
     try {
-      validateTransport('CreateSession', content);
+      validateTransport(
+        grouped ? 'CreateGroupedSession' : 'CreateSession',
+        content,
+      );
     } on ContractViolation {
       throw const WorkoutValidation(
         'Check the routine name, exercise definitions and planned sets.',
@@ -42,7 +51,7 @@ class RoutinePlan {
     // A non-UUID sentinel cannot collide with contract-validated child UUIDs.
     // This reducer call validates prescriptions; it does not create a session.
     applyOperation(null, {
-      'command': 'create_session',
+      'command': command,
       'aggregate_id': 'routine-prescription-validation',
       'occurred_at': '2000-01-01T00:00:00Z',
       'payload': content,
@@ -58,7 +67,7 @@ class RoutinePlan {
       'aggregate_type': 'workout_session',
       'aggregate_id': uuid,
       'expected_revision': 9223372036854775807,
-      'command': 'create_session',
+      'command': command,
       'occurred_at': instant,
       'recorded_at': instant,
       'environment_id': uuid,
@@ -95,6 +104,7 @@ class RoutinePlan {
   Json get json => jsonDecode(_encoded) as Json;
   String get name => json['name'] as String;
   List<Json> get exercises => (json['exercises'] as List).cast<Json>();
+  List<Json> get supersets => workoutSupersets(json);
 }
 
 class SavedRoutine {

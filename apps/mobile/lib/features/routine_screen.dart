@@ -11,6 +11,7 @@ import 'exercise_catalog_screen.dart';
 import 'sync_provider.dart';
 import '../sync/coordinator.dart';
 import 'routine_sync_status.dart';
+import 'superset_editor.dart';
 
 final routinesProvider = FutureProvider.autoDispose<List<SavedRoutine>>(
   (ref) => ref.watch(repositoryProvider).routines(),
@@ -285,6 +286,8 @@ class _RoutineLibraryState extends ConsumerState<RoutineLibrary> {
                       Text(
                         '${routine.plan.exercises.length} exercises · ${routine.plan.exercises.fold<int>(0, (n, e) => n + (e['sets'] as List).length)} planned sets',
                       ),
+                      for (final group in routine.plan.supersets)
+                        Text(supersetMembers(group, routine.plan.exercises)),
                       RoutineSyncStatus(
                         key: ValueKey(
                           'routine-status-${routine.ownerId}-${routine.id}',
@@ -339,6 +342,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     for (final e in widget.initial?.plan.exercises ?? <Json>[])
       _ExerciseFields(e),
   ];
+  late var groups = [...?widget.initial?.plan.supersets];
   bool dirty = false;
   bool saving = false;
   bool picking = false;
@@ -409,11 +413,38 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     if (!mounted || saving || leaving || !exercises.contains(exercise)) return;
     setState(() {
       exercises.remove(exercise);
+      for (final group in groups) {
+        (group['exercise_ids'] as List).remove(exercise.id);
+      }
+      groups.removeWhere((group) => (group['exercise_ids'] as List).length < 2);
       dirty = true;
       error = null;
     });
     // EditableText must detach before its controllers are disposed.
     WidgetsBinding.instance.addPostFrameCallback((_) => exercise.dispose());
+  }
+
+  Future<void> editSupersets() async {
+    if (saving || picking || leaving) return;
+    final result = await Navigator.of(context).push<List<Json>>(
+      MaterialPageRoute(
+        builder: (_) => SupersetEditor(
+          exercises: [
+            for (final exercise in exercises)
+              {'session_exercise_id': exercise.id, 'name': exercise.name.text},
+          ],
+          groups: groups,
+        ),
+      ),
+    );
+    if (!mounted ||
+        !identical(ref.read(repositoryProvider), repository) ||
+        result == null) {
+      return;
+    }
+    if (canonicalJson(result) == canonicalJson(groups)) return;
+    setState(() => groups = result);
+    changed();
   }
 
   void removeSet(_ExerciseFields exercise, _SetFields item) {
@@ -478,6 +509,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
       final plan = RoutinePlan(
         name: name.text,
         exercises: [for (final e in exercises) e.json(repo.newId)],
+        supersets: groups,
       );
       await repo.saveRoutine(
         id: id,
@@ -679,6 +711,18 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                 icon: const Icon(Icons.add),
                 label: const Text('Add exercise'),
               ),
+              if (ref.watch(supersetEditingProvider))
+                OutlinedButton(
+                  onPressed:
+                      saving || picking || leaving || exercises.length < 2
+                      ? null
+                      : editSupersets,
+                  child: Text(
+                    groups.isEmpty
+                        ? 'Manage supersets'
+                        : 'Manage supersets (${groups.length})',
+                  ),
+                ),
               if (error != null)
                 Padding(
                   padding: const EdgeInsets.symmetric(vertical: 16),

@@ -82,6 +82,7 @@ class Workout(Base):
     status: Mapped[str] = mapped_column(String(16))
     started_at: Mapped[str]
     ended_at: Mapped[str | None]
+    supersets: Mapped[list[dict[str, Any]] | None] = mapped_column(JSONB(none_as_null=True))
 
 
 class WorkoutNote(Base):

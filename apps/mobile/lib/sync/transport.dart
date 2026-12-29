@@ -62,6 +62,17 @@ abstract interface class MeasuredWorkoutTransport {
   Future<Json> resolveWorkoutV6(String frozenBody);
 }
 
+abstract interface class SupersetTransport {
+  bool get supersetSyncEnabled;
+  Future<MeResponse7Dto> supersetMe();
+  Future<PushResponse7Dto> pushSupersets(String frozenBatch);
+  Future<PullResponse7Dto> pullSupersets(String? cursor);
+  Future<BootstrapManifest7Dto> bootstrapSupersets(String installation);
+  Future<SnapshotPage7Dto> supersetPage(String token, int index);
+  Future<MeResponse7Dto> validateSupersetSnapshot(String token);
+  Future<Json> resolveWorkoutV7(String frozenBody);
+}
+
 abstract interface class TrainingPreferencesTransport {
   Future<TrainingPreferencesStateDto> trainingPreferences();
   Future<TrainingPreferencesResultDto> saveTrainingPreferences(String body);
@@ -79,6 +90,7 @@ class HttpSyncTransport
         WorkoutResolutionTransport,
         StructuralWorkoutTransport,
         MeasuredWorkoutTransport,
+        SupersetTransport,
         TrainingPreferencesTransport,
         WorkoutNotesTransport {
   @override
@@ -249,6 +261,70 @@ class HttpSyncTransport
   final bool structuralWorkoutSyncEnabled;
   @override
   final bool measuredWorkoutSyncEnabled;
+  @override
+  final bool supersetSyncEnabled;
+
+  @override
+  Future<MeResponse7Dto> supersetMe() async =>
+      MeResponse7Dto.fromJson(await _request('GET', '/v7/me', contract: 7));
+
+  @override
+  Future<PushResponse7Dto> pushSupersets(String frozenBatch) async =>
+      PushResponse7Dto.fromJson(
+        await _request('POST', '/v7/sync/push', body: frozenBatch, contract: 7),
+      );
+
+  @override
+  Future<PullResponse7Dto> pullSupersets(String? cursor) async =>
+      PullResponse7Dto.fromJson(
+        await _request(
+          'GET',
+          '/v7/sync/pull',
+          query: {'cursor': ?cursor},
+          contract: 7,
+        ),
+      );
+
+  @override
+  Future<BootstrapManifest7Dto> bootstrapSupersets(String installation) async =>
+      BootstrapManifest7Dto.fromJson(
+        await _request(
+          'POST',
+          '/v7/sync/bootstrap',
+          body: canonicalJson({'installation_id': installation}),
+          contract: 7,
+        ),
+      );
+
+  @override
+  Future<SnapshotPage7Dto> supersetPage(String token, int index) async =>
+      SnapshotPage7Dto.fromJson(
+        await _request(
+          'GET',
+          '/v7/sync/bootstrap/pages/$index',
+          query: {'token': token},
+          contract: 7,
+        ),
+      );
+
+  @override
+  Future<MeResponse7Dto> validateSupersetSnapshot(String token) async =>
+      MeResponse7Dto.fromJson(
+        await _request(
+          'GET',
+          '/v7/sync/bootstrap/validate',
+          query: {'token': token},
+          contract: 7,
+        ),
+      );
+
+  @override
+  Future<Json> resolveWorkoutV7(String frozenBody) => _request(
+    'POST',
+    '/v7/sync/workout-resolution',
+    body: frozenBody,
+    contract: 7,
+  );
   String? _cycleToken;
   HttpSyncTransport(
     this.base,
@@ -259,6 +335,7 @@ class HttpSyncTransport
     this.routineSyncEnabled = false,
     this.structuralWorkoutSyncEnabled = false,
     this.measuredWorkoutSyncEnabled = false,
+    this.supersetSyncEnabled = false,
   }) : client = client ?? HttpClient() {
     if (base.scheme != 'https' &&
         !(allowLoopbackHttp &&
@@ -293,6 +370,7 @@ class HttpSyncTransport
       routineSyncEnabled: routineSyncEnabled,
       structuralWorkoutSyncEnabled: structuralWorkoutSyncEnabled,
       measuredWorkoutSyncEnabled: measuredWorkoutSyncEnabled,
+      supersetSyncEnabled: supersetSyncEnabled,
     );
   }
 
