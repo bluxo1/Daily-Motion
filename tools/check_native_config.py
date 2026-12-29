@@ -13,6 +13,25 @@ assert application is not None
 assert application.attrib[namespace + "allowBackup"] == "false"
 assert application.attrib[namespace + "fullBackupContent"] == "false"
 assert application.attrib[namespace + "enableOnBackInvokedCallback"] == "true"
+assert (
+    application.attrib[namespace + "networkSecurityConfig"]
+    == "@xml/exercise_viewer_network_security"
+)
+network = ET.parse(
+    mobile / "android/app/src/main/res/xml/exercise_viewer_network_security.xml"
+).getroot()
+assert network.find("base-config").attrib == {"cleartextTrafficPermitted": "false"}
+(local_config,) = network.findall("domain-config")
+assert local_config.attrib == {"cleartextTrafficPermitted": "true"}
+(domain,) = list(local_config)
+assert domain.tag == "domain"
+assert domain.attrib == {"includeSubdomains": "false"}
+assert domain.text == "127.0.0.1"
+info = plistlib.loads((mobile / "ios/Runner/Info.plist").read_bytes())
+assert info["NSAppTransportSecurity"] == {
+    "NSExceptionDomains": {"127.0.0.1": {"NSExceptionAllowsInsecureHTTPLoads": True}}
+}
+
 assert any(
     x.attrib[namespace + "name"] == "android.permission.INTERNET"
     for x in manifest.findall("uses-permission")

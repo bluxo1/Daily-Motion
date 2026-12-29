@@ -105,9 +105,11 @@ Flutter is pinned to **3.47.7 / Dart 3.13.5** in `.fvmrc`. Python is pinned to
 
 ## Mobile development
 
-With the pinned Flutter SDK on PATH:
+With the pinned Flutter SDK and Node.js 24.20.0 on PATH, run from the
+repository root:
 
 ```sh
+python tools/prepare_exercise_viewer.py
 cd apps/mobile
 flutter pub get --enforce-lockfile
 dart run build_runner build
@@ -115,6 +117,10 @@ flutter analyze
 flutter test
 flutter run --dart-define=DM_FOUNDATION_FIXTURE=true
 ```
+
+The prepared [3D exercise viewer](docs/EXERCISE_VIEWER.md) is packaged as an
+offline asset bundle. Run its preparation before the first mobile build or
+connected test in each fresh checkout.
 
 The explicit fixture flag enables one synthetic development account and a bench
 press session. It supports deliberate set entry, drafts, rest timers, completion,
