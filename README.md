@@ -134,6 +134,8 @@ cache and temporary directory are `.tools/pub-cache` and `.tools/temp`, on the
 workspace drive; set `PUB_CACHE`, `TEMP` and `TMP` to those absolute paths when
 using that SDK here. No global PATH or cache settings were changed.
 
+For the invited-account portfolio build, see the [showcase setup and demo guide](docs/SHOWCASE.md).
+
 ## Supabase authentication configuration
 
 Configure a separate Supabase project for each environment, asymmetric ES256/RS256

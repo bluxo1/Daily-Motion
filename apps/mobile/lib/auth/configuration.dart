@@ -27,7 +27,14 @@ class AuthConfiguration {
   }) : supabase = Uri.parse(supabaseUrl),
        api = Uri.parse(apiUrl),
        development = !release && environment == 'development' {
-    if (!['development', 'staging', 'production'].contains(environment) ||
+    if (![
+          'development',
+          'staging',
+          'production',
+          'showcase',
+        ].contains(environment) ||
+        environment == 'showcase' &&
+            (release || syntheticFixture || syntheticToken.isNotEmpty) ||
         release &&
             (environment == 'development' ||
                 syntheticFixture ||

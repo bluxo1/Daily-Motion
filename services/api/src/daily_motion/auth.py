@@ -39,8 +39,11 @@ def verified_owner(
             audience=config.jwt_audience,
             options={"require": ["exp", "iat", "sub", "iss", "aud"]},
         )
-        return UUID(claims["sub"])
+        owner = UUID(claims["sub"])
     except (jwt.PyJWKClientConnectionError, OSError):
         raise HTTPException(503, detail={"code": "identity_provider_unavailable"}) from None
     except (jwt.PyJWTError, ValueError, KeyError):
         raise HTTPException(401, detail={"code": "invalid_credentials"}) from None
+    if config.environment == "showcase" and owner not in config.showcase_owner_ids:
+        raise HTTPException(403, detail={"code": "showcase_access_denied"})
+    return owner

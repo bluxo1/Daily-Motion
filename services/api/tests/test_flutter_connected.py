@@ -12,6 +12,7 @@ import time
 from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from pathlib import Path
+from types import SimpleNamespace
 from typing import Annotated
 from uuid import UUID, uuid4
 
@@ -22,7 +23,7 @@ from cryptography.hazmat.primitives import serialization
 from cryptography.hazmat.primitives.asymmetric import ec
 from fastapi import Depends, FastAPI
 
-from daily_motion import accounts
+from daily_motion import accounts, auth
 from daily_motion.auth import verified_owner
 from daily_motion.config import settings
 from daily_motion.main import app
@@ -531,6 +532,7 @@ def run_flutter_http(
     timeout: int = 180,
     with_retirement_control: bool = False,
     with_generation_control: bool = False,
+    showcase: bool = False,
 ) -> None:
     if os.environ.get("DM_RUN_CONNECTED") != "1":
         pytest.skip("Set DM_RUN_CONNECTED=1 to run the Flutter ↔ HTTP ↔ PostgreSQL suite")
@@ -568,6 +570,19 @@ def run_flutter_http(
     other_token = jwt.encode(dict(claims, sub=str(other_owner)), key, algorithm="ES256")
     retirement_owner = uuid4()
     retirement_token = jwt.encode(dict(claims, sub=str(retirement_owner)), key, algorithm="ES256")
+
+    if showcase:
+        monkeypatch.setenv("DM_ENVIRONMENT", "showcase")
+        monkeypatch.delenv("DM_JWT_PUBLIC_KEY_FILE")
+        monkeypatch.setenv("DM_SHOWCASE_OWNER_IDS", json.dumps([str(owner), str(other_owner)]))
+        # Stub discovery only. The actual auth dependency verifies each signed JWT.
+        monkeypatch.setattr(
+            auth,
+            "key_client",
+            lambda _: SimpleNamespace(
+                get_signing_key_from_jwt=lambda _: SimpleNamespace(key=key.public_key())
+            ),
+        )
 
     # The hosted provider boundary is simulated. JWT verification and API/DB
     # account initialization are real; this does not qualify email delivery.
@@ -652,8 +667,11 @@ def run_flutter_http(
             DM_SYNC_OWNER_RETIRE=str(retirement_owner),
             DM_SYNC_TOKEN_RETIRE=retirement_token,
         )
+        flutter_command = [flutter, "test", "test/" + test_file, "--machine"]
+        if showcase:
+            flutter_command.append("--dart-define=DM_ENVIRONMENT=showcase")
         result = subprocess.run(
-            [flutter, "test", "test/" + test_file, "--machine"],
+            flutter_command,
             cwd=root / "apps/mobile",
             env=env,
             capture_output=True,
@@ -677,6 +695,17 @@ def run_flutter_http(
             "services/api/src/daily_motion/routines.py",
             "contracts/openapi.json",
         ]
+        if showcase:
+            sources.extend(
+                [
+                    "apps/mobile/lib/build_features.dart",
+                    "services/api/src/daily_motion/auth.py",
+                    "services/api/src/daily_motion/config.py",
+                    "services/api/src/daily_motion/main.py",
+                    "services/api/tests/test_showcase.py",
+                    "services/api/tests/test_flutter_connected.py",
+                ]
+            )
         if with_generation_control:
             sources.extend(
                 [
@@ -691,7 +720,7 @@ def run_flutter_http(
         (evidence / "execution.json").write_text(
             json.dumps(
                 {
-                    "command": [flutter, "test", "test/" + test_file, "--machine"],
+                    "command": flutter_command,
                     "cwd": str(root / "apps/mobile"),
                     "exit_status": result.returncode,
                     "finished_at": datetime.now(UTC).isoformat(),
