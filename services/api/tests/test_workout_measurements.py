@@ -331,11 +331,11 @@ def test_migration_refuses_downgrade_and_preserves_measured_rows(
     directory = Path(__file__).parents[1]
     config = Config(str(directory / "alembic.ini"))
     config.set_main_option("script_location", str(directory / "migrations"))
-    with pytest.raises(RuntimeError, match="Measured workout data requires a forward fix"):
+    with pytest.raises(RuntimeError, match="Private workout notes require a forward fix"):
         with admin_engine.begin() as connection:
             config.attributes["connection"] = connection
             downgrade(config, "0007")
     with admin_engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM public.alembic_version")) == "0008"
+        assert connection.scalar(text("SELECT version_num FROM public.alembic_version")) == "0009"
     assert roots(client, create_body) == before
     assert client.get("/v5/me").status_code == 426

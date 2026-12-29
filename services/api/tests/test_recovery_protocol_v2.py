@@ -280,7 +280,7 @@ def test_new_private_metadata_has_forced_owner_rls_and_legacy_receipts_are_uncha
         ).one()
         assert receipt.acknowledgement == result
         assert "origin_incarnation" not in receipt.acknowledgement
-        assert connection.scalar(text("SELECT version_num FROM public.alembic_version")) == "0008"
+        assert connection.scalar(text("SELECT version_num FROM public.alembic_version")) == "0009"
         assert (
             connection.scalar(
                 text("""SELECT bool_and(relrowsecurity AND relforcerowsecurity)
@@ -337,7 +337,7 @@ def test_additive_migration_and_old_binary_denial(
                 config.attributes["connection"] = connection
                 alembic_command.upgrade(config, "head")
             after = fingerprint(admin)
-            assert after["revision"] == "0008"
+            assert after["revision"] == "0009"
             # Compare every pre-existing column byte-for-byte. The new columns
             # are separately asserted to contain only their compatibility default.
             preserved = fingerprint(

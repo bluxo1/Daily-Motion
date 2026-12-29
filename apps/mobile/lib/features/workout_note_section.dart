@@ -4,10 +4,29 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../data/workout_repository.dart';
 import '../domain/workout.dart';
 import 'workout_controller.dart';
+import 'sync_provider.dart';
 
-final _workoutNote = FutureProvider.autoDispose.family<WorkoutNote, String>(
-  (ref, id) => ref.watch(repositoryProvider).readWorkoutNote(id),
-);
+final _noteView = Provider.autoDispose.family<void, String>((ref, id) {
+  final coordinator = ref.watch(syncCoordinatorProvider);
+  if (coordinator?.noteSyncAvailable == true) {
+    ref.onDispose(coordinator!.watchWorkoutNote(id));
+  }
+});
+
+final _workoutNote = FutureProvider.autoDispose.family<WorkoutNote, String>((
+  ref,
+  id,
+) {
+  ref.watch(_noteView(id));
+  final coordinator = ref.watch(syncCoordinatorProvider);
+  if (coordinator?.noteSyncAvailable == true) {
+    final subscription = coordinator!.noteChanges
+        .where((changed) => changed == id)
+        .listen((_) => ref.invalidateSelf());
+    ref.onDispose(subscription.cancel);
+  }
+  return ref.watch(repositoryProvider).readWorkoutNote(id);
+});
 
 class WorkoutNoteSection extends ConsumerWidget {
   final String sessionId;
@@ -33,9 +52,17 @@ class WorkoutNoteSection extends ConsumerWidget {
             children: [
               if (note.body case final body?)
                 Text(body, maxLines: 3, overflow: TextOverflow.ellipsis),
+              if (note.conflicted)
+                const Text('Private note needs review')
+              else if (note.pending || note.enabled && note.cloud == null)
+                const Text('Private note waiting to sync'),
               TextButton(
                 child: Text(
-                  note.body == null ? 'Add private note' : 'Edit private note',
+                  note.conflicted
+                      ? 'Review private note'
+                      : note.body == null
+                      ? 'Add private note'
+                      : 'Edit private note',
                 ),
                 onPressed: () async {
                   final repository = ref.read(repositoryProvider);
@@ -79,6 +106,7 @@ class _WorkoutNoteEditorState extends ConsumerState<_WorkoutNoteEditor> {
   late WorkoutNote _reviewed = widget.note;
   bool _saving = false;
   bool _showSaved = false;
+  bool _syncChoice = false;
   String? _error;
 
   @override
@@ -87,7 +115,7 @@ class _WorkoutNoteEditorState extends ConsumerState<_WorkoutNoteEditor> {
     super.dispose();
   }
 
-  Future<void> _save() async {
+  Future<void> _save({bool useAccount = false}) async {
     if (_saving ||
         !identical(ref.read(repositoryProvider), widget.repository)) {
       return;
@@ -99,11 +127,19 @@ class _WorkoutNoteEditorState extends ConsumerState<_WorkoutNoteEditor> {
     });
     try {
       try {
-        await widget.repository.saveWorkoutNote(
-          widget.sessionId,
-          _text.text,
-          _reviewed.revision,
-        );
+        if (useAccount) {
+          await widget.repository.useAccountWorkoutNote(
+            widget.sessionId,
+            _reviewed.revision,
+          );
+        } else {
+          await widget.repository.saveWorkoutNote(
+            widget.sessionId,
+            _text.text,
+            _reviewed.revision,
+            sync: _syncChoice || _reviewed.conflicted,
+          );
+        }
       } on WorkoutNoteChanged {
         final latest = await widget.repository.readWorkoutNote(
           widget.sessionId,
@@ -134,6 +170,13 @@ class _WorkoutNoteEditorState extends ConsumerState<_WorkoutNoteEditor> {
       ref.watch(repositoryProvider),
       widget.repository,
     );
+    final canSync =
+        ref.watch(syncCoordinatorProvider)?.noteSyncAvailable == true;
+    final cloud = _reviewed.cloud;
+    final showAccount =
+        cloud != null &&
+        (_reviewed.conflicted ||
+            !_reviewed.enabled && cloud['body'] != _reviewed.body);
     return PopScope(
       canPop: !_saving,
       child: Scaffold(
@@ -148,9 +191,21 @@ class _WorkoutNoteEditorState extends ConsumerState<_WorkoutNoteEditor> {
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            const Text(
-                              'Stored on this device. Clear the field and save to remove the note.',
+                            Text(
+                              _reviewed.enabled
+                                  ? 'Saved to your account when sync is available. Clear the field and save to remove the note.'
+                                  : 'Stored on this device. Clear the field and save to remove the note.',
                             ),
+                            if (showAccount) ...[
+                              const SizedBox(height: 12),
+                              Text("Account note: ${cloud['body'] ?? 'Empty'}"),
+                              TextButton(
+                                onPressed: _saving
+                                    ? null
+                                    : () => _save(useAccount: true),
+                                child: const Text('Use account note'),
+                              ),
+                            ],
                             const SizedBox(height: 16),
                             if (_showSaved) ...[
                               Semantics(
@@ -174,6 +229,21 @@ class _WorkoutNoteEditorState extends ConsumerState<_WorkoutNoteEditor> {
                             ),
                             const SizedBox(height: 8),
                             const Text('Up to $workoutNoteLimit characters'),
+                            if (canSync && !_reviewed.enabled)
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text(
+                                  'Sync this note to my account',
+                                ),
+                                value: _syncChoice,
+                                onChanged: _saving
+                                    ? null
+                                    : (value) {
+                                        setState(
+                                          () => _syncChoice = value ?? false,
+                                        );
+                                      },
+                              ),
                             if (_error case final error?)
                               Semantics(
                                 liveRegion: true,
@@ -209,6 +279,8 @@ class _WorkoutNoteEditorState extends ConsumerState<_WorkoutNoteEditor> {
                             child: Text(
                               _saving
                                   ? 'Saving'
+                                  : _reviewed.conflicted || _syncChoice
+                                  ? 'Save and sync'
                                   : _showSaved
                                   ? 'Save my edit'
                                   : 'Save note',

@@ -16,10 +16,10 @@ exercise editing, set insertion and structural Keep local. Set insertion uses
 a snapshot cutoff so earlier contract-5 readers can synchronize. PR #49 merged
 at `f80ba01`. PR #50 merged at `287c093` with
 [hold and carry measurements](API.md#hold-and-carry-measurements) behind the
-internal contract-6 flag. The next slice implements
-[device-local private workout notes](DATA_MODEL.md#private-workout-notes).
-Account sync for notes and notes on exercises, sets and templates remain
-follow-up scope. Public routine admission still requires its product policy.
+internal contract-6 flag. The workout note follow-up adds
+[opt-in account synchronization](API.md#private-workout-note-synchronization)
+and restoration on workout detail after reinstall. Notes on exercises,
+sets and templates remain follow-up scope. Public routine admission still requires its product policy.
 Provider, physical-device and operator checks still gate release.
 
 ## Earlier checkpoints

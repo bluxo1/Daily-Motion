@@ -32,6 +32,7 @@ from daily_motion.contracts import Operation, canonical_json
 from daily_motion.main import app
 from daily_motion.models import Base, Change, Receipt, Workout
 from daily_motion.sync import accept, bootstrap, next_transaction, pull, snapshot_page
+from daily_motion.workout_notes import PrivateNoteCommand, PrivateNoteState, read_note, write_note
 from tests.recovery_lab import NativeRecoveryLab, RecoveryLab, fingerprint, migrate
 from tests.test_routines import publication, routine_command
 from tests.test_sync import command, record
@@ -116,6 +117,19 @@ def backup(lab: RecoveryLab) -> dict[str, Any]:
             assert accept(owner_a, correction)["accepted_revision"] == 4
             other_body = new_body()
             assert accept(owner_b, Operation.model_validate(other_body))["status"] == "accepted"
+            notes = {}
+            for label, owner, workout in (("A", owner_a, body), ("B", owner_b, other_body)):
+                workout_id = UUID(workout["aggregate_id"])
+                note = read_note(owner, workout_id)
+                request = PrivateNoteCommand(
+                    body=f"Synthetic backup note {label}",
+                    expected_generation=note["generation"],
+                    expected_revision=note["revision"],
+                    mutation_id=uuid4(),
+                )
+                accepted_note = write_note(owner, workout_id, request)
+                assert accepted_note["status"] == "accepted"
+                notes[owner] = (workout_id, request, accepted_note["note"])
             deleted = new_body()
             assert accept(owner_a, Operation.model_validate(deleted))["status"] == "accepted"
             assert accept(owner_a, record(deleted))["status"] == "accepted"
@@ -130,16 +144,17 @@ def backup(lab: RecoveryLab) -> dict[str, Any]:
             snapshot = bootstrap(owner_a)
             bootstrap(owner_b)
             baseline = fingerprint(admin)
-            assert baseline["revision"] == "0008"
-            assert len(baseline["rows"]) == 17
+            assert baseline["revision"] == "0009"
+            assert len(baseline["rows"]) == 18
             assert baseline["rows"]["workout_editing_owners"]["count"] == 0
-            # Legacy recovery still covers all 11 original tables nonempty.
+            assert baseline["rows"]["workout_notes"]["count"] == 2
             # V2 attempts and contract-5 admission have separate coverage.
-            assert all(
-                table["count"] > 0
-                for name, table in baseline["rows"].items()
-                if name not in {"recovery_owners", "recovery_attempts", "workout_editing_owners"}
-            )
+            empty_tables = {name for name, table in baseline["rows"].items() if table["count"] == 0}
+            assert empty_tables == {
+                "recovery_owners",
+                "recovery_attempts",
+                "workout_editing_owners",
+            }
             archive = lab.dump()
             assert fingerprint(admin) == baseline
             with admin.connect() as connection:
@@ -164,6 +179,7 @@ def backup(lab: RecoveryLab) -> dict[str, Any]:
                 "observed": observed,
                 "deleted": deleted,
                 "snapshot": snapshot,
+                "notes": notes,
             }
     finally:
         runtime.dispose()
@@ -229,7 +245,7 @@ def test_recovery_and_retirement_downgrade_is_refused_without_data_loss(
     root = Path(__file__).parents[1]
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "migrations"))
-    with pytest.raises(RuntimeError, match="Measured workout data requires a forward fix"):
+    with pytest.raises(RuntimeError, match="^Private workout notes require a forward fix$"):
         with admin.begin() as connection:
             config.attributes["connection"] = connection
             alembic_command.downgrade(config, "0002")
@@ -370,6 +386,41 @@ def test_restored_all_table_rls_grants_and_owner_isolation(
             ).rowcount
             == 0
         )
+    assert fingerprint(admin) == backup["fingerprint"]
+
+
+def test_restored_private_notes_replay_and_remain_owner_scoped(
+    restored: tuple[Engine, Engine], backup: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    admin, runtime = restored
+    bind(runtime, monkeypatch)
+    owner_a, owner_b = backup["a"], backup["b"]
+    workout_id, request, expected = backup["notes"][owner_a]
+    other_workout_id, _, other_expected = backup["notes"][owner_b]
+    path = f"/v4/workout-notes/{workout_id}"
+    app.dependency_overrides[verified_owner] = lambda: owner_a
+    try:
+        with TestClient(app) as client:
+            restored_note = client.get(path)
+            assert restored_note.status_code == 200
+            assert restored_note.headers["cache-control"] == "private, no-store"
+            assert restored_note.json() == PrivateNoteState.model_validate(expected).model_dump(
+                mode="json"
+            )
+            replay = client.put(path, json=request.model_dump(mode="json"))
+            assert replay.status_code == 200
+            assert replay.json() == {"status": "duplicate", "note": restored_note.json()}
+
+            app.dependency_overrides[verified_owner] = lambda: owner_b
+            assert client.get(path).status_code == 404
+            assert client.put(path, json=request.model_dump(mode="json")).status_code == 404
+            own_note = client.get(f"/v4/workout-notes/{other_workout_id}")
+            assert own_note.status_code == 200
+            assert own_note.json() == PrivateNoteState.model_validate(other_expected).model_dump(
+                mode="json"
+            )
+    finally:
+        app.dependency_overrides.pop(verified_owner, None)
     assert fingerprint(admin) == backup["fingerprint"]
 
 

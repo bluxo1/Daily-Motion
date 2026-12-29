@@ -2,6 +2,8 @@ from typing import Annotated, Any
 from uuid import UUID
 
 from fastapi import Depends, FastAPI, HTTPException, Path, Query, Request, Response
+from fastapi.exception_handlers import request_validation_exception_handler
+from fastapi.exceptions import RequestValidationError
 from fastapi.openapi.utils import get_openapi
 from fastapi.responses import JSONResponse
 from fastapi.security import HTTPAuthorizationCredentials
@@ -69,6 +71,13 @@ from daily_motion.workout_editing_contracts import (
     SnapshotPage5,
     WorkoutResolution5,
 )
+from daily_motion.workout_notes import (
+    PrivateNoteCommand,
+    PrivateNoteResult,
+    PrivateNoteState,
+    read_note,
+    write_note,
+)
 from daily_motion.workout_resolution import resolve
 
 
@@ -125,6 +134,32 @@ def database_unavailable(request: Request, error: SQLAlchemyError) -> JSONRespon
         content={"detail": {"code": "database_unavailable"}},
         headers={"Cache-Control": "private, no-store"},
     )
+
+
+@app.exception_handler(RequestValidationError)
+async def redact_note_error(request: Request, error: RequestValidationError) -> Response:
+    if request.url.path.startswith("/v4/workout-notes/"):
+        return JSONResponse(
+            status_code=422,
+            content={
+                "detail": [{"loc": ["body"], "msg": "Invalid note request", "type": "value_error"}]
+            },
+        )
+    return await request_validation_exception_handler(request, error)
+
+
+@app.get("/v4/workout-notes/{workout}", response_model=PrivateNoteState)
+def private_workout_note(workout: UUID, owner: Owner) -> dict[str, Any]:
+    return read_note(owner, workout)
+
+
+@app.put("/v4/workout-notes/{workout}", response_model=PrivateNoteResult)
+def save_private_workout_note(
+    workout: UUID,
+    command: PrivateNoteCommand,
+    owner: Owner,
+) -> dict[str, Any]:
+    return write_note(owner, workout, command)
 
 
 def sync_openapi() -> dict[str, Any]:

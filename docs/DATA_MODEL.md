@@ -97,11 +97,12 @@ stale saves and lets the owner review the saved note while keeping their edit.
 An ordinary feed update for that workout leaves the note attached to the
 same ID. Discard and authoritative erasure remove the corresponding local row.
 
-Notes in this slice stay on the device and are absent from workout payloads,
-receipts, telemetry, analytics and model inputs. Reinstall and another
-device can restore the synchronized workout only. Future export work needs
-to account for the local note. Account synchronization and exercise, set
-and template notes require separate work.
+Notes start on the device. Owners can opt in to [account synchronization](API.md#private-workout-note-synchronization)
+for an individual note, including a previously saved device-only note.
+Opening the synchronized workout after reinstall or on another device
+fetches its note. Notes are absent from workout payloads, telemetry,
+analytics and model inputs. Future exports need both local and account
+notes. Exercise, set and template notes remain separate work.
 
 ### Measurement and comparison
 

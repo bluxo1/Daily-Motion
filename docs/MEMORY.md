@@ -1503,3 +1503,12 @@ request and projection contracts carry no note content. See
 [implementation evidence](IMPLEMENTATION.md#device-local-private-workout-notes)
 for verification. Account note synchronization and exercise, set and template
 notes are separate work.
+
+## Cross-device private workout notes
+
+SQLite schema 14 and PostgreSQL migration 0009 add optional account sync
+for session-level private notes. Device-only notes require owner approval
+before uploading. A fresh installation restores a synced note on workout
+detail. Workout feed contracts and frozen workout requests remain separate.
+See [implementation evidence](IMPLEMENTATION.md#cross-device-private-workout-notes)
+for connected coverage and compatibility.

@@ -221,6 +221,12 @@ Migration `0003` adds the minimal profile and irreversible account-retirement
 barrier; apply it before enabling initialization. Normal requests require a
 non-owner `NOBYPASSRLS` role; do not run the API with migration credentials.
 
+## Pre-push verification
+
+Follow the [CI verification procedure](docs/CI_VERIFICATION.md) for the complete
+API and Flutter suites, generated-code checks, platform builds and environment
+requirements.
+
 ## Connected synchronization development
 
 Run the actual Flutter HTTP client against signed test JWTs and restricted

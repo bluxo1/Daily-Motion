@@ -67,6 +67,11 @@ abstract interface class TrainingPreferencesTransport {
   Future<TrainingPreferencesResultDto> saveTrainingPreferences(String body);
 }
 
+abstract interface class WorkoutNotesTransport {
+  Future<PrivateNoteStateDto> workoutNote(String sessionId);
+  Future<PrivateNoteResultDto> saveWorkoutNote(String sessionId, String body);
+}
+
 class HttpSyncTransport
     implements
         SyncTransport,
@@ -74,7 +79,31 @@ class HttpSyncTransport
         WorkoutResolutionTransport,
         StructuralWorkoutTransport,
         MeasuredWorkoutTransport,
-        TrainingPreferencesTransport {
+        TrainingPreferencesTransport,
+        WorkoutNotesTransport {
+  @override
+  Future<PrivateNoteStateDto> workoutNote(String sessionId) async =>
+      PrivateNoteStateDto.fromJson(
+        await _request(
+          'GET',
+          '/v4/workout-notes/${Uri.encodeComponent(sessionId)}',
+          contract: 4,
+        ),
+      );
+
+  @override
+  Future<PrivateNoteResultDto> saveWorkoutNote(
+    String sessionId,
+    String body,
+  ) async => PrivateNoteResultDto.fromJson(
+    await _request(
+      'PUT',
+      '/v4/workout-notes/${Uri.encodeComponent(sessionId)}',
+      body: body,
+      contract: 4,
+    ),
+  );
+
   @override
   Future<Json> resolveWorkout(String frozenBody) => _request(
     'POST',
