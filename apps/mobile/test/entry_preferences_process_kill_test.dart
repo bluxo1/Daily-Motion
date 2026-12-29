@@ -121,6 +121,7 @@ void main() {
             }
             final after = frozenRows(file);
             if (action == 'save' || stage == 'after') {
+              expect(after.remove('routine_resolutions'), isEmpty);
               expect(after['workout_note_sync'], isEmpty);
               if (!before.containsKey('workout_note_sync')) {
                 after.remove('workout_note_sync');
