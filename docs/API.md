@@ -8,6 +8,14 @@ Status: accepted planning baseline. Updated: 2026-10-13. The Phase 0 service imp
 
 Keep a small versioned HTTP/JSON surface around domain capabilities. FastAPI owns authorization and authoritative cloud mutations; mobile domain controllers own immediate local actions. Numerical prediction and assistant interfaces are planned now but implemented only in their roadmap phases.
 
+## Simple supersets
+
+The internal [simple superset extension](SIMPLE_SUPERSETS.md) uses contract 7
+at `/v7/me` and `/v7/sync/*`. Workout commands create a grouped session or
+replace its ordered membership. Routine publications carry groups in immutable
+template content. PostgreSQL migration `0010` and SQLite schema 15 establish the
+reader boundary for grouped data.
+
 ## Account training preferences
 
 `GET /v4/account/training-preferences` reads the verified owner's setup

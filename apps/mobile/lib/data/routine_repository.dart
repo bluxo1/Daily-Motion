@@ -154,16 +154,30 @@ extension LocalRoutines on WorkoutRepository {
         'The routine changed. Reload before starting a workout.',
       );
       final payload = current!.plan.json..['timezone'] = timezone;
+      final ids = <String, String>{};
       for (final exercise in (payload['exercises'] as List).cast<Json>()) {
-        exercise['session_exercise_id'] = newId();
+        final id = newId();
+        ids[exercise['session_exercise_id'] as String] = id;
+        exercise['session_exercise_id'] = id;
         for (final item in (exercise['sets'] as List).cast<Json>()) {
           item['set_id'] = newId();
         }
       }
+      final groups = workoutSupersets(payload);
+      for (final group in groups) {
+        group['exercise_ids'] = [
+          for (final id in group['exercise_ids'] as List) ids[id]!,
+        ];
+      }
       final session = newId();
       // Existing validation, active-session guard, working state and outbox stay
       // together with the start receipt. No network or provider action occurs.
-      await _commit(session, 'create_session', payload, notify: false);
+      await _commit(
+        session,
+        groups.isEmpty ? 'create_session' : 'create_grouped_session',
+        payload,
+        notify: false,
+      );
       await db.customStatement(
         'INSERT INTO routine_starts(attempt_id,owner_id,routine_id,template_id,timezone,session_id) VALUES(?,?,?,?,?,?)',
         [attemptId, ownerId, routineId, templateId, timezone, session],

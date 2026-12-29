@@ -374,6 +374,14 @@ class WorkoutRepository {
     _signalCommit(Duration.zero);
   }
 
+  Future<bool> editWorkoutSupersets(
+    String id,
+    int reviewedSequence,
+    List<Json> groups,
+  ) => _commit(id, 'set_supersets', {
+    'supersets': groups,
+  }, reviewedSequence: reviewedSequence);
+
   Future<bool> commit(String id, String command, Json payload) =>
       _commit(id, command, payload);
 
@@ -424,7 +432,9 @@ class WorkoutRepository {
     final timing = isRecordCommand(command) ? await _restClock.sample() : null;
     final result = await db.transaction(() async {
       await _guard();
-      if (structural || isMeasurementCommand(command)) {
+      if (structural ||
+          isMeasurementCommand(command) ||
+          isSupersetCommand(command)) {
         await _requireLegacySync();
       }
       require(
@@ -473,8 +483,7 @@ class WorkoutRepository {
           throw const ReviewedSetChanged();
         }
       }
-      final creating =
-          command == 'create_session' || command == 'create_empty_session';
+      final creating = isWorkoutCreation(command);
       final newExercises = creating
           ? (payload['exercises'] as List).cast<Json>()
           : (command == 'add_exercise' ||
@@ -493,7 +502,9 @@ class WorkoutRepository {
               item['set_id'] as String,
           ],
         ];
-        if (structural) await _guardWorkoutRoutineIdentities(ids);
+        if (structural || isSupersetCommand(command)) {
+          await _guardWorkoutRoutineIdentities(ids);
+        }
         for (final child in ids) {
           final used = await db
               .customSelect(
@@ -592,14 +603,18 @@ class WorkoutRepository {
       // A dependent offline edit can originate at revision zero. Its wire
       // revision is assigned only after its predecessor receives a receipt.
       final validationOperation =
-          (structural || isMeasurementCommand(command)) &&
+          (structural ||
+                  isMeasurementCommand(command) ||
+                  isSupersetCommand(command)) &&
               !creating &&
               branchBase == 0
           ? {...domainOperation, 'expected_revision': 1}
           : domainOperation;
       validateEnvelope(validationOperation);
       try {
-        if (isMeasurementCommand(command)) {
+        if (isSupersetCommand(command)) {
+          validateTransport('SupersetWorkoutOperation', validationOperation);
+        } else if (isMeasurementCommand(command)) {
           validateTransport('MeasuredWorkoutOperation', validationOperation);
         } else if (structural) {
           validateTransport('EditWorkoutOperation', validationOperation);
@@ -654,23 +669,28 @@ class WorkoutRepository {
         ]);
         if (isRecordCommand(command) &&
             payload['execution_status'] != 'skipped') {
-          final item = allSets(next)
-              .firstWhere((s) => s['set_id'] == payload['set_id']);
-          final rest = item['planned']['rest_seconds'] as int;
-          await db.customStatement(
-            'INSERT INTO rest_timers(session_id,anchor,deadline,monotonic_us,continuity_id,uncertain) VALUES(?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET anchor=excluded.anchor,deadline=excluded.deadline,monotonic_us=excluded.monotonic_us,continuity_id=excluded.continuity_id,uncertain=excluded.uncertain',
-            [
-              id,
-              timing!.wall.toUtc().toIso8601String(),
-              timing.wall
-                  .toUtc()
-                  .add(Duration(seconds: rest))
-                  .toIso8601String(),
-              timing.elapsedUs,
-              timing.continuityId,
-              timing.elapsedUs == null || timing.continuityId == null ? 1 : 0,
-            ],
-          );
+          final rest = restAfterRecord(next, payload);
+          if (rest == null) {
+            await db.customStatement(
+              'DELETE FROM rest_timers WHERE session_id=?',
+              [id],
+            );
+          } else {
+            await db.customStatement(
+              'INSERT INTO rest_timers(session_id,anchor,deadline,monotonic_us,continuity_id,uncertain) VALUES(?,?,?,?,?,?) ON CONFLICT(session_id) DO UPDATE SET anchor=excluded.anchor,deadline=excluded.deadline,monotonic_us=excluded.monotonic_us,continuity_id=excluded.continuity_id,uncertain=excluded.uncertain',
+              [
+                id,
+                timing!.wall.toUtc().toIso8601String(),
+                timing.wall
+                    .toUtc()
+                    .add(Duration(seconds: rest))
+                    .toIso8601String(),
+                timing.elapsedUs,
+                timing.continuityId,
+                timing.elapsedUs == null || timing.continuityId == null ? 1 : 0,
+              ],
+            );
+          }
         }
       }
       if (command == 'complete_session' || command == 'abandon_session') {
@@ -855,6 +875,7 @@ class WorkoutRepository {
     String id, {
     bool structural = true,
     bool measurement = true,
+    bool supersets = false,
   }) => db.transaction(() async {
     await _guard();
     final resolution = await _latestWorkoutResolution(id);
@@ -882,6 +903,7 @@ class WorkoutRepository {
     final op = jsonDecode(row.read<String>('operation')) as Json;
     if (!structural && isWorkoutEditCommand(op['command'])) return null;
     if (!measurement && isMeasurementCommand(op['command'])) return null;
+    if (!supersets && isSupersetCommand(op['command'])) return null;
     if (await _recoveryRequired() && !await _eligibleRecoveryHead(row)) {
       return null;
     }

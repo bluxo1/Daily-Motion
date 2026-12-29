@@ -69,6 +69,10 @@ No O3 decision or implementation is approved by this plan.
 | Grouping/notes PRs, kept separate when review size warrants | routine/session editors, grouping/note domain, snapshot/history DTOs | Explicit ordered memberships; bounded private notes; compatibility design first | Simple supersets only; no inferred rest, physiological claims or AI processing of notes | Preserve old ungrouped order and old snapshots; no implicit pairing of neighbors | Repeated exercises, traversal/delayed logging, immutable templates, substitutions, notes privacy/size/error checks, source-level and connected parity |
 | Entry UX PR: editable duplication/undo | SetEditor, drafts/controller and explicit correction/undo domain | Draft-only duplication may need none; undo-to-pending requires reviewed command semantics | Never turn copied targets/effort into performed work; confirm undo retention/lifecycle | Preserve old observations and frozen bytes; no destructive row reset | Restarted draft remains uncompleted, repeated taps, write failures, correction/undo after completion, owner replacement and timer unaffected |
 
+The [simple superset implementation](SIMPLE_SUPERSETS.md) covers ordered routine
+and workout membership, round logging and durable rest with the internal
+contract 7 gate. Device and release qualification stay open.
+
 The original sequence proposed PR23 profile onboarding, PR24 admission and
 capability control, and PR25 conflict resolution. The current checkpoint above
 records the actual order and next work.

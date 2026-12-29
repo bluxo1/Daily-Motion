@@ -18,14 +18,14 @@ from daily_motion.models import (
     Workout,
     WorkoutSet,
 )
-from daily_motion.routine_contracts import PublishRoutineTemplate, RoutineOperation
+from daily_motion.routine_contracts import RoutineOperation
 from daily_motion.sync import DomainError
 
 
 def apply_routine_change(
     db: Session, owner: UUID, op: RoutineOperation, state: OwnerState, routine: Routine | None
 ) -> Routine:
-    payload = PublishRoutineTemplate.model_validate(op.payload)
+    payload = op.template_model.model_validate(op.payload)
     identifiers = [payload.template_id]
     if op.command == "create_routine":
         identifiers.append(op.aggregate_id)

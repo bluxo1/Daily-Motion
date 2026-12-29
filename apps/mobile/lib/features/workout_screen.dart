@@ -17,6 +17,7 @@ import 'exercise_catalog_screen.dart';
 import 'substitution_reason_dialog.dart';
 import 'add_workout_set_dialog.dart';
 import 'workout_note_section.dart';
+import 'superset_editor.dart';
 
 AnimationStyle? _workoutModalAnimationStyle(BuildContext context) {
   // iOS reports Reduce Motion separately from Android's Remove animations.
@@ -207,7 +208,11 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
     }
   }
 
-  Future<void> correct(Json exercise, Json item) async {
+  Future<void> openSet(
+    Json exercise,
+    Json item, {
+    bool correction = true,
+  }) async {
     if (correctionOpen ||
         finishing ||
         editingExercises ||
@@ -223,35 +228,100 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
         useSafeArea: true,
         enableDrag: false,
         showDragHandle: false,
-        builder: (sheetContext) => Padding(
-          padding: EdgeInsets.only(
-            bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
-          ),
-          child: SafeArea(
-            top: false,
-            child: SetEditor(
-              key: ValueKey('correct-${item['set_id']}'),
-              sessionId: widget.sessionId,
-              exercise: exercise,
-              item: item,
-              correction: true,
-              onSaved: () {
-                if (!sheetContext.mounted) return;
-                final sheet = ModalRoute.of(sheetContext);
-                if (sheet == null || !sheet.isActive) return;
-                final navigator = sheet.navigator!;
-                if (sheet.isCurrent) {
-                  navigator.pop();
-                } else {
-                  navigator.removeRoute(sheet);
-                }
-              },
+        builder: (sheetContext) {
+          final editor = SetEditor(
+            key: ValueKey(
+              '${correction ? 'correct' : 'superset'}-${item['set_id']}',
             ),
+            sessionId: widget.sessionId,
+            exercise: exercise,
+            item: item,
+            correction: correction,
+            onSaved: () {
+              if (!sheetContext.mounted) return;
+              final sheet = ModalRoute.of(sheetContext);
+              if (sheet == null || !sheet.isActive) return;
+              final navigator = sheet.navigator!;
+              if (sheet.isCurrent) {
+                navigator.pop();
+              } else {
+                navigator.removeRoute(sheet);
+              }
+            },
+          );
+          return Padding(
+            padding: EdgeInsets.only(
+              bottom: MediaQuery.of(sheetContext).viewInsets.bottom,
+            ),
+            child: SafeArea(
+              top: false,
+              child: correction
+                  ? editor
+                  : SingleChildScrollView(
+                      padding: const EdgeInsets.all(16),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Align(
+                            alignment: AlignmentDirectional.centerEnd,
+                            child: IconButton(
+                              tooltip: 'Close set editor',
+                              onPressed: () => Navigator.of(sheetContext).pop(),
+                              icon: const Icon(Icons.close),
+                            ),
+                          ),
+                          editor,
+                        ],
+                      ),
+                    ),
+            ),
+          );
+        },
+      );
+    } finally {
+      correctionOpen = false;
+    }
+  }
+
+  Future<void> editSupersets(Json workout, List<Json> exercises) async {
+    if (editingExercises || finishing || correctionOpen) return;
+    final repository = ref.read(repositoryProvider);
+    setState(() => editingExercises = true);
+    try {
+      final original = workoutSupersets(workout);
+      final result = await Navigator.of(context).push<List<Json>>(
+        MaterialPageRoute(
+          builder: (_) =>
+              SupersetEditor(exercises: exercises, groups: original),
+        ),
+      );
+      if (!mounted ||
+          !identical(ref.read(repositoryProvider), repository) ||
+          result == null ||
+          canonicalJson(result) == canonicalJson(original)) {
+        return;
+      }
+      await repository.editWorkoutSupersets(
+        widget.sessionId,
+        workout['local_seq'] as int,
+        result,
+      );
+      if (mounted && identical(ref.read(repositoryProvider), repository)) {
+        ref.invalidate(workoutsProvider);
+      }
+    } catch (failure) {
+      if (!mounted) return;
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(
+          content: Text(
+            failure is WorkoutValidation
+                ? failure.message
+                : 'Could not save supersets.',
           ),
         ),
       );
     } finally {
-      correctionOpen = false;
+      if (mounted) setState(() => editingExercises = false);
     }
   }
 
@@ -514,7 +584,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       label: exercise['name'] as String,
                       child: IconButton(
                         tooltip: 'Correct set ${index + 1}',
-                        onPressed: () => correct(exercise, item),
+                        onPressed: () => openSet(exercise, item),
                         icon: const Icon(Icons.edit_outlined),
                       ),
                     ),
@@ -523,14 +593,26 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
               !skipped &&
               pending.isNotEmpty) ...[
             const SizedBox(height: 16),
-            SetEditor(
-              key: ValueKey(pending.first['set_id']),
-              enabled: !finishing && !editingExercises,
-              sessionId: widget.sessionId,
-              exercise: exercise,
-              item: pending.first,
-              onSaved: () => unawaited(restoreTimer()),
-            ),
+            if (workoutSupersets(workout).any(
+              (group) => (group['exercise_ids'] as List).contains(
+                exercise['session_exercise_id'],
+              ),
+            ))
+              OutlinedButton(
+                onPressed: finishing || editingExercises
+                    ? null
+                    : () => openSet(exercise, pending.first, correction: false),
+                child: const Text('Log next set'),
+              )
+            else
+              SetEditor(
+                key: ValueKey(pending.first['set_id']),
+                enabled: !finishing && !editingExercises,
+                sessionId: widget.sessionId,
+                exercise: exercise,
+                item: pending.first,
+                onSaved: () => unawaited(restoreTimer()),
+              ),
           ],
         ],
       ),
@@ -711,6 +793,38 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                     icon: const Icon(Icons.add),
                     label: const Text('Add exercise'),
                   ),
+                ],
+                if (editable &&
+                    ref.watch(supersetEditingProvider) &&
+                    exercises.length >= 2)
+                  OutlinedButton(
+                    onPressed: editingExercises || finishing
+                        ? null
+                        : () => editSupersets(workout, exercises),
+                    child: const Text('Manage supersets'),
+                  ),
+                for (final (index, group) in workoutSupersets(
+                  workout,
+                ).indexed) ...[
+                  Text(
+                    'Superset ${index + 1}',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  Text(supersetMembers(group, exercises)),
+                  if (workout['status'] == 'active')
+                    if (nextSupersetSet(group, exercises) case final next?)
+                      OutlinedButton(
+                        onPressed: editingExercises || finishing
+                            ? null
+                            : () => openSet(
+                                next.exercise,
+                                next.item,
+                                correction: false,
+                              ),
+                        child: Text(
+                          'Round ${next.round} · Log ${next.exercise['name']}',
+                        ),
+                      ),
                 ],
                 for (final (index, exercise) in exercises.indexed)
                   exerciseSection(workout, exercise, index, editable: editable),

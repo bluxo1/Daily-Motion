@@ -21,9 +21,11 @@ class TrainingDatabase extends _$TrainingDatabase {
     ),
   );
 
+  // Older readers cannot interpret grouped workout or template JSON.
+  static const currentSchemaVersion = 15;
+
   @override
-  // An older reader must leave this owner file and its private notes intact.
-  int get schemaVersion => 14;
+  int get schemaVersion => currentSchemaVersion;
 
   @override
   MigrationStrategy get migration => MigrationStrategy(

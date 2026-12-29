@@ -135,6 +135,14 @@ class SyncCoordinator {
     return null;
   }
 
+  SupersetTransport? get supersetConnection {
+    final candidate = connection;
+    if (candidate case final SupersetTransport channel) {
+      return channel.supersetSyncEnabled ? channel : null;
+    }
+    return null;
+  }
+
   MeasuredWorkoutTransport? get measuredWorkoutConnection {
     final candidate = connection;
     if (candidate case final MeasuredWorkoutTransport channel) {
@@ -258,13 +266,20 @@ class SyncCoordinator {
       final routineChannel = routineConnection;
       final structuralChannel = structuralWorkoutConnection;
       final measuredChannel = measuredWorkoutConnection;
+      final supersetChannel = supersetConnection;
       final mixed =
+          supersetChannel != null ||
           routineChannel != null ||
           structuralChannel != null ||
           measuredChannel != null;
       // A validated context-only view for common lifecycle fields. Requests,
       // receipts and staged snapshots retain their original contract and bytes.
-      final identity = measuredChannel != null
+      final identity = supersetChannel != null
+          ? MeResponseDto.fromJson({
+              ...(await supersetChannel.supersetMe()).json,
+              'schema_version': 1,
+            })
+          : measuredChannel != null
           ? MeResponseDto.fromJson({
               ...(await measuredChannel.measurementMe()).json,
               'schema_version': 1,
@@ -302,19 +317,28 @@ class SyncCoordinator {
       final resolutionChannel = connection;
       if (resolutionChannel is WorkoutResolutionTransport ||
           structuralChannel != null ||
-          measuredChannel != null) {
+          measuredChannel != null ||
+          supersetChannel != null) {
         var accepted = false;
         for (final body in await repository.pendingWorkoutResolutions()) {
           if (!_canTransfer) return;
           final request = jsonDecode(body) as Json;
           final command = request['command'];
           final structural = command == 'keep_local_with_backup';
-          if (measuredChannel == null &&
+          final local = request['local'] as Json?;
+          if (supersetChannel == null &&
+              local != null &&
+              workoutSupersets(local).isNotEmpty) {
+            continue;
+          }
+          if (supersetChannel == null &&
+              measuredChannel == null &&
               request['local'] is Json &&
               workoutHasMeasurements(request['local'] as Json)) {
             continue;
           }
-          if (structuralChannel == null &&
+          if (supersetChannel == null &&
+              structuralChannel == null &&
               measuredChannel == null &&
               (structural ||
                   resolutionChannel is! WorkoutResolutionTransport)) {
@@ -322,7 +346,9 @@ class SyncCoordinator {
           }
           final Json response;
           try {
-            response = measuredChannel != null
+            response = supersetChannel != null
+                ? await supersetChannel.resolveWorkoutV7(body)
+                : measuredChannel != null
                 ? await measuredChannel.resolveWorkoutV6(body)
                 : structuralChannel != null
                 ? await structuralChannel.resolveWorkoutV5(body)
@@ -350,7 +376,13 @@ class SyncCoordinator {
             // Installing its shadow preserves the conflicted working branch
             // until the acknowledgement transaction can replace it.
             if (structural) {
-              if (measuredChannel != null) {
+              if (supersetChannel != null) {
+                await _bootstrapSupersets(
+                  supersetChannel,
+                  resolutionBody: body,
+                  result: response,
+                );
+              } else if (measuredChannel != null) {
                 await _bootstrapMeasuredWorkouts(
                   measuredChannel,
                   resolutionBody: body,
@@ -388,20 +420,29 @@ class SyncCoordinator {
         for (final root in roots) {
           final body = await repository.prepareHead(
             root,
-            structural: structuralChannel != null || measuredChannel != null,
-            measurement: measuredChannel != null,
+            structural:
+                supersetChannel != null ||
+                structuralChannel != null ||
+                measuredChannel != null,
+            measurement: supersetChannel != null || measuredChannel != null,
+            supersets: supersetChannel != null,
           );
           if (body != null) heads.add(body);
         }
-        if (routineChannel != null) {
+        if (routineChannel != null || supersetChannel != null) {
           for (final root in await repository.pendingRoutineRoots()) {
-            final body = await repository.prepareRoutineHead(root);
+            final body = await repository.prepareRoutineHead(
+              root,
+              supersets: supersetChannel != null,
+            );
             if (body != null) heads.add(body);
           }
         }
         final batch = packFrozenHeads(
           heads,
-          schemaVersion: measuredChannel != null
+          schemaVersion: supersetChannel != null
+              ? 7
+              : measuredChannel != null
               ? 6
               : structuralChannel != null
               ? 5
@@ -424,7 +465,12 @@ class SyncCoordinator {
           await repository.markMixedAttempts(batch.mutations);
         }
         if (!_canTransfer) return;
-        if (measuredChannel != null) {
+        if (supersetChannel != null) {
+          await repository.installSupersetAcknowledgements(
+            await supersetChannel.pushSupersets(batch.body),
+            batch.mutations,
+          );
+        } else if (measuredChannel != null) {
           final response = await measuredChannel.pushMeasuredWorkouts(
             batch.body,
           );
@@ -600,7 +646,13 @@ class SyncCoordinator {
       final structuralChannel = structuralWorkoutConnection;
       final routineChannel = routineConnection;
       final measuredChannel = measuredWorkoutConnection;
-      if (measuredChannel != null) {
+      final supersetChannel = supersetConnection;
+      if (supersetChannel != null) {
+        final result = await supersetChannel.pullSupersets(cursor);
+        await repository.installSupersetPull(result, requestedCursor: cursor);
+        if (result.changes.isNotEmpty) await _notifyInstalled();
+        if (!result.hasMore) return _canTransfer;
+      } else if (measuredChannel != null) {
         final result = await measuredChannel.pullMeasuredWorkouts(cursor);
         await repository.installMeasuredWorkoutPull(
           result,
@@ -640,6 +692,8 @@ class SyncCoordinator {
   }
 
   Future<void> _bootstrapActive() {
+    final supersets = supersetConnection;
+    if (supersets != null) return _bootstrapSupersets(supersets);
     final measured = measuredWorkoutConnection;
     if (measured != null) return _bootstrapMeasuredWorkouts(measured);
     final structural = structuralWorkoutConnection;
@@ -729,6 +783,50 @@ class SyncCoordinator {
     );
     if (!_canTransfer) return;
     await repository.activateMeasuredWorkoutBootstrap(
+      current,
+      resolutionBody: resolutionBody,
+      result: result,
+    );
+    await _notifyInstalled();
+  }
+
+  Future<void> _bootstrapSupersets(
+    SupersetTransport channel, {
+    String? resolutionBody,
+    Json? result,
+  }) async {
+    final staged = await repository.stagedSupersetBootstrap();
+    var manifest = staged == null
+        ? null
+        : BootstrapManifest7Dto.fromJson(staged);
+    if (manifest != null &&
+        (resolutionBody != null ||
+            !DateTime.parse(manifest.expiresAt).isAfter(now().toUtc()))) {
+      await repository.discardBootstrap();
+      manifest = null;
+    }
+    if (manifest == null) {
+      final meta = await repository.syncMetadata();
+      if (!_canTransfer) return;
+      manifest = await channel.bootstrapSupersets(
+        meta['installation_id'] as String,
+      );
+      await repository.stageSupersetBootstrap(manifest);
+    }
+    final downloaded = await repository.stagedPageIndices();
+    for (var index = 0; index < manifest.pageCount; index++) {
+      if (!_canTransfer) return;
+      if (!downloaded.contains(index)) {
+        await repository.stageSupersetPage(
+          index,
+          await channel.supersetPage(manifest.token, index),
+        );
+      }
+    }
+    if (!_canTransfer) return;
+    final current = await channel.validateSupersetSnapshot(manifest.token);
+    if (!_canTransfer) return;
+    await repository.activateSupersetBootstrap(
       current,
       resolutionBody: resolutionBody,
       result: result,

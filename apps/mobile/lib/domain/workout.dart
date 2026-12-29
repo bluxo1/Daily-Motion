@@ -147,8 +147,13 @@ void validateEnvelope(Json operation) {
   }
   final payload = operation['payload'] as Json;
   final command = operation['command'];
-  if (command == 'create_session' || command == 'create_empty_session') {
-    _keys(payload, {'name', 'timezone', 'exercises'});
+  if (isWorkoutCreation(command)) {
+    _keys(payload, {
+      'name',
+      'timezone',
+      'exercises',
+      if (command == 'create_grouped_session') 'supersets',
+    });
     require(
       operation['expected_revision'] == 0,
       'Creates must expect revision zero.',
@@ -157,12 +162,14 @@ void validateEnvelope(Json operation) {
       ['UTC', 'Asia/Kolkata', 'Asia/Calcutta'].contains(payload['timezone']),
       'This foundation supports UTC and India timezones.',
     );
-  } else if (isWorkoutEditCommand(command)) {
+  } else if (isWorkoutEditCommand(command) || command == 'set_supersets') {
     require(
       operation['expected_revision'] != 0,
       'Review the current workout revision.',
     );
     switch (command) {
+      case 'set_supersets':
+        _keys(payload, {'supersets'});
       case 'add_exercise':
       case 'add_measured_exercise':
         _keys(payload, {'exercise'});
@@ -494,13 +501,96 @@ bool isWorkoutEditCommand(Object? command) => const {
   'substitute_exercise',
 }.contains(command);
 
+bool isSupersetCommand(Object? command) =>
+    command == 'create_grouped_session' || command == 'set_supersets';
+
+bool isWorkoutCreation(Object? command) =>
+    command == 'create_session' ||
+    command == 'create_empty_session' ||
+    command == 'create_grouped_session';
+
+List<Json> workoutSupersets(Json state) =>
+    (state['supersets'] as List? ?? const []).cast<Json>();
+
+void validateSupersets(Object? groups, Iterable<Json> exercises) {
+  require(groups is List && groups.length <= 25, 'Use up to 25 supersets.');
+  final available = exercises.map((e) => e['session_exercise_id']).toSet();
+  final used = <Object?>{};
+  for (final group in groups as List) {
+    require(group is Json, 'Review the superset membership.');
+    _keys(group as Json, {'exercise_ids', 'rest_seconds'});
+    final members = group['exercise_ids'];
+    final rest = group['rest_seconds'];
+    require(
+      members is List &&
+          members.length >= 2 &&
+          members.length <= 50 &&
+          members.every((id) => available.contains(id) && used.add(id)),
+      'Each superset needs at least two distinct exercises from this workout.',
+    );
+    require(
+      rest is int && rest >= 0 && rest <= 3600,
+      'Use 0 to 3600 seconds of group rest.',
+    );
+  }
+}
+
+/// The next planned unrecorded set follows the group order within each round.
+({int round, Json exercise, Json item})? nextSupersetSet(
+  Json group,
+  List<Json> exercises,
+) {
+  final byId = {for (final e in exercises) e['session_exercise_id']: e};
+  for (var round = 0; round < 100; round++) {
+    for (final id in group['exercise_ids'] as List) {
+      final exercise = byId[id]!;
+      final sets = (exercise['sets'] as List).cast<Json>();
+      if (exercise['skipped'] != true &&
+          round < sets.length &&
+          sets[round]['observation'] == null) {
+        return (round: round + 1, exercise: exercise, item: sets[round]);
+      }
+    }
+  }
+  return null;
+}
+
+/// Null means there is no new timer for this completion.
+int? restAfterRecord(Json state, Json payload) {
+  if (payload['execution_status'] == 'skipped') return null;
+  final exercised = payload['session_exercise_id'];
+  final recorded = payload['set_id'];
+  final byId = {
+    for (final exercise in (state['exercises'] as List).cast<Json>())
+      exercise['session_exercise_id']: exercise,
+  };
+  final items = (byId[exercised]!['sets'] as List).cast<Json>();
+  final ordinal = items.indexWhere((s) => s['set_id'] == recorded);
+  final group = workoutSupersets(state)
+      .where((g) => (g['exercise_ids'] as List).contains(exercised))
+      .firstOrNull;
+  if (group == null) return items[ordinal]['planned']['rest_seconds'] as int;
+  final members = group['exercise_ids'] as List;
+  if (members.last != exercised) return null;
+  for (final id in members) {
+    final sets = byId[id]!['sets'] as List;
+    if (ordinal >= sets.length) return null;
+    final observed = sets[ordinal]['observation'] as Json?;
+    if (observed == null || observed['execution_status'] == 'skipped') {
+      return null;
+    }
+  }
+  final seconds = group['rest_seconds'] as int;
+  return seconds == 0 ? null : seconds;
+}
+
 /// Reduce a validated operation without mutating its input or prior projection.
 Json? applyOperation(Json? previous, Json op, {int? revision}) {
   final command = op['command'];
   final payload = op['payload'] as Json;
   final id = op['aggregate_id'];
   Json state;
-  if (command == 'create_session' || command == 'create_empty_session') {
+  if (isWorkoutCreation(command)) {
     require(previous == null, 'This workout already exists.');
     require(
       payload['name'] is String &&
@@ -518,6 +608,13 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
     final ids = <String>{id as String};
     for (final raw in exercises) {
       _validateExercise(raw as Json, ids);
+    }
+    if (command == 'create_grouped_session') {
+      validateSupersets(payload['supersets'], exercises.cast<Json>());
+      require(
+        workoutSupersets(payload).isNotEmpty,
+        'Add a superset before starting.',
+      );
     }
     state = {
       ...copyJson(payload),
@@ -539,7 +636,20 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
     );
     state = copyJson(previous!);
     if (command == 'delete_session') return null;
-    if (isWorkoutEditCommand(command)) {
+    if (command == 'set_supersets') {
+      require(
+        state['status'] == 'active',
+        'Only active workouts can be edited.',
+      );
+      validateSupersets(
+        payload['supersets'],
+        (state['exercises'] as List).cast<Json>(),
+      );
+      state.remove('supersets');
+      if (workoutSupersets(payload).isNotEmpty) {
+        state['supersets'] = copyJson(payload)['supersets'];
+      }
+    } else if (isWorkoutEditCommand(command)) {
       _applyWorkoutEdit(state, command as String, payload);
     } else if (isObservationCommand(command)) {
       final exercises = (state['exercises'] as List).cast<Json>();
@@ -672,6 +782,11 @@ void _applyWorkoutEdit(Json state, String command, Json payload) {
     added['replaces_exercise_id'] = original['session_exercise_id'];
     added['substitution_reason'] = payload['reason'];
     exercises.insert(exercises.indexOf(original) + 1, added);
+    for (final group in workoutSupersets(state)) {
+      final members = group['exercise_ids'] as List;
+      final index = members.indexOf(original['session_exercise_id']);
+      if (index >= 0) members[index] = added['session_exercise_id'];
+    }
   }
 }
 

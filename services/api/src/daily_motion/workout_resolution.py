@@ -17,10 +17,10 @@ from daily_motion.contracts import (
 from daily_motion.measurement_contracts import (
     ReplaceWorkoutStructure6,
     RootProjection6,
-    WorkoutResolution6,
 )
 from daily_motion.models import Change, Receipt, RetiredId, Workout, WorkoutSet
 from daily_motion.structural_resolution import insert_projection_copy, install_structural_branch
+from daily_motion.superset_contracts import RootProjection7, WorkoutResolution7
 from daily_motion.sync import (
     DomainError,
     insert_workout,
@@ -65,10 +65,18 @@ def _validate_branch(
     compared_after = after
     compared_before = before
     if contract >= 5:
-        schema = RootProjection6 if contract == 6 else RootProjection5
+        schema = (
+            RootProjection7
+            if contract == 7
+            else RootProjection6
+            if contract == 6
+            else RootProjection5
+        )
         compared_after = schema.model_validate(after).model_dump(mode="json")
         compared_before = schema.model_validate(before).model_dump(mode="json")
-    if prescription(compared_after) != prescription(compared_before):
+    if prescription(compared_after) != prescription(compared_before) or (
+        compared_after.get("supersets") or []
+    ) != (compared_before.get("supersets") or []):
         raise DomainError("invalid_resolution_branch")
 
     sequences: set[int] = set()
@@ -132,7 +140,7 @@ def _save_copy(
     return branch
 
 
-def resolve(owner: UUID, request: WorkoutResolution6, *, contract: int = 3) -> dict[str, Any]:
+def resolve(owner: UUID, request: WorkoutResolution7, *, contract: int = 3) -> dict[str, Any]:
     encoded = canonical_json(request.model_dump(mode="json")).encode()
     if len(encoded) > COMMAND_LIMIT:
         raise HTTPException(413, detail={"code": "command_capacity"})
@@ -184,7 +192,9 @@ def resolve(owner: UUID, request: WorkoutResolution6, *, contract: int = 3) -> d
                         )
                         state.minimum_sync_contract = max(
                             state.minimum_sync_contract,
-                            6
+                            7
+                            if getattr(request.local, "supersets", None)
+                            else 6
                             if isinstance(request, ReplaceWorkoutStructure6)
                             and any(
                                 exercise.measurement_kind is not None

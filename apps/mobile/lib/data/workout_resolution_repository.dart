@@ -24,24 +24,27 @@ String _workoutStructure(Json workout) {
         as Json,
     transportSchemas,
   ) as Json;
-  return canonicalJson([
-    for (final exercise in (normalized['exercises'] as List).cast<Json>())
-      {
-        for (final entry in exercise.entries)
-          if (entry.key != 'sets' && entry.value != null)
-            entry.key: entry.value,
-        'sets': [
-          for (final item in (exercise['sets'] as List).cast<Json>())
-            {
-              ...item,
-              'planned': {
-                for (final entry in (item['planned'] as Json).entries)
-                  if (entry.value != null) entry.key: entry.value,
-              },
-            }..remove('observation'),
-        ],
-      },
-  ]);
+  return canonicalJson({
+    'supersets': workoutSupersets(workout),
+    'exercises': [
+      for (final exercise in (normalized['exercises'] as List).cast<Json>())
+        {
+          for (final entry in exercise.entries)
+            if (entry.key != 'sets' && entry.value != null)
+              entry.key: entry.value,
+          'sets': [
+            for (final item in (exercise['sets'] as List).cast<Json>())
+              {
+                ...item,
+                'planned': {
+                  for (final entry in (item['planned'] as Json).entries)
+                    if (entry.value != null) entry.key: entry.value,
+                },
+              }..remove('observation'),
+          ],
+        },
+    ],
+  });
 }
 
 enum WorkoutResolutionChoice {
@@ -139,7 +142,15 @@ extension WorkoutResolutionRepository on WorkoutRepository {
             choice == WorkoutResolutionChoice.keepLocalWithBackup)
           'copied_workout_id': newId(),
       };
-      final schema = workoutHasMeasurements(local)
+      final schema = workoutSupersets(local).isNotEmpty
+          ? switch (choice) {
+              WorkoutResolutionChoice.keepLocal => 'KeepLocalResolution7',
+              WorkoutResolutionChoice.keepLocalWithBackup =>
+                'ReplaceWorkoutStructure7',
+              WorkoutResolutionChoice.saveBoth => 'SaveBothResolution7',
+              _ => choice.schema,
+            }
+          : workoutHasMeasurements(local)
           ? switch (choice) {
               WorkoutResolutionChoice.keepLocal => 'KeepLocalResolution6',
               WorkoutResolutionChoice.keepLocalWithBackup =>

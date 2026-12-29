@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from daily_motion.measurement_contracts import RootProjection6
 from daily_motion.models import Exercise, Workout, WorkoutSet
+from daily_motion.superset_contracts import RootProjection7
 from daily_motion.sync import DomainError, require_unused_ids, validate_record_conventions
 from daily_motion.workout_editing_contracts import ReplaceWorkoutStructure, RootProjection5
 
@@ -29,7 +30,7 @@ def _validate_structure(
     request: ReplaceWorkoutStructure, before: RootProjection5 | RootProjection6
 ) -> set[UUID]:
     local = (
-        RootProjection6.model_validate(request.local.model_dump(mode="json"))
+        type(before).model_validate(request.local.model_dump(mode="json"))
         if isinstance(before, RootProjection6)
         else request.local
     )
@@ -166,6 +167,8 @@ def insert_projection_copy(
     copied = deepcopy(branch)
     exercise_ids = {exercise["session_exercise_id"]: uuid4() for exercise in copied["exercises"]}
     copy_ids = [copy_id, *exercise_ids.values()]
+    for group in copied.get("supersets") or []:
+        group["exercise_ids"] = [str(exercise_ids[member]) for member in group["exercise_ids"]]
     for exercise in copied["exercises"]:
         exercise_id = str(exercise_ids[exercise["session_exercise_id"]])
         exercise["session_exercise_id"] = exercise_id
@@ -191,6 +194,7 @@ def insert_projection_copy(
             started_at=branch["started_at"],
             ended_at=branch["ended_at"],
             status=branch["status"],
+            supersets=copied.get("supersets"),
         )
     )
     db.flush()
@@ -208,7 +212,9 @@ def install_structural_branch(
     *,
     contract: int = 5,
 ) -> None:
-    schema = RootProjection6 if contract == 6 else RootProjection5
+    schema = (
+        RootProjection7 if contract == 7 else RootProjection6 if contract == 6 else RootProjection5
+    )
     new_ids = _validate_structure(request, schema.model_validate(before))
     insert_projection_copy(db, owner, request.copied_workout_id, before, new_ids=frozenset(new_ids))
 
@@ -217,7 +223,9 @@ def install_structural_branch(
     db.execute(
         delete(Exercise).where(Exercise.owner_id == owner, Exercise.session_id == workout.id)
     )
-    _write_children(db, owner, workout.id, request.local.model_dump(mode="json"))
+    branch = request.local.model_dump(mode="json")
+    _write_children(db, owner, workout.id, branch)
+    workout.supersets = branch.get("supersets") or None
     workout.status = request.local.status
     workout.ended_at = request.local.ended_at
     workout.revision += 1

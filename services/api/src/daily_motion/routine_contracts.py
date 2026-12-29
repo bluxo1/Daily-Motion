@@ -5,7 +5,7 @@ Routine prescriptions are snapshots, never private catalog definitions.
 """
 
 import re
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, ClassVar, Literal
 from uuid import UUID
 
 from pydantic import BeforeValidator, Field, field_validator, model_validator
@@ -98,7 +98,11 @@ class RoutinePrescription(StrictModel):
             not exercise.name.strip(_DART_WHITE_SPACE) for exercise in self.exercises
         ):
             raise ValueError("Name the routine and exercises")
-        CreateSession.model_validate(self.model_dump(mode="json", exclude_unset=True))
+        CreateSession.model_validate(
+            self.model_dump(
+                mode="json", exclude_unset=True, include={"name", "timezone", "exercises"}
+            )
+        )
         if any(
             item.set_purpose == "backoff" and item.set_class != "working"
             for exercise in self.exercises
@@ -124,7 +128,7 @@ def _reserve_routine_capacity(prescription: dict[str, Any]) -> None:
         **common,
         "schema_version": 2,
         "aggregate_type": "workout_session",
-        "command": "create_session",
+        "command": "create_grouped_session" if "supersets" in prescription else "create_session",
         "environment_id": identity,
         "origin_incarnation": identity,
         "origin_generation": identity,
@@ -156,6 +160,7 @@ class PublishRoutineTemplate(StrictModel):
 
 
 class RoutineOperation(StrictModel):
+    template_model: ClassVar[type[PublishRoutineTemplate]] = PublishRoutineTemplate
     mutation_id: CanonicalUuidV2
     installation_id: CanonicalUuidV2
     aggregate_type: Literal["routine"]
@@ -175,7 +180,7 @@ class RoutineOperation(StrictModel):
 
     @model_validator(mode="after")
     def valid_template(self) -> "RoutineOperation":
-        template = PublishRoutineTemplate.model_validate(self.payload)
+        template = self.template_model.model_validate(self.payload)
         if self.command == "create_routine":
             if self.expected_revision != 0 or template.predecessor_template_id is not None:
                 raise ValueError("A new routine has no predecessor and expects revision zero")

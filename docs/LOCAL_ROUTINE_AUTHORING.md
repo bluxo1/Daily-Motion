@@ -122,10 +122,12 @@ Raw dated commands/results, failures, hashes and the review patch belong in the
 task-owned `OVERNIGHT_HANDOFF.md`; historical Phase 0 receipts are not rewritten.
 
 Not implemented: routine conflict resolution, routine export,
-archive/delete UI, custom catalog synchronization, supersets,
+archive/delete UI, custom catalog synchronization,
 rep ranges, effort targets, duration/distance or source IDs in the wire contract.
 The current foundation supports a single rep target, optional load and rest.
 Unsaved routine forms remain in memory; only an acknowledged Save is durable.
+Group authoring and synchronized template snapshots are covered in
+[Simple supersets](SIMPLE_SUPERSETS.md).
 Existing persistent workout-entry drafts are unchanged. Screen-reader/hardware,
 phone performance, native protection and hosted/provider qualification remain
 open. O3 G0 and D1–D11 remain unapproved; G1/B4/B5 implementation is unchanged.

@@ -112,7 +112,9 @@ void main() {
               expect(raw.select('PRAGMA foreign_key_check'), isEmpty);
               expect(
                 raw.select('PRAGMA user_version').single.values.single,
-                action == 'save' || stage == 'after' ? 14 : 7,
+                action == 'save' || stage == 'after'
+                    ? TrainingDatabase.currentSchemaVersion
+                    : 7,
               );
             } finally {
               raw.close();

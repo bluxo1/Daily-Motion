@@ -846,7 +846,7 @@ void main() {
             .data
             .values
             .single,
-        14,
+        TrainingDatabase.currentSchemaVersion,
       );
       final saved = await save();
       await reopen();

@@ -278,7 +278,7 @@ void main() {
           try {
             expect(
               raw.select('PRAGMA user_version').single.values.single,
-              stage == 'after' ? 14 : 6,
+              stage == 'after' ? TrainingDatabase.currentSchemaVersion : 6,
             );
             expect(
               raw.select('PRAGMA integrity_check').single.values.single,
@@ -421,7 +421,7 @@ void main() {
   for (final boundary in [
     'INSERT INTO routine_sync_state',
     'INSERT INTO routine_mutations',
-    'PRAGMA user_version=14',
+    'PRAGMA user_version=${TrainingDatabase.currentSchemaVersion}',
   ]) {
     test(
       'interrupted migration at $boundary rolls back all new state and safely retries',

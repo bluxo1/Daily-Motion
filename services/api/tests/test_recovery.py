@@ -144,7 +144,7 @@ def backup(lab: RecoveryLab) -> dict[str, Any]:
             snapshot = bootstrap(owner_a)
             bootstrap(owner_b)
             baseline = fingerprint(admin)
-            assert baseline["revision"] == "0009"
+            assert baseline["revision"] == "0010"
             assert len(baseline["rows"]) == 18
             assert baseline["rows"]["workout_editing_owners"]["count"] == 0
             assert baseline["rows"]["workout_notes"]["count"] == 2
@@ -245,7 +245,9 @@ def test_recovery_and_retirement_downgrade_is_refused_without_data_loss(
     root = Path(__file__).parents[1]
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "migrations"))
-    with pytest.raises(RuntimeError, match="^Private workout notes require a forward fix$"):
+    with pytest.raises(
+        RuntimeError, match="^Synchronized supersets require a forward fix; downgrade denied$"
+    ):
         with admin.begin() as connection:
             config.attributes["connection"] = connection
             alembic_command.downgrade(config, "0002")

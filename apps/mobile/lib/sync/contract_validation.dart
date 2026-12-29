@@ -175,7 +175,9 @@ Object? contractDefaults(Object? value, Json schema, Json definitions) {
 
 Json domainTransportOperation(Json operation, Json definitions) {
   final result = copyJson(operation);
-  final schema = isMeasurementCommand(operation['command'])
+  final schema = isSupersetCommand(operation['command'])
+      ? 'SupersetWorkoutOperation'
+      : isMeasurementCommand(operation['command'])
       ? 'MeasuredWorkoutOperation'
       : isWorkoutEditCommand(operation['command'])
       ? 'EditWorkoutOperation'

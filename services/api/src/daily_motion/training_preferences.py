@@ -29,14 +29,14 @@ def _state(owner: UUID, generation: UUID, prefs: TrainingPreferences | None) -> 
 
 def read_preferences(owner: UUID) -> dict[str, Any]:
     with next_transaction(owner) as db:
-        owner_state = owner_guard(db, owner, contract=6)
+        owner_state = owner_guard(db, owner, contract=7)
         return _state(owner, owner_state.generation, db.get(TrainingPreferences, owner))
 
 
 def write_preferences(owner: UUID, request: TrainingPreferencesCommand) -> dict[str, Any]:
     digest = hashlib.sha256(canonical_json(request.model_dump(mode="json")).encode()).hexdigest()
     with next_transaction(owner) as db:
-        owner_state = owner_guard(db, owner, contract=6)
+        owner_state = owner_guard(db, owner, contract=7)
         current = db.get(TrainingPreferences, owner)
         snapshot = _state(owner, owner_state.generation, current)
         if request.expected_generation != owner_state.generation:

@@ -24,7 +24,7 @@ class InterruptedVersionDatabase extends TrainingDatabase {
   InterruptedVersionDatabase(File file) : super(NativeDatabase(file));
   @override
   Future<void> customStatement(String statement, [List<Object?>? args]) async {
-    if (statement == 'PRAGMA user_version=14') {
+    if (statement == 'PRAGMA user_version=$schemaVersion') {
       final created = await customSelect(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='custom_exercise_definitions'",
       ).get();
@@ -161,7 +161,7 @@ void main() {
             .data
             .values
             .single,
-        14,
+        db.schemaVersion,
       );
       final state = (await repo.workouts()).single;
       expect(state['status'], 'active');

@@ -7,12 +7,32 @@ against a historical schema that cannot contain its newer aggregate tables.
 
 from uuid import UUID
 
-from sqlalchemy import select
-from sqlalchemy.orm import Session
+from sqlalchemy import BigInteger, String, select
+from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from daily_motion.contracts import CreateSession, Operation
-from daily_motion.models import Exercise, RetiredId, Workout, WorkoutSet
+from daily_motion.models import Exercise, RetiredId, WorkoutSet
 from daily_motion.sync import DomainError
+
+
+class BaselineBase(DeclarativeBase):
+    pass
+
+
+class Workout(BaselineBase):
+    """The schema 0003 mapping used by the frozen writer."""
+
+    __tablename__ = "workouts"
+    __table_args__ = {"schema": "training"}
+
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True)
+    revision: Mapped[int] = mapped_column(BigInteger)
+    name: Mapped[str] = mapped_column(String(120))
+    timezone: Mapped[str] = mapped_column(String(80))
+    status: Mapped[str] = mapped_column(String(16))
+    started_at: Mapped[str]
+    ended_at: Mapped[str | None]
 
 
 def _create(db: Session, owner: UUID, op: Operation) -> Workout:
