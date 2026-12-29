@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../build_features.dart';
+import 'privacy_screen.dart';
 import 'workout_controller.dart';
 import 'workout_screen.dart';
 import 'sync_provider.dart';
@@ -182,6 +183,16 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         title: Text(['Train', 'History', 'Progress'][destination]),
         actions: [
           if (ref.watch(accountControllerProvider) case final account?) ...[
+            if (showcaseBuild)
+              IconButton(
+                tooltip: 'Privacy',
+                icon: const Icon(Icons.lock_outline),
+                onPressed: () => Navigator.of(context).push<void>(
+                  MaterialPageRoute(
+                    builder: (_) => PrivacyScreen(account: account),
+                  ),
+                ),
+              ),
             IconButton(
               tooltip: 'Entry preferences',
               icon: const Icon(Icons.tune),

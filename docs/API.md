@@ -8,6 +8,12 @@ Status: accepted planning baseline. Updated: 2026-10-13. The Phase 0 service imp
 
 Keep a small versioned HTTP/JSON surface around domain capabilities. FastAPI owns authorization and authoritative cloud mutations; mobile domain controllers own immediate local actions. Numerical prediction and assistant interfaces are planned now but implemented only in their roadmap phases.
 
+## Showcase privacy
+
+See [showcase privacy](PRIVACY.md) for the additive export, workout-deletion
+and account-deletion routes under `/v7/privacy/`. Existing sync routes, reader
+floors and schemas retain their normal behavior.
+
 ## Simple supersets
 
 The internal [simple superset extension](SIMPLE_SUPERSETS.md) uses contract 7

@@ -564,6 +564,7 @@ def run_flutter_http(
         "aud": "authenticated",
         "iat": now,
         "exp": now + timedelta(hours=1),
+        "amr": [{"method": "otp", "timestamp": int(now.timestamp())}],
     }
     token = jwt.encode(claims, key, algorithm="ES256")
     other_owner = uuid4()
@@ -575,6 +576,12 @@ def run_flutter_http(
         monkeypatch.setenv("DM_ENVIRONMENT", "showcase")
         monkeypatch.delenv("DM_JWT_PUBLIC_KEY_FILE")
         monkeypatch.setenv("DM_SHOWCASE_OWNER_IDS", json.dumps([str(owner), str(other_owner)]))
+        ledger = tmp_path / "privacy-ledger"
+        ledger.mkdir()
+        ledger_id = str(uuid4())
+        (ledger / "ledger-id").write_text(ledger_id, encoding="ascii")
+        monkeypatch.setenv("DM_SHOWCASE_ERASURE_LEDGER_DIR", str(ledger))
+        monkeypatch.setenv("DM_SHOWCASE_ERASURE_LEDGER_ID", ledger_id)
         # Stub discovery only. The actual auth dependency verifies each signed JWT.
         monkeypatch.setattr(
             auth,
@@ -666,6 +673,11 @@ def run_flutter_http(
             DM_SYNC_TOKEN_B=other_token,
             DM_SYNC_OWNER_RETIRE=str(retirement_owner),
             DM_SYNC_TOKEN_RETIRE=retirement_token,
+            DM_SYNC_NONRECENT_TOKEN=jwt.encode(
+                dict(claims, amr=[{"method": "token_refresh", "timestamp": int(now.timestamp())}]),
+                key,
+                algorithm="ES256",
+            ),
         )
         flutter_command = [flutter, "test", "test/" + test_file, "--machine"]
         if showcase:

@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, text
 from sqlalchemy.dialects.postgresql import insert
 
+from daily_motion import privacy_ledger
 from daily_motion.config import settings
 from daily_motion.models import (
     AccountRetirement,
@@ -79,6 +80,8 @@ def initialize_account(owner: UUID) -> dict[str, Any]:
                 403,
                 detail={"code": "account_inactive", "owner_id": str(owner), "schema_version": 1},
             )
+        if db.get(OwnerState, owner) is None:
+            privacy_ledger.verify(db, owner, 0)
         created = db.scalar(
             insert(OwnerState)
             .values(

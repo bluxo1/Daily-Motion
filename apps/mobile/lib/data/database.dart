@@ -17,6 +17,7 @@ class TrainingDatabase extends _$TrainingDatabase {
         sqlite.execute('PRAGMA journal_mode=WAL;');
         sqlite.execute('PRAGMA synchronous=FULL;');
         sqlite.execute('PRAGMA foreign_keys=ON;');
+        sqlite.execute('PRAGMA secure_delete=ON;');
       },
     ),
   );

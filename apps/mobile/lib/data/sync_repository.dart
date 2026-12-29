@@ -359,6 +359,9 @@ extension SynchronizationRepository on WorkoutRepository {
       "UPDATE outbox SET state='rejected',last_error='retired_id',request_digest=coalesce(request_digest,''),operation='{}',frozen_body=NULL WHERE session_id=?",
       [id],
     );
+    await db.customStatement('DELETE FROM routine_starts WHERE session_id=?', [
+      id,
+    ]);
     await db.customStatement('DELETE FROM sessions WHERE id=?', [id]);
     await db.customStatement('DELETE FROM shadows WHERE session_id=?', [id]);
     await db.customStatement('DELETE FROM bootstrap_pages');

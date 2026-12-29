@@ -124,6 +124,158 @@
         "title": "AcceptedTemplate7",
         "type": "object"
       },
+      "AccountErasureRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "confirmation": {
+            "const": "delete_account",
+            "title": "Confirmation",
+            "type": "string"
+          }
+        },
+        "required": [
+          "confirmation"
+        ],
+        "title": "AccountErasureRequest",
+        "type": "object"
+      },
+      "AccountErasureResult": {
+        "properties": {
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "provider_identity": {
+            "const": "operator_pending",
+            "default": "operator_pending",
+            "title": "Provider Identity",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 7,
+            "default": 7,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "status": {
+            "const": "training_erased",
+            "default": "training_erased",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_id"
+        ],
+        "title": "AccountErasureResult",
+        "type": "object"
+      },
+      "AccountExport": {
+        "properties": {
+          "erasure_epoch": {
+            "title": "Erasure Epoch",
+            "type": "integer"
+          },
+          "exported_at": {
+            "format": "date-time",
+            "title": "Exported At",
+            "type": "string"
+          },
+          "generation": {
+            "format": "uuid",
+            "title": "Generation",
+            "type": "string"
+          },
+          "observations": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Observations",
+            "type": "array"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "preferences": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Preferences"
+          },
+          "private_notes": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Private Notes",
+            "type": "array"
+          },
+          "profile": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile"
+          },
+          "routines": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Routines",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 7,
+            "default": 7,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "source": {
+            "const": "synchronized",
+            "default": "synchronized",
+            "title": "Source",
+            "type": "string"
+          },
+          "workouts": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "title": "Workouts",
+            "type": "array"
+          }
+        },
+        "required": [
+          "owner_id",
+          "generation",
+          "erasure_epoch",
+          "exported_at",
+          "profile",
+          "preferences",
+          "workouts",
+          "observations",
+          "routines",
+          "private_notes"
+        ],
+        "title": "AccountExport",
+        "type": "object"
+      },
       "AccountInitializeRequest": {
         "additionalProperties": false,
         "properties": {},
@@ -6011,6 +6163,96 @@
         ],
         "title": "ValidationError",
         "type": "object"
+      },
+      "WorkoutErasureRequest": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregate_id": {
+            "format": "uuid",
+            "title": "Aggregate Id",
+            "type": "string"
+          },
+          "aggregate_type": {
+            "const": "workout_session",
+            "title": "Aggregate Type",
+            "type": "string"
+          },
+          "confirmation": {
+            "const": "delete_workout",
+            "title": "Confirmation",
+            "type": "string"
+          },
+          "expected_generation": {
+            "format": "uuid",
+            "title": "Expected Generation",
+            "type": "string"
+          },
+          "expected_revision": {
+            "minimum": 1.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "installation_id": {
+            "format": "uuid",
+            "title": "Installation Id",
+            "type": "string"
+          },
+          "mutation_id": {
+            "format": "uuid",
+            "title": "Mutation Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+            "title": "Occurred At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mutation_id",
+          "installation_id",
+          "aggregate_type",
+          "aggregate_id",
+          "expected_revision",
+          "expected_generation",
+          "occurred_at",
+          "confirmation"
+        ],
+        "title": "WorkoutErasureRequest",
+        "type": "object"
+      },
+      "WorkoutErasureResult": {
+        "properties": {
+          "aggregate_id": {
+            "format": "uuid",
+            "title": "Aggregate Id",
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 7,
+            "default": 7,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "status": {
+            "const": "erased",
+            "default": "erased",
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_id",
+          "aggregate_id"
+        ],
+        "title": "WorkoutErasureResult",
+        "type": "object"
       }
     },
     "securitySchemes": {
@@ -7671,6 +7913,115 @@
           }
         ],
         "summary": "Get Me7"
+      }
+    },
+    "/v7/privacy/account-deletion": {
+      "post": {
+        "operationId": "account_deletion_v7_privacy_account_deletion_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AccountErasureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountErasureResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Account Deletion"
+      }
+    },
+    "/v7/privacy/export": {
+      "get": {
+        "operationId": "account_export_v7_privacy_export_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AccountExport"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Account Export"
+      }
+    },
+    "/v7/privacy/workout-deletion": {
+      "post": {
+        "operationId": "workout_deletion_v7_privacy_workout_deletion_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/WorkoutErasureRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/WorkoutErasureResult"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Workout Deletion"
       }
     },
     "/v7/sync/bootstrap": {
