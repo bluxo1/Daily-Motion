@@ -6,7 +6,11 @@ bool _isRoutineUuid(String value) =>
 
 const _routineProjection =
     'SELECT r.id,r.current_template_id,r.local_revision,'
-    't.local_revision AS template_revision,t.prescription '
+    't.local_revision AS template_revision,t.prescription,EXISTS('
+    'SELECT 1 FROM routine_resolutions a WHERE a.owner_id=r.owner_id '
+    'AND a.routine_id=r.id AND a.local_revision=r.local_revision-1 '
+    'AND a.cloud_template_id=r.current_template_id '
+    "AND a.decision IN ('keepRemote','saveBoth')) AS reviewed_selection "
     'FROM routines r LEFT JOIN workout_templates t ON '
     't.owner_id=r.owner_id AND t.routine_id=r.id AND t.id=r.current_template_id ';
 
@@ -14,9 +18,13 @@ const _routineProjection =
 /// Routine revisions are local CAS tokens, not sync revisions or receipts.
 extension LocalRoutines on WorkoutRepository {
   SavedRoutine _decodeRoutine(QueryRow row) {
+    final templateRevision = row.readNullable<int>('template_revision');
+    final editorRevision = row.read<int>('local_revision');
     require(
-      row.readNullable<int>('template_revision') ==
-              row.read<int>('local_revision') &&
+      templateRevision != null &&
+          (templateRevision == editorRevision ||
+              templateRevision < editorRevision &&
+                  row.read<int>('reviewed_selection') == 1) &&
           row.readNullable<String>('prescription') != null,
       'The saved routine could not be read safely. Its data has been retained.',
     );
@@ -24,7 +32,7 @@ extension LocalRoutines on WorkoutRepository {
       ownerId: ownerId,
       id: row.read<String>('id'),
       templateId: row.read<String>('current_template_id'),
-      localRevision: row.read<int>('local_revision'),
+      localRevision: editorRevision,
       plan: RoutinePlan.fromJson(
         jsonDecode(row.read<String>('prescription')) as Json,
       ),
@@ -81,33 +89,38 @@ extension LocalRoutines on WorkoutRepository {
         (current?.localRevision ?? 0) == expectedRevision,
         'This routine changed in another editor. Reload before saving; your draft is retained.',
       );
-      if (current == null) {
-        await db.customStatement(
-          'INSERT INTO routines(id,owner_id,local_revision) VALUES(?,?,0)',
-          [id, ownerId],
-        );
-      }
-      final revision = expectedRevision + 1;
-      final template = newId();
-      require(
-        _isRoutineUuid(template),
-        'Use a stable lowercase template UUID.',
-      );
-      await db.customStatement(
-        'INSERT INTO workout_templates(id,owner_id,routine_id,local_revision,prescription) VALUES(?,?,?,?,?)',
-        [template, ownerId, id, revision, encoded],
-      );
-      await db.customStatement(
-        'UPDATE routines SET current_template_id=?,local_revision=? WHERE owner_id=? AND id=?',
-        [template, revision, ownerId, id],
-      );
-      await db.journalRoutineTemplate(ownerId, id, template);
+      await _writeRoutineTemplate(id, current, encoded);
       changed = true;
       return (await _routine(id))!;
     });
     watch.stop();
     if (changed) _signalCommit(watch.elapsed);
     return saved;
+  }
+
+  Future<void> _writeRoutineTemplate(
+    String id,
+    SavedRoutine? current,
+    String prescription,
+  ) async {
+    if (current == null) {
+      await db.customStatement(
+        'INSERT INTO routines(id,owner_id,local_revision) VALUES(?,?,0)',
+        [id, ownerId],
+      );
+    }
+    final revision = (current?.localRevision ?? 0) + 1;
+    final template = newId();
+    require(_isRoutineUuid(template), 'Use a stable lowercase template UUID.');
+    await db.customStatement(
+      'INSERT INTO workout_templates(id,owner_id,routine_id,local_revision,prescription) VALUES(?,?,?,?,?)',
+      [template, ownerId, id, revision, prescription],
+    );
+    await db.customStatement(
+      'UPDATE routines SET current_template_id=?,local_revision=? WHERE owner_id=? AND id=?',
+      [template, revision, ownerId, id],
+    );
+    await db.journalRoutineTemplate(ownerId, id, template);
   }
 
   /// Caller retains the same attempt UUID until its result is known. The

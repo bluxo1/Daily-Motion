@@ -290,6 +290,7 @@ void main() {
           }
           final persisted = frozenRows(file);
           if (stage == 'after') {
+            expect(persisted.remove('routine_resolutions'), isEmpty);
             expect(persisted.remove('workout_note_sync'), isEmpty);
             expect(persisted.remove('workout_notes'), isEmpty);
             expect(persisted.remove('account_training_preferences'), isEmpty);
@@ -390,6 +391,7 @@ void main() {
     }
     expect(
       (frozenRows(file)
+          ..remove('routine_resolutions')
           ..remove('workout_note_sync')
           ..remove('workout_notes')
           ..remove('account_training_preferences')

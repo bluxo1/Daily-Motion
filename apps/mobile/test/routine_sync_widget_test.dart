@@ -384,7 +384,7 @@ void main() {
   );
 
   testWidgets(
-    'conflict review preserves and displays both plans without resolving either',
+    'conflict review can defer or confirm the remote plan while offline',
     (tester) async {
       final s = await store('a');
       final first = await s.repo.saveRoutine(
@@ -456,10 +456,21 @@ void main() {
       expect(find.text('Cloud plan'), findsOneWidget);
       expect(find.text('Cloud alternative'), findsOneWidget);
       expect(find.text('Local alternative'), findsWidgets);
-      await tester.tap(find.text('Close'));
+      await tester.tap(find.text('Resolve later'));
       await tester.pumpAndSettle();
       expect((await s.repo.routine(routineId))!.plan.name, 'Local alternative');
       expect(await s.repo.routinePendingCount(), 1);
+      await tester.tap(review);
+      await tester.pumpAndSettle();
+      expect(find.text('Keep local'), findsOneWidget);
+      expect(find.text('Save both'), findsOneWidget);
+      await tester.tap(find.text('Keep remote'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Confirm'));
+      await tester.pumpAndSettle();
+      expect(find.text('Cloud alternative'), findsOneWidget);
+      expect((await s.repo.routine(routineId))!.plan.name, 'Cloud alternative');
+      expect(await s.repo.routinePendingCount(), 0);
       await unmount(tester);
     },
   );

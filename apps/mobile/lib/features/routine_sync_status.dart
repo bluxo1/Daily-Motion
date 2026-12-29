@@ -1,5 +1,4 @@
 import 'dart:async';
-import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -8,6 +7,7 @@ import '../data/workout_repository.dart';
 import '../domain/routine.dart';
 import '../domain/workout.dart';
 import '../sync/coordinator.dart';
+import 'superset_editor.dart';
 import 'sync_provider.dart';
 import 'workout_controller.dart';
 
@@ -81,24 +81,18 @@ class _RoutineSyncStatusState extends ConsumerState<RoutineSyncStatus> {
 
   Future<void> review(WorkoutRepository repository) async {
     try {
-      final local = await repository.routine(widget.routine.id);
-      final details = await repository.routineSyncDetails(widget.routine.id);
+      final conflict = await repository.routineConflictReview(
+        widget.routine.id,
+      );
       if (!mounted ||
           !identical(ref.read(repositoryProvider), repository) ||
-          local == null ||
+          conflict == null ||
           ref.read(syncCoordinatorProvider)?.status.phase ==
               SyncPhase.accountDisabled) {
         return;
       }
-      final encoded = details?['server_shadow'] as String?;
-      final cloud = encoded == null ? null : jsonDecode(encoded) as Json;
-      final cloudPlan = cloud == null
-          ? null
-          : RoutinePlan.fromJson(
-              ((cloud['templates'] as List).last as Json)['prescription']
-                  as Json,
-            );
-      await showDialog<void>(
+      final cloudPlan = conflict.cloudPlan;
+      final choice = await showDialog<RoutineResolutionChoice>(
         context: context,
         builder: (context) => Consumer(
           builder: (context, ref, _) {
@@ -114,11 +108,10 @@ class _RoutineSyncStatusState extends ConsumerState<RoutineSyncStatus> {
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          const Text(
-                            'Both plans are retained. No changes are applied here.',
+                          ..._planPreview(
+                            'Your saved plan',
+                            conflict.local.plan,
                           ),
-                          const SizedBox(height: 16),
-                          ..._planPreview('Your saved plan', local.plan),
                           const SizedBox(height: 16),
                           if (cloudPlan != null)
                             ..._planPreview('Cloud plan', cloudPlan)
@@ -135,19 +128,58 @@ class _RoutineSyncStatusState extends ConsumerState<RoutineSyncStatus> {
               actions: [
                 TextButton(
                   onPressed: () => Navigator.pop(context),
-                  child: const Text('Close'),
+                  child: Text(available ? 'Resolve later' : 'Close'),
                 ),
+                if (available && cloudPlan != null)
+                  for (final choice in RoutineResolutionChoice.values)
+                    TextButton(
+                      onPressed: () => Navigator.pop(context, choice),
+                      child: Text(_choiceLabel(choice)),
+                    ),
               ],
             );
           },
         ),
       );
-    } catch (_) {
+      if (choice == null ||
+          !mounted ||
+          !identical(ref.read(repositoryProvider), repository)) {
+        return;
+      }
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (context) => AlertDialog(
+          scrollable: true,
+          title: Text(_choiceLabel(choice)),
+          content: Text(switch (choice) {
+            RoutineResolutionChoice.keepLocal =>
+              'Your saved plan will sync as a new version of this routine.',
+            RoutineResolutionChoice.keepRemote => 'The downloaded cloud plan will be used for future workouts on this device.',
+            RoutineResolutionChoice.saveBoth => 'The cloud plan stays on this routine. Your saved plan becomes a separate routine and syncs when connected.',
+          }),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              onPressed: () => Navigator.pop(context, true),
+              child: const Text('Confirm'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed == true &&
+          mounted &&
+          identical(ref.read(repositoryProvider), repository)) {
+        await repository.resolveRoutineConflict(conflict, choice);
+      }
+    } catch (error) {
       if (mounted && identical(ref.read(repositoryProvider), repository)) {
         ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
+          SnackBar(
             content: Text(
-              'Sync details could not be loaded. Your saved work is retained.',
+              error is WorkoutValidation ? error.toString() : 'The routine conflict could not be updated. Your saved work is retained.',
             ),
           ),
         );
@@ -164,7 +196,9 @@ class _RoutineSyncStatusState extends ConsumerState<RoutineSyncStatus> {
     final details = read.hasValue && !read.isLoading && !read.hasError
         ? read.value
         : null;
-    final capable = coordinator?.routineConnection != null;
+    final capable =
+        coordinator?.routineConnection != null ||
+        coordinator?.supersetConnection != null;
     if (widget.routine.ownerId != repository.ownerId ||
         status?.phase == SyncPhase.accountDisabled) {
       return const SizedBox.shrink();
@@ -191,10 +225,10 @@ class _RoutineSyncStatusState extends ConsumerState<RoutineSyncStatus> {
         : pending
         ? 'Pending routine sync'
         : 'Saved on this device';
-    final label = !capable
-        ? 'Saved on this device'
-        : conflict && !rejected
+    final label = conflict && !rejected
         ? 'Routine conflict'
+        : !capable
+        ? 'Saved on this device'
         : rejected || read.hasError
         ? 'Sync needs attention'
         : status?.phase == SyncPhase.authenticationRequired
@@ -219,28 +253,30 @@ class _RoutineSyncStatusState extends ConsumerState<RoutineSyncStatus> {
             ),
           if (capable && status?.cloudInterruptionExplanation != null)
             Text(status!.cloudInterruptionExplanation!),
-          if (capable && coordinator != null)
+          if (capable || conflict)
             Wrap(
               spacing: 8,
               runSpacing: 8,
               children: [
-                OutlinedButton.icon(
-                  key: ValueKey('routine-sync-retry-${widget.routine.id}'),
-                  focusNode: retryFocus,
-                  onPressed:
-                      busy || status?.phase == SyncPhase.authenticationRequired
-                      ? null
-                      : () => retry(coordinator, repository),
-                  icon: const Icon(Icons.sync),
-                  label: Text(
-                    conflict
-                        ? 'Refresh cloud status'
-                        : accepted
-                        ? 'Sync routine'
-                        : 'Retry routine sync',
+                if (capable && coordinator != null)
+                  OutlinedButton.icon(
+                    key: ValueKey('routine-sync-retry-${widget.routine.id}'),
+                    focusNode: retryFocus,
+                    onPressed:
+                        busy ||
+                            status?.phase == SyncPhase.authenticationRequired
+                        ? null
+                        : () => retry(coordinator, repository),
+                    icon: const Icon(Icons.sync),
+                    label: Text(
+                      conflict
+                          ? 'Refresh cloud status'
+                          : accepted
+                          ? 'Sync routine'
+                          : 'Retry routine sync',
+                    ),
                   ),
-                ),
-                if (conflict && !rejected)
+                if (conflict)
                   TextButton(
                     key: ValueKey('routine-sync-review-${widget.routine.id}'),
                     onPressed: () => review(repository),
@@ -254,11 +290,17 @@ class _RoutineSyncStatusState extends ConsumerState<RoutineSyncStatus> {
   }
 }
 
+String _choiceLabel(RoutineResolutionChoice choice) => switch (choice) {
+  RoutineResolutionChoice.keepLocal => 'Keep local',
+  RoutineResolutionChoice.keepRemote => 'Keep remote',
+  RoutineResolutionChoice.saveBoth => 'Save both',
+};
+
 List<Widget> _planPreview(String label, RoutinePlan plan) => [
   Semantics(header: true, child: Text(label)),
   Text(plan.name),
-  for (final exercise in plan.exercises) ...[
-    Text(exercise['name'] as String),
+  for (final (index, exercise) in plan.exercises.indexed) ...[
+    Text('${index + 1}. ${exercise['name']}'),
     Text(
       (exercise['sets'] as List)
           .map((raw) {
@@ -271,4 +313,8 @@ List<Widget> _planPreview(String label, RoutinePlan plan) => [
           .join('\n'),
     ),
   ],
+  for (final group in plan.supersets)
+    Text(
+      'Superset: ${supersetMembers(group, plan.exercises)} · ${group['rest_seconds']}s group rest',
+    ),
 ];

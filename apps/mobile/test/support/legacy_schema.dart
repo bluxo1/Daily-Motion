@@ -18,6 +18,7 @@ Future<void> reconstructSchemaFour(TrainingDatabase db) async {
   await db.customStatement('DROP TABLE account_training_preferences');
   await db.customStatement('DROP TABLE workout_resolutions');
   await db.customStatement('DROP TABLE entry_preferences');
+  await db.customStatement('DROP TABLE routine_resolutions');
   await db.customStatement('DROP TABLE routine_cloud_templates');
   await db.customStatement('DROP TABLE routine_mutations');
   await db.customStatement('DROP TABLE routine_sync_state');

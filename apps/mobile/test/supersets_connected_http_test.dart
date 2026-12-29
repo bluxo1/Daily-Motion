@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:daily_motion/data/database.dart';
 import 'package:daily_motion/data/workout_repository.dart';
+import 'package:daily_motion/domain/routine.dart';
 import 'package:daily_motion/domain/workout.dart';
 import 'package:daily_motion/sync/coordinator.dart';
 import 'package:daily_motion/sync/transport.dart';
@@ -116,6 +117,53 @@ void main() {
       expect(localSync.status.code, isNull);
       expect(completionSequence((await local.workout(id))!), 2);
       expect(await local.timerDeadline(id), isNull);
+
+      final localBase = (await local.routine(routine.id))!;
+      final peerBase = (await peer.routine(routine.id))!;
+      final originalWorkout = canonicalJson((await local.workout(id))!);
+      final localPlan = RoutinePlan.fromJson(
+        routine.plan.json..['name'] = 'Cloud group',
+      );
+      final peerPlan = RoutinePlan(
+        name: 'Reordered group',
+        exercises: peerBase.plan.exercises.reversed.toList(),
+        supersets: [
+          {
+            'exercise_ids':
+                (peerBase.plan.supersets.single['exercise_ids'] as List)
+                    .reversed
+                    .toList(),
+            'rest_seconds': 45,
+          },
+        ],
+      );
+      await local.saveRoutine(
+        id: routine.id,
+        expectedRevision: localBase.localRevision,
+        plan: localPlan,
+      );
+      await peer.saveRoutine(
+        id: routine.id,
+        expectedRevision: peerBase.localRevision,
+        plan: peerPlan,
+      );
+      await localSync.synchronize(force: true);
+      await peerSync.synchronize(force: true);
+      expect(peerSync.status.phase, SyncPhase.attention);
+      final review = (await peer.routineConflictReview(routine.id))!;
+      expect(review.cloudPlan!.json, localPlan.json);
+      expect(review.local.plan.json, peerPlan.json);
+      final copy = (await peer.resolveRoutineConflict(
+        review,
+        RoutineResolutionChoice.saveBoth,
+      ))!;
+      await peerSync.synchronize(force: true);
+      await localSync.synchronize(force: true);
+      expect(peerSync.status.phase, SyncPhase.synchronized);
+      expect(localSync.status.phase, SyncPhase.synchronized);
+      expect((await local.routine(copy))!.plan.json, peerPlan.json);
+      expect((await local.routine(routine.id))!.plan.json, localPlan.json);
+      expect(canonicalJson((await local.workout(id))!), originalWorkout);
     },
     skip: endpoint == null,
   );

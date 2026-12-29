@@ -300,6 +300,12 @@ Representative commands:
 - `delete_session`: explicit permanent deletion; no implicit create/upsert of retired IDs.
 - `update_profile` and `create_custom_variant`: independent roots with the same owner/idempotency discipline.
 
+Routine conflict resolution uses the existing commands and receipts. Keep local
+publishes a new template with the reviewed head as its predecessor. Save both
+creates a separate routine for the local plan. Keep remote and Resolve later need
+no API write. Routine-capable contracts 3, 5, 6 and 7 read the publications,
+subject to the existing owner contract floor for supersets.
+
 Every workout command checks/increments the session root revision, including changes to children. A completed session uses historical correction commands rather than silently reopening. Read endpoints support owner filters, pagination and bounded comparisons; offline screens normally read SQLite instead.
 
 ## Sync examples

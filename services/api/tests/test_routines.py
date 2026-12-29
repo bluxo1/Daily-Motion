@@ -224,6 +224,43 @@ def test_concurrent_revision_race_and_exact_duplicate_race(
     assert len(pull(owner, None, 100, 3)["changes"]) == 2
 
 
+def test_conflict_republication_and_fork_use_ordinary_owner_scoped_receipts(
+    owner: UUID, create_body: dict[str, Any], admin_engine: Engine
+) -> None:
+    original = routine_command(create_body)
+    assert accept(owner, original, 3)["status"] == "accepted"
+    cloud = publication(original)
+    assert accept(owner, cloud, 3)["status"] == "accepted"
+    local = publication(original)
+    local.payload["prescription"]["name"] = "Retained local plan"
+    conflict = accept(owner, local, 3)
+    assert conflict["current_revision"] == 2
+    assert conflict["status"] == "conflict"
+
+    replacement = publication(cloud, revision=2)
+    replacement.payload["prescription"] = deepcopy(local.payload["prescription"])
+    wrong_lineage = publication(original, revision=2)
+    assert accept(owner, wrong_lineage, 3)["error"]["code"] == "template_lineage_mismatch"
+    assert accept(owner, replacement, 3)["accepted_revision"] == 3
+    assert accept(owner, local, 3) == conflict
+
+    fork = routine_command({**create_body, "aggregate_id": str(uuid4())})
+    fork.payload["prescription"] = deepcopy(local.payload["prescription"])
+    fork_receipt = accept(owner, fork, 3)
+    assert fork_receipt["accepted_revision"] == 1
+    assert accept(owner, fork, 3) == dict(fork_receipt, status="duplicate")
+    changes = pull(owner, None, 100, 3)["changes"]
+    assert [c["revision"] for c in changes] == [1, 2, 3, 1]
+    assert [c["operation"]["payload"] for c in changes] == [
+        op.payload for op in (original, cloud, replacement, fork)
+    ]
+    other = uuid4()
+    with Session(admin_engine) as db, db.begin():
+        db.add(OwnerState(owner_id=other, generation=uuid4()))
+    assert pull(other, None, 100, 3)["changes"] == []
+    assert accept(other, replacement, 3)["current_revision"] == 0
+
+
 def test_failed_projection_receipt_and_contract_upgrade_roll_back_together(
     owner: UUID, create_body: dict[str, Any]
 ) -> None:

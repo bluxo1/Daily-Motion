@@ -635,7 +635,7 @@ extension RoutineSynchronization on WorkoutRepository {
     await _adoptRoutineHead(id);
   }
 
-  Future<void> _adoptRoutineHead(String id) async {
+  Future<void> _adoptRoutineHead(String id, {bool reviewed = false}) async {
     final state = (await _routineSyncRow(id))!;
     if (state.read<int>('has_conflict') != 0 ||
         await _routineUndelivered(id) != 0) {
@@ -652,6 +652,10 @@ extension RoutineSynchronization on WorkoutRepository {
           variables: [Variable(ownerId), Variable(id)],
         )
         .getSingle();
+    final currentRevision = current.read<int>('local_revision');
+    final alreadySelected =
+        current.readNullable<String>('current_template_id') ==
+        template['template_id'];
     final localTemplate = await db
         .customSelect(
           'SELECT routine_id,local_revision,prescription FROM workout_templates WHERE owner_id=? AND id=?',
@@ -661,15 +665,16 @@ extension RoutineSynchronization on WorkoutRepository {
           ],
         )
         .getSingleOrNull();
-    int editorRevision;
+    final editorRevision = currentRevision + 1;
     if (localTemplate != null) {
       if (localTemplate.read<String>('routine_id') != id ||
           localTemplate.read<String>('prescription') !=
               canonicalJson(plan.json)) {
         throw const ContractViolation('immutable_template_mismatch');
       }
-      editorRevision = localTemplate.read<int>('local_revision');
-      if (editorRevision < current.read<int>('local_revision')) {
+      if (!reviewed && alreadySelected) return;
+      if (!reviewed &&
+          localTemplate.read<int>('local_revision') < currentRevision) {
         await db.customStatement(
           'UPDATE routine_sync_state SET has_conflict=1 WHERE owner_id=? AND routine_id=?',
           [ownerId, id],
@@ -677,14 +682,6 @@ extension RoutineSynchronization on WorkoutRepository {
         return;
       }
     } else {
-      editorRevision =
-          (await db
-                  .customSelect(
-                    'SELECT coalesce(max(local_revision),0)+1 AS n FROM workout_templates WHERE owner_id=? AND routine_id=?',
-                    variables: [Variable(ownerId), Variable(id)],
-                  )
-                  .getSingle())
-              .read<int>('n');
       await db.customStatement(
         'INSERT INTO workout_templates(id,owner_id,routine_id,local_revision,prescription) VALUES(?,?,?,?,?)',
         [

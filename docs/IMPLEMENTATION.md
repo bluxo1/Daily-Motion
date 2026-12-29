@@ -13,6 +13,21 @@ follow the prescription and logging retains observation chronology. The
 existing durable rest timer uses the group target when a round qualifies.
 Contract 7 carries the same plans through the workout and routine feeds.
 
+## Routine conflict resolution
+
+Routine review offers Keep local, Keep remote, Save both and Resolve later.
+The [routine protocol](SYNC_PROTOCOL.md#routine-conflict-resolution) describes
+the offline decision and SQLite 16 migration. Normal routine publication,
+receipts and pull carry the outcome to other devices. Previously published
+templates and workout snapshots stay intact.
+
+Regression cases exercise a populated format-15 upgrade, deferred review,
+transaction rollback, reopening after a local decision, receipt replay after
+response loss, and a second cloud edit racing the reviewed publication. The
+connected grouped case checks divergent exercise order, superset traversal and
+an existing workout snapshot. These are desktop and connected test cases.
+Physical-device accessibility and durability qualification remains open.
+
 ## 2026-12-20 - Field-specific correction validation
 
 PR #38 merged as `47bc719`. Before submitting a correction, the controller
