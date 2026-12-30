@@ -118,9 +118,9 @@ showcase review starts from the core flows in the merged application.
 
 | Journey | Evidence and boundary |
 | --- | --- |
-| Onboarding and account continuity (PRD-01?03) | Account and preference tests exercise OTP UI, first setup, cached owner access and account isolation. The connected runner uses signed test identities. Rehearse OTP delivery and setup on the dedicated showcase before presenting it. |
+| Onboarding and account continuity (PRD-01 through PRD-03) | Account and preference tests exercise OTP UI, first setup, cached owner access and account isolation. The connected runner uses signed test identities. Rehearse OTP delivery and setup on the dedicated showcase before presenting it. |
 | Browse exercises and open the offline viewer (PRD-04) | The Train entry opens the existing catalog without starting a session. The narrow-layout navigation test covers search, return and viewer entry. Bundle/server tests cover local assets; the [viewer evidence](EXERCISE_VIEWER.md) records the upstream browser smoke test. Verify WebGL playback in the native WebView on the demo device. |
-| Create, run and finish a workout (PRD-05?14) | Routine activation, active edits, measured sets, supersets and corrections have widget, persistence and connected coverage. Undoing a recorded set back to unperformed remains open. Update a reusable plan separately in **My routines** after an in-session substitution. |
+| Create, run and finish a workout (PRD-05 through PRD-14) | Routine activation, active edits, measured sets, supersets and corrections have widget, persistence and connected coverage. Undoing a recorded set back to unperformed remains open. Update a reusable plan separately in **My routines** after an in-session substitution. |
 | History and progress (PRD-15) | Widget and repository tests cover history, comparable load/rep trends, original units and source observations. Holds and carries appear in workout history. Comparative duration/distance charts are outside the showcase flow. |
 | Sync and conflict review (PRD-16) | Connected tests use Flutter HTTP, file-backed SQLite and restricted PostgreSQL for offline operations, retry, bootstrap and explicit routine/workout conflict decisions. Rehearse the v7 flow with both demo devices on the isolated deployment. |
 | Export and deletion (PRD-17) | The connected privacy journey covers owner isolation, stale-peer correction, account export and permanent erasure. The [privacy guide](PRIVACY.md) covers independent checkpoints and operator cleanup. Verify the native save destination and actual backup/ledger custody in the target environment. |
@@ -142,3 +142,47 @@ JWKS discovery are simulated, and the runner uses a loopback HTTP test
 connection. Mobile build compilation and this harness complement the two-device
 run above. Real OTP delivery, mobile WebView rendering and physical-device
 storage and restart qualification require the equipped showcase environment.
+
+
+### Qualification record
+
+The audited application revision is `e03ac9245b1148467a206e4df907d8d9fe449091`.
+Its Git tree `9e43510d53fc33662738dc1962403205e4a5cdec` matches the tested
+PR #58 head `346e747`. All three required jobs passed. The API job reported
+799 passes with zero skips, including PostgreSQL recovery and signed synthetic
+Flutter HTTP cases. Both mobile jobs passed, including the narrow showcase
+navigation case and native compilation.
+[PR #58 checks](https://github.com/bluxo1/Daily-Motion/pull/58/checks)
+
+A fresh Linux run with disposable PostgreSQL 17.7 passed 662 tests and
+skipped 137 environment-gated cases. The local run was separate from the
+zero-skip CI run. Nine focused Flutter tests passed locally with the showcase
+preset, and Flutter analysis passed. Repository checks confirmed Alembic head
+`0010`, unchanged generated API contracts, static native configuration and
+the credential scan.
+The hosted service, database grants and certificate were not inspected.
+
+The Android profile APK built locally from that revision with Flutter 3.47.7,
+Dart 3.13.5, Node.js 24.20.0 and JDK 21.0.12.1. It uses the checked-in client
+placeholders. A demo install requires a rebuild with authorized client
+configuration and a new checksum.
+
+- Size: 261,442,086 bytes
+- SHA-256: `cb339b6e4aa24cfe97499a05883b3c99a94778e21230a356ab6f1a2f034481b0`
+- Android APK Signature Scheme v2 verification passed.
+- All 11 upstream viewer tests passed. All 2,990 packaged
+  viewer files matched the prepared bytes, including the catalog of 680
+  exercises and all 1,360 clips.
+
+| Area | Qualification result |
+| --- | --- |
+| Hosted admission | Code and runbook reviewed. The dedicated service requires HTTPS, asymmetric Supabase Auth, restricted PostgreSQL access with `sslmode=verify-full`, Alembic head `0010`, allowlisted subjects, contract 7 and an independent, durable POSIX erasure ledger. No dedicated endpoint, disposable identities, ledger mount or operator authorization were supplied for a live check. |
+| Training and conflict rehearsal | The synthetic connected suite exercises account initialization, preferences, plans and supersets, measured sets, offline logging and restart, notes, history/progress, sync and routine conflict review. Real OTP, same-account installation on two devices and the live end-to-end rehearsal remain unexecuted. |
+| Privacy rehearsal | The synthetic suite exercises both export scopes, workout erasure with a stale peer and account retirement. Native document saving, provider cleanup and the hosted ledger/backup procedure remain unexecuted. |
+| Native 3D and accessibility | Bundle checks and Flutter widget evidence cover assets, navigation and large text. No supported device session was available for offline WebView playback, native accessibility, or hardware storage and process-restart acceptance. |
+
+**Decision: no-go for a qualified live internal demonstration.** Resume with
+an authorized, isolated showcase deployment, disposable invited accounts and
+two supported device sessions. Use the [device procedures](DEVICE_QUALIFICATION.md)
+and both rehearsal scripts above. Record device model, OS, build digest and the
+result of each case. Public qualification remains separate.
