@@ -21,6 +21,7 @@ class _ExerciseViewerScreenState extends State<ExerciseViewerScreen> {
   WebViewController? _controller;
   bool _loading = true;
   bool _failed = false;
+  int _attempt = 0;
   bool get _supported => Platform.isAndroid || Platform.isIOS;
 
   @override
@@ -30,9 +31,14 @@ class _ExerciseViewerScreenState extends State<ExerciseViewerScreen> {
   }
 
   Future<void> _open() async {
+    final attempt = ++_attempt;
+    final previous = _server;
+    _server = null;
     try {
+      await previous?.close();
+      if (!mounted) return;
       final server = await ExerciseViewerServer.start(rootBundle);
-      if (!mounted) {
+      if (!mounted || attempt != _attempt) {
         await server.close();
         return;
       }
@@ -48,21 +54,40 @@ class _ExerciseViewerScreenState extends State<ExerciseViewerScreen> {
                 : NavigationDecision.prevent;
           },
           onPageFinished: (_) {
-            if (mounted) setState(() => _loading = false);
+            if (mounted && identical(_server, server)) {
+              setState(() => _loading = false);
+            }
+          },
+          onHttpError: (error) {
+            final uri = error.request?.uri;
+            if (uri != null && server.containsEntryPoint(uri)) _fail(server);
           },
           onWebResourceError: (error) {
-            if (mounted && error.isForMainFrame == true) {
-              setState(() => _failed = true);
-            }
+            if (error.isForMainFrame == true) _fail(server);
           },
         ),
       );
-      if (!mounted) return;
+      if (!mounted || attempt != _attempt) return;
       setState(() => _controller = controller);
       await controller.loadRequest(server.entryPoint);
     } catch (_) {
-      if (mounted) setState(() => _failed = true);
+      if (mounted && attempt == _attempt) setState(() => _failed = true);
     }
+  }
+
+  void _fail(ExerciseViewerServer server) {
+    if (mounted && identical(_server, server)) {
+      setState(() => _failed = true);
+    }
+  }
+
+  void _retry() {
+    setState(() {
+      _controller = null;
+      _failed = false;
+      _loading = true;
+    });
+    unawaited(_open());
   }
 
   @override
@@ -112,15 +137,33 @@ class _ExerciseViewerScreenState extends State<ExerciseViewerScreen> {
                 child: Text('The 3D viewer is available on Android and iOS.'),
               )
             : _failed
-            ? const Center(
-                child: Text('The 3D exercise library could not be opened.'),
+            ? Center(
+                child: SingleChildScrollView(
+                  padding: const EdgeInsets.all(24),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Text(
+                        'The 3D exercise library could not be opened.',
+                      ),
+                      OutlinedButton(
+                        onPressed: _retry,
+                        child: const Text('Retry 3D library'),
+                      ),
+                    ],
+                  ),
+                ),
               )
             : Stack(
                 fit: StackFit.expand,
                 children: [
                   if (controller != null) WebViewWidget(controller: controller),
                   if (_loading)
-                    const Center(child: CircularProgressIndicator()),
+                    const Center(
+                      child: CircularProgressIndicator(
+                        semanticsLabel: 'Loading 3D exercise library',
+                      ),
+                    ),
                 ],
               ),
       ),

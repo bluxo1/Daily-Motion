@@ -102,6 +102,8 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - if: runner.os == 'Linux'
+        run: flutter test --dart-define=DM_ENVIRONMENT=showcase test/showcase_navigation_test.dart
+      - if: runner.os == 'Linux'
         run: flutter build apk --debug
       - if: runner.os == 'Linux'
         run: flutter build apk --profile

@@ -3,11 +3,13 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../build_features.dart';
 import 'privacy_screen.dart';
+import 'exercise_catalog_screen.dart';
 import 'workout_controller.dart';
 import 'workout_screen.dart';
 import 'sync_provider.dart';
 import '../sync/coordinator.dart';
 import '../auth/auth_app.dart';
+import '../auth/account_controller.dart';
 import 'routine_screen.dart';
 import 'workout_history.dart';
 import 'exercise_progress.dart';
@@ -15,6 +17,8 @@ import 'internal_routine_access.dart';
 import 'entry_preferences_screen.dart';
 import 'account_preferences_screen.dart';
 import '../sync/transport.dart';
+
+enum _AccountAction { preferences, privacy, signIn, synchronize, signOut }
 
 class HomeScreen extends ConsumerStatefulWidget {
   final bool syntheticFixture;
@@ -170,6 +174,54 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     }
   }
 
+  Future<void> confirmSignOut(AccountController account) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        scrollable: true,
+        title: const Text('Sign out?'),
+        content: const Text(
+          'Your saved and pending training will stay locked to this account. Sign in to the same account to recover it.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Stay signed in'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('Sign out'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed == true && mounted) await account.signOut();
+  }
+
+  void openEntryPreferences() {
+    if (trainingBusy) return;
+    Navigator.of(context).push<void>(
+      MaterialPageRoute(builder: (_) => const EntryPreferencesScreen()),
+    );
+  }
+
+  void openAccountAction(AccountController account, _AccountAction action) {
+    switch (action) {
+      case _AccountAction.preferences:
+        openEntryPreferences();
+      case _AccountAction.privacy:
+        Navigator.of(context).push<void>(
+          MaterialPageRoute(builder: (_) => PrivacyScreen(account: account)),
+        );
+      case _AccountAction.signIn:
+        showAccountDialog(context, account);
+      case _AccountAction.synchronize:
+        ref.read(syncCoordinatorProvider)?.synchronize(force: true);
+      case _AccountAction.signOut:
+        confirmSignOut(account);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final workouts = ref.watch(workoutsProvider);
@@ -183,60 +235,57 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         title: Text(['Train', 'History', 'Progress'][destination]),
         actions: [
           if (ref.watch(accountControllerProvider) case final account?) ...[
-            if (showcaseBuild)
+            if (!showcaseBuild)
               IconButton(
-                tooltip: 'Privacy',
-                icon: const Icon(Icons.lock_outline),
-                onPressed: () => Navigator.of(context).push<void>(
-                  MaterialPageRoute(
-                    builder: (_) => PrivacyScreen(account: account),
-                  ),
-                ),
+                tooltip: 'Entry preferences',
+                icon: const Icon(Icons.tune),
+                onPressed: trainingBusy ? null : openEntryPreferences,
               ),
-            IconButton(
-              tooltip: 'Entry preferences',
-              icon: const Icon(Icons.tune),
-              onPressed: trainingBusy || starting
-                  ? null
-                  : () => Navigator.of(context).push<void>(
-                      MaterialPageRoute(
-                        builder: (_) => const EntryPreferencesScreen(),
-                      ),
-                    ),
-            ),
-            IconButton(
-              tooltip: 'Sign in to synchronize',
-              icon: const Icon(Icons.account_circle_outlined),
-              onPressed: () => showAccountDialog(context, account),
-            ),
-            IconButton(
-              tooltip: 'Sign out',
-              icon: const Icon(Icons.logout),
-              onPressed: () async {
-                final confirmed = await showDialog<bool>(
-                  context: context,
-                  builder: (context) => AlertDialog(
-                    title: const Text('Sign out?'),
-                    content: const Text(
-                      'Your saved and pending training will stay locked to this account. Sign in to the same account to recover it.',
-                    ),
-                    actions: [
-                      TextButton(
-                        onPressed: () => Navigator.pop(context, false),
-                        child: const Text('Stay signed in'),
-                      ),
-                      FilledButton(
-                        onPressed: () => Navigator.pop(context, true),
-                        child: const Text('Sign out'),
-                      ),
-                    ],
+            if (showcaseBuild)
+              PopupMenuButton<_AccountAction>(
+                tooltip: 'Account options',
+                icon: const Icon(Icons.account_circle_outlined),
+                onSelected: (action) => openAccountAction(account, action),
+                itemBuilder: (_) => [
+                  PopupMenuItem(
+                    value: _AccountAction.preferences,
+                    enabled: !trainingBusy,
+                    child: const Text('Entry preferences'),
                   ),
-                );
-                if (confirmed == true) await account.signOut();
-              },
-            ),
+                  const PopupMenuItem(
+                    value: _AccountAction.privacy,
+                    child: Text('Privacy'),
+                  ),
+                  const PopupMenuItem(
+                    value: _AccountAction.signIn,
+                    child: Text('Sign in to synchronize'),
+                  ),
+                  if (ref.read(syncCoordinatorProvider) != null)
+                    const PopupMenuItem(
+                      value: _AccountAction.synchronize,
+                      child: Text('Retry synchronization'),
+                    ),
+                  const PopupMenuItem(
+                    value: _AccountAction.signOut,
+                    child: Text('Sign out'),
+                  ),
+                ],
+              )
+            else ...[
+              IconButton(
+                tooltip: 'Sign in to synchronize',
+                icon: const Icon(Icons.account_circle_outlined),
+                onPressed: () => showAccountDialog(context, account),
+              ),
+              IconButton(
+                tooltip: 'Sign out',
+                icon: const Icon(Icons.logout),
+                onPressed: () => confirmSignOut(account),
+              ),
+            ],
           ],
-          if (ref.watch(syncCoordinatorProvider) != null)
+          if (ref.watch(syncCoordinatorProvider) != null &&
+              (!showcaseBuild || ref.watch(accountControllerProvider) == null))
             IconButton(
               tooltip: 'Retry synchronization',
               onPressed: () =>
@@ -338,6 +387,21 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               if (destination == 0) ...[
                 if (startNotice != null)
                   Semantics(liveRegion: true, child: Text(startNotice!)),
+                if (showcaseBuild) ...[
+                  OutlinedButton.icon(
+                    onPressed: trainingBusy
+                        ? null
+                        : () => Navigator.of(context).push<void>(
+                            MaterialPageRoute(
+                              builder: (_) =>
+                                  const ExerciseCatalogScreen.browse(),
+                            ),
+                          ),
+                    icon: const Icon(Icons.fitness_center_outlined),
+                    label: const Text('Exercise library'),
+                  ),
+                  const SizedBox(height: 16),
+                ],
                 if (routinesEnabled) ...[
                   OutlinedButton.icon(
                     onPressed: trainingBusy ? null : manageRoutines,
@@ -368,7 +432,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       }
                     },
                   ),
-                  const SizedBox(height: 16),
                   const SizedBox(height: 16),
                 ],
                 if (!routinesEnabled) ...[

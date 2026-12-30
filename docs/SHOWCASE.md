@@ -64,16 +64,19 @@ to the showcase environment and provider origin.
 1. Sign in with an invited email using its OTP. Complete the account preference
    prompt and choose the units and effort scale. Sign in on device B with the
    same account and confirm the preferences are restored.
-2. In **Train**, open **My routines**, create a routine with two load/repetition
-   exercises and group them into a superset. Save the routine and sync it to B.
+2. In **Train**, open **Exercise library** to search curated or private definitions
+   and inspect holds and carries. Open the **3D exercise library** from the
+   catalog app bar. Return to **Train**, open **My routines**, and create a routine
+   with two load/repetition exercises. Group them into a superset, save the
+   routine, and sync it to B.
 3. On A, go offline and start that routine. Record both exercises, add a timed
    hold and a carry through the active workout editor, and record duration and
    distance. Close and reopen the app offline, resume the workout, finish it and
    save a private note. Enable account sync for the note when prompted.
 4. Review **History** for the completed session, observations and note. Open
    **Progress** and select one of the recorded load/repetition exercises to
-   review source-backed results. In the exercise picker, launch the **3D exercise
-   library** and play an exercise animation while offline.
+   review source-backed results. Return to **Train** and play a 3D animation
+   from the exercise library while offline.
 5. Reconnect A and synchronize, then synchronize B. Verify that B can open the
    same completed workout and note, see the observations and load the routine.
    For conflict review, edit the same saved routine on A and B while both are
@@ -84,9 +87,9 @@ to the showcase environment and provider origin.
 ## Demonstrate privacy
 
 Use a disposable invited account and keep one unrelated workout as a control.
-Export the device data while offline, then export account and device data after
-sync. Confirm a permanent deletion on device A and synchronize B. The erased
-workout and note disappear while the control workout remains visible. Finish
+From **Account options**, open **Privacy**. Export the device data while
+offline, then export account and device data after sync. Confirm a permanent
+deletion on device A and synchronize B. The erased workout and note disappear while the control workout remains visible. Finish
 with the account deletion request and its separate email code. Observe the
 training erasure result and the pending provider-identity cleanup.
 [Privacy workflow and retention details](PRIVACY.md)
@@ -106,6 +109,29 @@ Keep the v7-compatible service and clients available for existing showcase data.
 To end the showcase, remove access at the dedicated service and retire its
 test data through the operator's established cleanup process. Do not downgrade
 an upgraded account or connect the showcase to production data.
+
+## Readiness audit
+
+The [PRD](prd.md) defines the account-to-progress journey and the
+[roadmap](ROADMAP.md) separates it from public release qualification. The
+showcase review starts from the core flows in the merged application.
+
+| Journey | Evidence and boundary |
+| --- | --- |
+| Onboarding and account continuity (PRD-01?03) | Account and preference tests exercise OTP UI, first setup, cached owner access and account isolation. The connected runner uses signed test identities. Rehearse OTP delivery and setup on the dedicated showcase before presenting it. |
+| Browse exercises and open the offline viewer (PRD-04) | The Train entry opens the existing catalog without starting a session. The narrow-layout navigation test covers search, return and viewer entry. Bundle/server tests cover local assets; the [viewer evidence](EXERCISE_VIEWER.md) records the upstream browser smoke test. Verify WebGL playback in the native WebView on the demo device. |
+| Create, run and finish a workout (PRD-05?14) | Routine activation, active edits, measured sets, supersets and corrections have widget, persistence and connected coverage. Undoing a recorded set back to unperformed remains open. Update a reusable plan separately in **My routines** after an in-session substitution. |
+| History and progress (PRD-15) | Widget and repository tests cover history, comparable load/rep trends, original units and source observations. Holds and carries appear in workout history. Comparative duration/distance charts are outside the showcase flow. |
+| Sync and conflict review (PRD-16) | Connected tests use Flutter HTTP, file-backed SQLite and restricted PostgreSQL for offline operations, retry, bootstrap and explicit routine/workout conflict decisions. Rehearse the v7 flow with both demo devices on the isolated deployment. |
+| Export and deletion (PRD-17) | The connected privacy journey covers owner isolation, stale-peer correction, account export and permanent erasure. The [privacy guide](PRIVACY.md) covers independent checkpoints and operator cleanup. Verify the native save destination and actual backup/ledger custody in the target environment. |
+| Accessibility and navigation (PRD-18) | The showcase navigation check exercises 320 logical pixels and 200% text. Account actions leave room for screen titles, and privacy feedback stays with its action. Native VoiceOver/TalkBack, keyboard, gestures and reduced-motion behavior require device testing. |
+
+The remaining demo work is to provision or confirm the dedicated provider, v7
+API and permanent ledger, install the showcase build on two supported devices,
+then rehearse the two-device and privacy scripts. Allow roughly half to one
+working day for that rehearsal once credentials, durable storage and devices
+are available. Provisioning lead time and public release qualification are
+separate.
 
 ## Verification
 
