@@ -285,6 +285,65 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
     }
   }
 
+  Future<void> confirmUndoSet(Json exercise, Json item) async {
+    if (correctionOpen ||
+        finishing ||
+        editingExercises ||
+        ModalRoute.of(context)?.isCurrent != true) {
+      return;
+    }
+    final repository = ref.read(repositoryProvider);
+    correctionOpen = true;
+    try {
+      final confirmed = await showDialog<bool>(
+        context: context,
+        builder: (dialog) => AlertDialog(
+          title: const Text('Undo recorded set?'),
+          content: const Text(
+            'The set will become unperformed and its result will be removed from your workout summary and progress.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, false),
+              child: const Text('Cancel'),
+            ),
+            TextButton(
+              onPressed: () => Navigator.pop(dialog, true),
+              child: const Text('Undo recorded set'),
+            ),
+          ],
+        ),
+      );
+      if (confirmed != true ||
+          !mounted ||
+          !identical(repository, ref.read(repositoryProvider))) {
+        return;
+      }
+      await ref
+          .read(workoutsProvider.notifier)
+          .undoRecordedSet(widget.sessionId, exercise, item);
+      if (!mounted || !identical(repository, ref.read(repositoryProvider))) {
+        return;
+      }
+      ScaffoldMessenger.of(
+        context,
+      ).showSnackBar(const SnackBar(content: Text('Set marked unperformed')));
+    } on WorkoutValidation catch (error) {
+      if (mounted && identical(repository, ref.read(repositoryProvider))) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(error.message)));
+      }
+    } on Exception {
+      if (mounted && identical(repository, ref.read(repositoryProvider))) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not undo the set. Try again.')),
+        );
+      }
+    } finally {
+      correctionOpen = false;
+    }
+  }
+
   Future<void> editSupersets(Json workout, List<Json> exercises) async {
     if (editingExercises || finishing || correctionOpen) return;
     final repository = ref.read(repositoryProvider);
@@ -498,6 +557,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final sets = (exercise['sets'] as List).cast<Json>();
     final pending = sets.where((s) => s['observation'] == null).toList();
     final skipped = exercise['skipped'] == true;
+    final canUndo = ref.watch(supersetEditingProvider);
     final exerciseCount = (workout['exercises'] as List).length;
     return Padding(
       key: ValueKey('exercise-${exercise['session_exercise_id']}'),
@@ -584,10 +644,21 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                   ? null
                   : Semantics(
                       label: exercise['name'] as String,
-                      child: IconButton(
-                        tooltip: 'Correct set ${index + 1}',
-                        onPressed: () => openSet(exercise, item),
-                        icon: const Icon(Icons.edit_outlined),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          if (canUndo)
+                            IconButton(
+                              tooltip: 'Undo recorded set ${index + 1}',
+                              onPressed: () => confirmUndoSet(exercise, item),
+                              icon: const Icon(Icons.undo),
+                            ),
+                          IconButton(
+                            tooltip: 'Correct set ${index + 1}',
+                            onPressed: () => openSet(exercise, item),
+                            icon: const Icon(Icons.edit_outlined),
+                          ),
+                        ],
                       ),
                     ),
             ),

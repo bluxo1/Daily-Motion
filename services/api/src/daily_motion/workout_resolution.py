@@ -6,6 +6,7 @@ from uuid import UUID, uuid4
 from fastapi import HTTPException
 from sqlalchemy.orm import Session
 
+from daily_motion.config import settings
 from daily_motion.contracts import (
     COMMAND_LIMIT,
     CreateSession,
@@ -37,7 +38,11 @@ from daily_motion.workout_editing_contracts import (
 
 
 def _validate_branch(
-    request: LocalBranchResolution, before: dict[str, Any], *, contract: int = 3
+    request: LocalBranchResolution,
+    before: dict[str, Any],
+    *,
+    contract: int = 3,
+    allow_order_gaps: bool = False,
 ) -> dict[str, Any]:
     local = request.local
     after = local.model_dump(mode="json")
@@ -98,7 +103,8 @@ def _validate_branch(
             attempted_or_corrected |= (
                 observed.execution_status != "skipped" or observed.correction_reason is not None
             )
-    if sequences != set(range(1, len(sequences) + 1)) or (
+    # Undo can leave a gap in the original logged order.
+    if (not allow_order_gaps and sequences != set(range(1, len(sequences) + 1))) or (
         local.status == "completed" and not attempted_or_corrected
     ):
         raise DomainError("invalid_resolution_branch")
@@ -156,6 +162,7 @@ def resolve(owner: UUID, request: WorkoutResolution7, *, contract: int = 3) -> d
     def rejected(code: str) -> dict[str, Any]:
         return {**base, "status": "rejected", "error": {"code": code, "retryable": False}}
 
+    allow_order_gaps = contract == 7 and settings().allows_v7_internal_writes(owner)
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract=contract)
         if state.generation != request.expected_generation:
@@ -215,7 +222,12 @@ def resolve(owner: UUID, request: WorkoutResolution7, *, contract: int = 3) -> d
                                 db,
                                 owner,
                                 request.copied_workout_id,
-                                _validate_branch(request, before, contract=contract),
+                                _validate_branch(
+                                    request,
+                                    before,
+                                    contract=contract,
+                                    allow_order_gaps=allow_order_gaps,
+                                ),
                             )
                             if contract >= 5
                             else _save_copy(db, owner, request, before)
@@ -229,7 +241,12 @@ def resolve(owner: UUID, request: WorkoutResolution7, *, contract: int = 3) -> d
                         copied = {"copied_workout_id": str(event_root), "copied_revision": 1}
                     else:
                         if isinstance(request, KeepLocalResolution):
-                            after = _validate_branch(request, before, contract=contract)
+                            after = _validate_branch(
+                                request,
+                                before,
+                                contract=contract,
+                                allow_order_gaps=allow_order_gaps,
+                            )
                             workout.status = request.local.status
                             workout.ended_at = request.local.ended_at
                             for exercise in after["exercises"]:

@@ -70,7 +70,7 @@ from daily_motion.routine_contracts import (
     SnapshotPage3,
 )
 from daily_motion.superset_contracts import (
-    SUPERSET_PAYLOADS,
+    V7_WORKOUT_PAYLOADS,
     BootstrapManifest7,
     MeResponse7,
     PublishRoutineTemplate7,
@@ -205,7 +205,7 @@ def sync_openapi() -> dict[str, Any]:
             PublishRoutineTemplate7,
             *EDIT_PAYLOADS.values(),
             *MEASURED_PAYLOADS.values(),
-            *SUPERSET_PAYLOADS.values(),
+            *V7_WORKOUT_PAYLOADS.values(),
         )
         for model in models:
             definition = model.model_json_schema(ref_template="#/components/schemas/{model}")

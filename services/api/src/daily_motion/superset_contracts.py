@@ -94,25 +94,33 @@ class RoutineOperation7(RoutineOperation):
     )
 
 
-SUPERSET_PAYLOADS: dict[str, type[StrictModel]] = {
+class UndoRecordedSet(StrictModel):
+    session_exercise_id: UUID
+    set_id: UUID
+
+
+V7_WORKOUT_PAYLOADS: dict[str, type[StrictModel]] = {
     "create_grouped_session": CreateGroupedSession,
     "set_supersets": SetSupersets,
+    "undo_recorded_set": UndoRecordedSet,
 }
 
 
 class SupersetWorkoutOperation(WorkoutOperationEnvelope):
-    command: Literal["create_grouped_session", "set_supersets"]
+    command: Literal["create_grouped_session", "set_supersets", "undo_recorded_set"]
     occurred_at: UtcInstant
     recorded_at: UtcInstant
     payload: dict[str, Any] = Field(
         json_schema_extra={
-            "x-command-schemas": {name: model.__name__ for name, model in SUPERSET_PAYLOADS.items()}
+            "x-command-schemas": {
+                name: model.__name__ for name, model in V7_WORKOUT_PAYLOADS.items()
+            }
         }
     )
 
     @model_validator(mode="after")
-    def valid_groups(self) -> "SupersetWorkoutOperation":
-        SUPERSET_PAYLOADS[self.command].model_validate(self.payload)
+    def valid_workout_command(self) -> "SupersetWorkoutOperation":
+        V7_WORKOUT_PAYLOADS[self.command].model_validate(self.payload)
         if (self.expected_revision == 0) != (self.command == "create_grouped_session"):
             raise ValueError("Only creation expects revision zero")
         if len(canonical_json(self.model_dump(mode="json")).encode()) > COMMAND_LIMIT:

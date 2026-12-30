@@ -183,7 +183,7 @@ phase entry or hardware acceptance. The matrix retains every PRD's remaining gat
 - [x] Verify [field-specific correction validation](IMPLEMENTATION.md#2026-12-20---field-specific-correction-validation) and recovery with the existing reviewed save.
 - [x] Reuse earlier working-set values as editable drafts for an existing pending slot (PR23), with ordered autosaves within the editor (PR26).
 - [x] Reject a correction when its reviewed observation changed before the SQLite save.
-- [ ] Complete undo-to-unperformed, additional set insertion, notes, simple supersets and duration/distance with compatible contracts.
+- [x] Implement undo-to-unperformed, additional set insertion, notes, simple supersets and duration/distance for the admitted showcase.
 - [x] Implement comparable source history and measured load/repetition charts with original-unit/assistance semantics (PR17/19).
 - [x] Show measured load and fixed-load repetition records with source observations (PR22).
 - [x] Demonstrate the internal offline routine-to-history journey with expired credentials and restart (PR18/21 desktop/connected evidence).

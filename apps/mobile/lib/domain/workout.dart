@@ -183,6 +183,12 @@ void validateEnvelope(Json operation) {
       case 'substitute_measured_exercise':
         _keys(payload, {'exercise_id', 'exercise', 'reason'});
     }
+  } else if (command == 'undo_recorded_set') {
+    _keys(payload, {'session_exercise_id', 'set_id'});
+    require(
+      operation['expected_revision'] != 0,
+      'Review the current workout revision.',
+    );
   } else if (isObservationCommand(command)) {
     _keys(
       payload,
@@ -501,8 +507,10 @@ bool isWorkoutEditCommand(Object? command) => const {
   'substitute_exercise',
 }.contains(command);
 
-bool isSupersetCommand(Object? command) =>
-    command == 'create_grouped_session' || command == 'set_supersets';
+bool isV7WorkoutCommand(Object? command) =>
+    command == 'create_grouped_session' ||
+    command == 'set_supersets' ||
+    command == 'undo_recorded_set';
 
 bool isWorkoutCreation(Object? command) =>
     command == 'create_session' ||
@@ -651,7 +659,8 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
       }
     } else if (isWorkoutEditCommand(command)) {
       _applyWorkoutEdit(state, command as String, payload);
-    } else if (isObservationCommand(command)) {
+    } else if (isObservationCommand(command) ||
+        command == 'undo_recorded_set') {
       final exercises = (state['exercises'] as List).cast<Json>();
       final matches = exercises
           .where(
@@ -667,6 +676,18 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
       require(matchingSets.length == 1, 'Set not found.');
       final item = matchingSets.single;
       final original = item['observation'] as Json?;
+      if (command == 'undo_recorded_set') {
+        require(original != null, 'Only recorded sets can be undone.');
+        require(
+          state['status'] != 'completed' ||
+              allSets(state)
+                  .any((other) => other != item && isAttemptedSet(other)),
+          'A completed workout must keep at least one attempted set.',
+        );
+        item['observation'] = null;
+        if (revision != null) state['revision'] = revision;
+        return state;
+      }
       require(
         (exercise['measurement_kind'] != null) == isMeasurementCommand(command),
         'Use the exercise measurement type.',
@@ -703,11 +724,7 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
       );
       if (command == 'complete_session') {
         require(
-          allSets(state).any(
-            (s) =>
-                s['observation'] != null &&
-                s['observation']['execution_status'] != 'skipped',
-          ),
+          allSets(state).any(isAttemptedSet),
           'Record an attempted set before finishing.',
         );
       }
@@ -799,6 +816,10 @@ Iterable<Json> allSets(Json state) sync* {
     yield* (exercise['sets'] as List).cast<Json>();
   }
 }
+
+bool isAttemptedSet(Json set) =>
+    set['observation'] != null &&
+    set['observation']['execution_status'] != 'skipped';
 
 int completionSequence(Json state) => allSets(state).fold(0, (value, s) {
   final next = (s['observation'] as Json?)?['completion_seq'] as int? ?? 0;

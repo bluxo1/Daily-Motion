@@ -5960,7 +5960,8 @@
           "command": {
             "enum": [
               "create_grouped_session",
-              "set_supersets"
+              "set_supersets",
+              "undo_recorded_set"
             ],
             "title": "Command",
             "type": "string"
@@ -5992,7 +5993,8 @@
             "type": "object",
             "x-command-schemas": {
               "create_grouped_session": "CreateGroupedSession",
-              "set_supersets": "SetSupersets"
+              "set_supersets": "SetSupersets",
+              "undo_recorded_set": "UndoRecordedSet"
             }
           },
           "recorded_at": {
@@ -6123,6 +6125,27 @@
           "effort_scale"
         ],
         "title": "TrainingPreferencesState",
+        "type": "object"
+      },
+      "UndoRecordedSet": {
+        "additionalProperties": false,
+        "properties": {
+          "session_exercise_id": {
+            "format": "uuid",
+            "title": "Session Exercise Id",
+            "type": "string"
+          },
+          "set_id": {
+            "format": "uuid",
+            "title": "Set Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "session_exercise_id",
+          "set_id"
+        ],
+        "title": "UndoRecordedSet",
         "type": "object"
       },
       "ValidationError": {
