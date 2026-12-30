@@ -7,7 +7,7 @@ govern public release qualification.
 
 ## Export
 
-Open **Privacy** from **Train**. **Export this device** uses the current verified
+From **Train**, open **Account options**, then **Privacy**. **Export this device** uses the current verified
 local-owner grant and works offline. It includes the locally available workout
 projections, observations, routine templates, drafts, private notes, custom
 exercises and training preferences. It can include unsynchronized edits and

@@ -47,7 +47,13 @@ String _error(Object error, String fallback) =>
     error is WorkoutValidation ? error.message : fallback;
 
 class ExerciseCatalogScreen extends ConsumerStatefulWidget {
-  const ExerciseCatalogScreen({super.key, this.allowMeasurements = false});
+  const ExerciseCatalogScreen({super.key, this.allowMeasurements = false})
+    : picking = true;
+  const ExerciseCatalogScreen.browse({super.key})
+    : picking = false,
+      allowMeasurements = true;
+
+  final bool picking;
   final bool allowMeasurements;
   @override
   ConsumerState<ExerciseCatalogScreen> createState() =>
@@ -88,7 +94,9 @@ class _ExerciseCatalogScreenState extends ConsumerState<ExerciseCatalogScreen> {
         !current.archived && current.revision == definition.revision,
         'This exercise changed. Review the refreshed definition before choosing it.',
       );
-      if (mounted && identical(ref.read(repositoryProvider), repo)) {
+      if (mounted &&
+          identical(ref.read(repositoryProvider), repo) &&
+          ModalRoute.of(context)?.isCurrent == true) {
         Navigator.pop(context, current);
       }
     } catch (failure) {
@@ -199,14 +207,21 @@ class _ExerciseCatalogScreenState extends ConsumerState<ExerciseCatalogScreen> {
     final catalog = ref.watch(exerciseCatalogProvider);
     return Scaffold(
       appBar: AppBar(
-        title: const Text('Exercise catalog'),
+        title: Text(widget.picking ? 'Exercise catalog' : 'Exercise library'),
         actions: [
           IconButton(
             icon: const Icon(Icons.view_in_ar),
             tooltip: 'Open 3D exercise library',
-            onPressed: () => Navigator.of(context).push<void>(
-              MaterialPageRoute(builder: (_) => const ExerciseViewerScreen()),
-            ),
+            onPressed: busy
+                ? null
+                : () {
+                    if (busy) return;
+                    Navigator.of(context).push<void>(
+                      MaterialPageRoute(
+                        builder: (_) => const ExerciseViewerScreen(),
+                      ),
+                    );
+                  },
           ),
         ],
       ),
@@ -261,9 +276,10 @@ class _ExerciseCatalogScreenState extends ConsumerState<ExerciseCatalogScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        const Text(
-                          'Choose a definition, then configure planned sets. This does not record performed work.',
-                        ),
+                        if (widget.picking)
+                          const Text(
+                            'Choose a definition, then configure planned sets. This does not record performed work.',
+                          ),
                         const Text(
                           'Reusable private definitions stay on this device without catalog sync or backup. Started workout snapshots use normal workout sync.',
                         ),
@@ -376,7 +392,7 @@ class _ExerciseCatalogScreenState extends ConsumerState<ExerciseCatalogScreen> {
                                 spacing: 8,
                                 runSpacing: 8,
                                 children: [
-                                  if (!d.archived)
+                                  if (widget.picking && !d.archived)
                                     Semantics(
                                       label:
                                           'Choose ${d.name}, variant ${d.variantId.substring(24)}',

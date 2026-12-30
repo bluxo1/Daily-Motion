@@ -1,6 +1,8 @@
 # 3D exercise library
 
-Open the 3D library from the exercise catalog app bar on Android or iOS.
+From **Train**, open **Exercise library**, then use the **Open 3D
+exercise library** button on Android or iOS. The same viewer remains
+available from the exercise picker.
 The viewer is a separate reference route. Its exercise IDs and selections
 stay within the viewer. The workout picker, saved workout identities,
 training records and synchronization envelopes continue to use Daily Motion's

@@ -112,6 +112,14 @@ void main() {
   testWidgets(
     'privacy shows offline sign-in restrictions without claiming success',
     (tester) async {
+      tester.view.devicePixelRatio = 1;
+      tester.view.devicePixelRatio = 1;
+      tester.view.physicalSize = const Size(320, 640);
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
       final server = SyncServer();
       final account = AccountController(
         provider: FakeOtpProvider(testSession(owner, DateTime.now().toUtc())),
@@ -128,9 +136,13 @@ void main() {
       );
       await tester.tap(find.text('Export this device'));
       await tester.pumpAndSettle();
-      expect(find.text('Sign in to export your training.'), findsOneWidget);
-      await tester.ensureVisible(find.text('Send verification code'));
-      await tester.tap(find.text('Send verification code'));
+      expect(
+        find.text('Sign in to export your training.').hitTestable(),
+        findsOneWidget,
+      );
+      final sendCode = find.text('Send verification code');
+      await tester.scrollUntilVisible(sendCode, 220);
+      await tester.tap(sendCode);
       await tester.pumpAndSettle();
       expect(find.text('Sign in online to continue.'), findsOneWidget);
       expect(find.text('Training export saved.'), findsNothing);

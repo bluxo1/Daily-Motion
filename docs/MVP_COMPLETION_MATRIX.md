@@ -5,6 +5,9 @@ This matrix covers every accepted [PRD](prd.md) ID. A code-complete label does n
 mean hardware/provider qualified or publicly enabled. Candidate additions are
 explicitly distinguished from the merged baseline.
 
+For later showcase work, see the [current readiness audit](SHOWCASE.md#readiness-audit).
+This matrix retains its stated baseline.
+
 UI notation: **A** = available for an authorized existing account in debug,
 profile/internal and release; **I** = default off, explicit non-product
 `DM_LOCAL_ROUTINES` opt-in in debug/profile, excluded in release; **M** = mixed,

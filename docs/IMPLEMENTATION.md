@@ -5,6 +5,16 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## Showcase readiness
+
+The [readiness audit](SHOWCASE.md#readiness-audit) maps the current showcase
+journeys to the PRD, automated evidence and the remaining native rehearsal.
+The showcase has a direct catalog entry, a compact account menu, a viewer
+retry and privacy feedback next to its action. Desktop widget coverage
+exercises Train, catalog return, Progress and Privacy at 320 logical pixels
+and 200% text. Native playback, file saving and hosted OTP still require the
+dedicated rehearsal.
+
 ## Showcase privacy and data ownership
 
 The [showcase privacy guide](PRIVACY.md) records export scope, destructive
