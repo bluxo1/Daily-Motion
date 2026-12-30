@@ -131,6 +131,29 @@ pending local edit survives that bootstrap. Confirmed structural Keep local
 supports divergent set appends when shared sets retain their order and
 prescriptions. It keeps the displaced branch as a separate workout.
 
+### Undo a recorded set
+
+The admitted contract-7 showcase accepts `undo_recorded_set` for a workout at
+its reviewed aggregate revision. The payload contains `session_exercise_id`
+and `set_id`. Both must belong to the addressed workout and authenticated
+owner. A genuine retry returns the original receipt. A different mutation at
+a stale revision receives a conflict. An already-unperformed set returns
+`invalid_transition`; removing the final attempted set from a completed
+workout returns `last_attempted_set`.
+
+An accepted undo stores a revision marker and clears the effective observation.
+Earlier observations retain their original measurements, units and order.
+Surviving observations can have gaps in their completion order. Workout status
+and end time are preserved. Progress reads the current projection.
+
+Undo publishes via the snapshot cutoff. Existing v7 readers rebootstrap the
+unchanged projection shape, with `observation: null` for the affected set.
+Captured snapshots from before the cutoff expire. Clients below the owner's
+new contract-7 floor receive `426 upgrade_required`. Roll out the server before
+the updated mobile client.
+
+### Contract-5 rollout
+
 The first accepted new command raises the owner's minimum sync contract to 5
 in the same transaction as the mutation receipt and feed entry. All legacy
 sync entry points then return `426 upgrade_required`. Owners who only send

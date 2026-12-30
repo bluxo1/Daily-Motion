@@ -3118,3 +3118,23 @@ Its one failure concerned the note upload button label, which passed in the
 focused rerun. Ruff, strict mypy, documentation and credential checks passed.
 Hosted rollout, physical-device qualification and the Docker recovery suite
 remain open.
+
+## 2026-12-30 - Reviewed set undo for the showcase
+
+Choose **Undo recorded set** on a recorded set and confirm. SQLite commits the
+unperformed projection, append-only undo marker and existing outbox together.
+The API uses owner-scoped revision checks and idempotency receipts. An accepted
+undo advances the contract-7 snapshot cutoff so a peer installs the unperformed
+projection. Workout summaries and existing rep/load series and records derive
+from effective observations. Hold and carry observations are also removed from
+their workout summaries. Completed workouts retain their status, end time and
+at least one attempted set.
+
+The [API guide](API.md#undo-a-recorded-set) describes older-client behavior.
+The [SQLite and widget regression](../apps/mobile/test/undo_recorded_set_test.dart)
+covers confirmation, restart, progress and record recalculation. The
+[PostgreSQL tests](../services/api/tests/test_undo_recorded_set.py) exercise
+preserved revisions, receipt replay, measured results, admission and stale
+snapshots. The [connected harness](../apps/mobile/test/supersets_connected_http_test.dart)
+covers restart, a stale correction and a reviewed Keep local/Keep remote
+decision. Hosted and physical-device qualification remains pending.

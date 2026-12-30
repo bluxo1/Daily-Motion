@@ -4,7 +4,7 @@ String _syncSchema(String schema, int contract) =>
     contract == 1 ? schema : '$schema$contract';
 
 String _workoutOperationSchema(Json operation) =>
-    isSupersetCommand(operation['command'])
+    isV7WorkoutCommand(operation['command'])
     ? 'SupersetWorkoutOperation'
     : isMeasurementCommand(operation['command'])
     ? 'MeasuredWorkoutOperation'

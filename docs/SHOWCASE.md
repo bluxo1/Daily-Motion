@@ -79,6 +79,9 @@ to the showcase environment and provider origin.
    from the exercise library while offline.
 5. Reconnect A and synchronize, then synchronize B. Verify that B can open the
    same completed workout and note, see the observations and load the routine.
+   On A, undo one recorded set while leaving another attempted set. Sync both
+   devices and check that the affected set is unperformed in the completed
+   workout and that its result has disappeared from applicable progress views.
    For conflict review, edit the same saved routine on A and B while both are
    offline. Sync A and then B. On B, review both versions and choose **Save both**.
    Sync again and check both plans are visible on A alongside the original
@@ -120,7 +123,7 @@ showcase review starts from the core flows in the merged application.
 | --- | --- |
 | Onboarding and account continuity (PRD-01 through PRD-03) | Account and preference tests exercise OTP UI, first setup, cached owner access and account isolation. The connected runner uses signed test identities. Rehearse OTP delivery and setup on the dedicated showcase before presenting it. |
 | Browse exercises and open the offline viewer (PRD-04) | The Train entry opens the existing catalog without starting a session. The narrow-layout navigation test covers search, return and viewer entry. Bundle/server tests cover local assets; the [viewer evidence](EXERCISE_VIEWER.md) records the upstream browser smoke test. Verify WebGL playback in the native WebView on the demo device. |
-| Create, run and finish a workout (PRD-05 through PRD-14) | Routine activation, active edits, measured sets, supersets and corrections have widget, persistence and connected coverage. Undoing a recorded set back to unperformed remains open. Update a reusable plan separately in **My routines** after an in-session substitution. |
+| Create, run and finish a workout (PRD-05 through PRD-14) | Routine activation, active edits, measured sets, supersets and corrections have widget, persistence and connected coverage. Use **Undo recorded set** on a recorded set and confirm to return it to unperformed. Completed workouts keep their status and at least one attempted set. Update a reusable plan separately in **My routines** after an in-session substitution. |
 | History and progress (PRD-15) | Widget and repository tests cover history, comparable load/rep trends, original units and source observations. Holds and carries appear in workout history. Comparative duration/distance charts are outside the showcase flow. |
 | Sync and conflict review (PRD-16) | Connected tests use Flutter HTTP, file-backed SQLite and restricted PostgreSQL for offline operations, retry, bootstrap and explicit routine/workout conflict decisions. Rehearse the v7 flow with both demo devices on the isolated deployment. |
 | Export and deletion (PRD-17) | The connected privacy journey covers owner isolation, stale-peer correction, account export and permanent erasure. The [privacy guide](PRIVACY.md) covers independent checkpoints and operator cleanup. Verify the native save destination and actual backup/ledger custody in the target environment. |

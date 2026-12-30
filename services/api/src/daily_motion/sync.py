@@ -52,6 +52,7 @@ from daily_motion.superset_contracts import (
     SetSupersets,
     SupersetWorkoutOperation,
     SyncOperation7,
+    UndoRecordedSet,
     validate_members,
 )
 from daily_motion.workout_editing_contracts import (
@@ -326,6 +327,67 @@ def _record(
     )
 
 
+def _undo_recorded_set(
+    db: Session,
+    owner: UUID,
+    workout: Workout | None,
+    op: SupersetWorkoutOperation,
+    state: OwnerState,
+) -> Workout:
+    target = UndoRecordedSet.model_validate(op.payload)
+    if workout is None:
+        raise DomainError("not_found")
+    exercise = db.get(Exercise, (owner, target.session_exercise_id))
+    item = db.get(WorkoutSet, (owner, target.set_id))
+    if (
+        exercise is None
+        or exercise.session_id != workout.id
+        or item is None
+        or item.exercise_id != exercise.id
+    ):
+        raise DomainError("not_found")
+    if item.observation is None:
+        raise DomainError("invalid_transition")
+    if workout.status == "completed":
+        others = db.scalars(
+            select(WorkoutSet)
+            .join(
+                Exercise,
+                (WorkoutSet.owner_id == Exercise.owner_id)
+                & (WorkoutSet.exercise_id == Exercise.id),
+            )
+            .where(
+                Exercise.owner_id == owner,
+                Exercise.session_id == workout.id,
+                WorkoutSet.id != item.id,
+            )
+        ).all()
+        if not any(
+            other.observation and other.observation["execution_status"] != "skipped"
+            for other in others
+        ):
+            raise DomainError("last_attempted_set")
+    workout.revision += 1
+    item.observation = None
+    db.add(
+        ObservationRevision(
+            owner_id=owner,
+            session_id=workout.id,
+            revision=workout.revision,
+            set_id=item.id,
+            position=state.position + 1,
+            generation=state.generation,
+            payload={
+                **op.payload,
+                "command": op.command,
+                "occurred_at": op.occurred_at,
+                "recorded_at": op.recorded_at,
+            },
+        )
+    )
+    return workout
+
+
 def _erase(db: Session, owner: UUID, workout: Workout, state: OwnerState) -> list[UUID]:
     exercises = db.scalars(
         select(Exercise).where(Exercise.owner_id == owner, Exercise.session_id == workout.id)
@@ -559,11 +621,11 @@ def accept(
         contract not in (6, 7) or not _internal_workout_write_allowed(owner, contract)
     ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
-    superset_command = isinstance(op, (SupersetWorkoutOperation, RoutineOperation7))
-    if superset_command and (contract != 7 or not settings().allows_v7_internal_writes(owner)):
+    v7_command = isinstance(op, (SupersetWorkoutOperation, RoutineOperation7))
+    if v7_command and (contract != 7 or not settings().allows_v7_internal_writes(owner)):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     body = op.model_dump(mode="json")
-    published_as_snapshot = isinstance(op, EditWorkoutOperation) and op.command == "add_set"
+    published_as_snapshot = op.command in {"add_set", "undo_recorded_set"}
     digest = hashlib.sha256(canonical_json(body).encode()).hexdigest()
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract)
@@ -623,11 +685,14 @@ def accept(
                         retired = []
                         state.minimum_sync_contract = max(state.minimum_sync_contract, 5)
                     elif isinstance(op, SupersetWorkoutOperation):
-                        workout = _apply_supersets(db, owner, op, workout)
+                        if op.command == "undo_recorded_set":
+                            workout = _undo_recorded_set(db, owner, workout, op, state)
+                        else:
+                            workout = _apply_supersets(db, owner, op, workout)
                         retired = []
                     else:
                         workout, retired = apply_domain_change(db, owner, op, state, workout)
-                    if published_as_snapshot or raises_measured_floor:
+                    if (published_as_snapshot or raises_measured_floor) and not v7_command:
                         db.flush()
                         try:
                             snapshot_contents(db, owner, contract=state.minimum_sync_contract)
@@ -636,14 +701,14 @@ def accept(
                             if error.status_code != 413 or not isinstance(detail, dict):
                                 raise
                             raise DomainError(detail["code"]) from error
-                    elif state.minimum_sync_contract >= 5 and not retired and not superset_command:
+                    elif state.minimum_sync_contract >= 5 and not retired and not v7_command:
                         db.flush()
                         if (
                             len(canonical_json(projection(db, owner, workout)).encode()) + 96
                             > PAGE_LIMIT
                         ):
                             raise DomainError("snapshot_root_capacity")
-                if superset_command:
+                if v7_command:
                     state.minimum_sync_contract = 7
                     db.flush()
                     try:
@@ -656,8 +721,8 @@ def accept(
                 accepted_at = datetime.now(UTC)
                 state.position += 1
                 if published_as_snapshot:
-                    # Earlier v5 readers accept the projection but do not know
-                    # the add_set command. Resume all readers from this snapshot.
+                    # Existing readers understand the projection, including
+                    # unperformed sets. Do not send them new commands.
                     state.minimum_position = state.position
                 result = {
                     "mutation_id": str(op.mutation_id),
@@ -883,7 +948,10 @@ def bootstrap(owner: UUID, installation: UUID | None = None, contract: int = 1) 
         pages = snapshot_contents(db, owner, contract)
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract)
-        if (state.generation, state.erasure_epoch) != (generation, epoch):
+        if (state.generation, state.erasure_epoch) != (
+            generation,
+            epoch,
+        ) or position < state.minimum_position:
             raise HTTPException(409, detail={"code": "snapshot_invalidated"})
         identifier = uuid4()
         expires = datetime.now(UTC) + timedelta(minutes=15)
@@ -934,6 +1002,7 @@ def snapshot_page(owner: UUID, token: str, page: int, contract: int = 1) -> dict
             or snapshot.expires_at <= datetime.now(UTC)
             or snapshot.erasure_epoch != state.erasure_epoch
             or snapshot.generation != state.generation
+            or snapshot.position < state.minimum_position
         ):
             raise HTTPException(409, detail={"code": "snapshot_expired"})
         if page >= len(snapshot.pages):

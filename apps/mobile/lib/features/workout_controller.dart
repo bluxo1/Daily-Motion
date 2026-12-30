@@ -88,6 +88,17 @@ class WorkoutController extends AsyncNotifier<List<Json>> {
     });
   }
 
+  Future<void> undoRecordedSet(String id, Json exercise, Json item) {
+    final target = repository;
+    return _enqueue(() async {
+      try {
+        await target.undoReviewedSet(id, exercise, item);
+      } finally {
+        await _refresh(target);
+      }
+    });
+  }
+
   Future<bool> record(
     String sessionId,
     Json exercise,

@@ -119,9 +119,10 @@ def _validate_structure(
             seen.add(child)
             child = replaces[child]
 
-    if completion_order != set(range(1, len(completion_order) + 1)) or (
-        local.status == "completed" and not attempted
-    ):
+    if (
+        not isinstance(before, RootProjection7)
+        and completion_order != set(range(1, len(completion_order) + 1))
+    ) or (local.status == "completed" and not attempted):
         raise DomainError("invalid_resolution_branch")
     return ids - {local.aggregate_id, *originals, *original_sets}
 

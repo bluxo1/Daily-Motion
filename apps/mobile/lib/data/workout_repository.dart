@@ -30,9 +30,7 @@ part 'account_preferences_repository.dart';
 
 class ReviewedSetChanged extends WorkoutValidation {
   const ReviewedSetChanged()
-    : super(
-        'This set changed. Reopen the correction to review the latest entry.',
-      );
+    : super('This set changed. Review the latest entry and try again.');
 }
 
 class WorkoutRepository {
@@ -409,6 +407,16 @@ class WorkoutRepository {
     reviewedObservation: _observationForComparison(reviewedObservation),
   );
 
+  Future<bool> undoReviewedSet(String id, Json exercise, Json item) => _commit(
+    id,
+    'undo_recorded_set',
+    {
+      'session_exercise_id': exercise['session_exercise_id'],
+      'set_id': item['set_id'],
+    },
+    reviewedObservation: _observationForComparison(item['observation'] as Json),
+  );
+
   String _observationForComparison(Json observation) => canonicalJson(
     contractDefaults(
       {...observation, 'correction_reason': observation['correction_reason']},
@@ -436,7 +444,7 @@ class WorkoutRepository {
       await _guard();
       if (structural ||
           isMeasurementCommand(command) ||
-          isSupersetCommand(command)) {
+          isV7WorkoutCommand(command)) {
         await _requireLegacySync();
       }
       require(
@@ -473,6 +481,10 @@ class WorkoutRepository {
           'The workout changed. Review the latest exercises before editing.',
         );
       }
+      require(
+        command != 'undo_recorded_set' || reviewedObservation != null,
+        'Review the recorded set before undoing it.',
+      );
       if (reviewedObservation != null) {
         final current = previous == null
             ? null
@@ -504,7 +516,7 @@ class WorkoutRepository {
               item['set_id'] as String,
           ],
         ];
-        if (structural || isSupersetCommand(command)) {
+        if (structural || isV7WorkoutCommand(command)) {
           await _guardWorkoutRoutineIdentities(ids);
         }
         for (final child in ids) {
@@ -607,14 +619,14 @@ class WorkoutRepository {
       final validationOperation =
           (structural ||
                   isMeasurementCommand(command) ||
-                  isSupersetCommand(command)) &&
+                  isV7WorkoutCommand(command)) &&
               !creating &&
               branchBase == 0
           ? {...domainOperation, 'expected_revision': 1}
           : domainOperation;
       validateEnvelope(validationOperation);
       try {
-        if (isSupersetCommand(command)) {
+        if (isV7WorkoutCommand(command)) {
           validateTransport('SupersetWorkoutOperation', validationOperation);
         } else if (isMeasurementCommand(command)) {
           validateTransport('MeasuredWorkoutOperation', validationOperation);
@@ -652,7 +664,7 @@ class WorkoutRepository {
           origin == null ? null : canonicalJson(origin),
         ],
       );
-      if (isObservationCommand(command)) {
+      if (isObservationCommand(command) || command == 'undo_recorded_set') {
         await db.customStatement(
           'INSERT INTO local_observations(session_id,local_seq,set_id,payload) VALUES(?,?,?,?)',
           [
@@ -661,6 +673,7 @@ class WorkoutRepository {
             payload['set_id'],
             canonicalJson({
               ...payload,
+              if (command == 'undo_recorded_set') 'command': command,
               'occurred_at': stamp,
               'recorded_at': stamp,
             }),
@@ -695,7 +708,21 @@ class WorkoutRepository {
           }
         }
       }
-      if (command == 'complete_session' || command == 'abandon_session') {
+      if (command == 'complete_session' ||
+          command == 'abandon_session' ||
+          (command == 'undo_recorded_set' &&
+              allSets(previous!)
+                      .where(isAttemptedSet)
+                      .fold<Json?>(
+                        null,
+                        (latest, set) =>
+                            latest == null ||
+                                set['observation']['completion_seq'] >
+                                    latest['observation']['completion_seq']
+                            ? set
+                            : latest,
+                      )?['set_id'] ==
+                  payload['set_id'])) {
         await db.customStatement('DELETE FROM rest_timers WHERE session_id=?', [
           id,
         ]);
@@ -905,7 +932,7 @@ class WorkoutRepository {
     final op = jsonDecode(row.read<String>('operation')) as Json;
     if (!structural && isWorkoutEditCommand(op['command'])) return null;
     if (!measurement && isMeasurementCommand(op['command'])) return null;
-    if (!supersets && isSupersetCommand(op['command'])) return null;
+    if (!supersets && isV7WorkoutCommand(op['command'])) return null;
     if (await _recoveryRequired() && !await _eligibleRecoveryHead(row)) {
       return null;
     }

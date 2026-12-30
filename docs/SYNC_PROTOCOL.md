@@ -155,6 +155,13 @@ outbox rows and set drafts in the same SQLite transaction. A failed snapshot
 download leaves the frozen resolution available for retry.
 Both actions use the snapshot cutoff and existing contract-1 endpoints.
 
+In the admitted v7 showcase, confirmed set undo uses the same outbox and
+revision checks. A stale correction or undo remains on its original branch for
+review. Accepted undo advances the owner cutoff and expires earlier snapshot
+tokens. Peers bootstrap a null effective observation. Retained local branches
+can still be resolved explicitly through Keep local, Keep remote or Save both
+under the reviewed cloud revision. The audit history retains prior observations.
+
 No automatic last-write-wins, clock-based selection, or guessed merging of two measured outcomes. A resolution racing another device can conflict again without discarding either branch. A deleted server root cannot be resurrected under its retired ID; recovery creates a new ID.
 
 The Save both server command creates an independently erasable workout while
