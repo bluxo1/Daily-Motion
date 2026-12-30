@@ -141,7 +141,7 @@ def test_active_measured_set_can_be_deliberately_recorded_again(
 
 
 def test_undo_preserves_owner_and_showcase_admission(
-    client: TestClient, create_body: dict[str, Any], owner: UUID, monkeypatch: pytest.MonkeyPatch
+    client: TestClient, create_body: dict[str, Any], monkeypatch: pytest.MonkeyPatch
 ) -> None:
     assert push(client, create_body, 7)["accepted_revision"] == 1
     observed = record(create_body).model_dump(mode="json")
@@ -152,8 +152,8 @@ def test_undo_preserves_owner_and_showcase_admission(
     assert denied.status_code == 426
     monkeypatch.setattr(settings(), "environment", "test")
     foreign = uuid4()
-    monkeypatch.setitem(app.dependency_overrides, verified_owner, lambda: foreign)
     initialize_account(foreign)
-    assert push(client, removal, 7)["status"] == "conflict"
-    monkeypatch.setitem(app.dependency_overrides, verified_owner, lambda: owner)
+    with monkeypatch.context() as foreign_request:
+        foreign_request.setitem(app.dependency_overrides, verified_owner, lambda: foreign)
+        assert push(client, removal, 7)["status"] == "conflict"
     assert push(client, removal, 7)["accepted_revision"] == 3
