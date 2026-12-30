@@ -31,6 +31,12 @@ remaining [Phase 0 gates](phases.md) are outside this demonstration.
    configuration. Keep admin credentials outside the service. Check
    `/readyz` and confirm unauthenticated `/v7/me` returns 401.
 
+5. Provision the separate POSIX erasure ledger and set
+   `DM_SHOWCASE_ERASURE_LEDGER_DIR` and `DM_SHOWCASE_ERASURE_LEDGER_ID` before
+   starting the API. Follow the [privacy setup](PRIVACY.md#independent-erasure-checkpoints)
+   for durable storage, access and restart behavior. Readiness requires the
+   ledger identity.
+
 ## Build
 
 Copy [the client template](../infra/showcase/mobile.example.json) to ignored
@@ -74,6 +80,16 @@ to the showcase environment and provider origin.
    offline. Sync A and then B. On B, review both versions and choose **Save both**.
    Sync again and check both plans are visible on A alongside the original
    completed workout.
+
+## Demonstrate privacy
+
+Use a disposable invited account and keep one unrelated workout as a control.
+Export the device data while offline, then export account and device data after
+sync. Confirm a permanent deletion on device A and synchronize B. The erased
+workout and note disappear while the control workout remains visible. Finish
+with the account deletion request and its separate email code. Observe the
+training erasure result and the pending provider-identity cleanup.
+[Privacy workflow and retention details](PRIVACY.md)
 
 ## Admission and compatibility audit
 

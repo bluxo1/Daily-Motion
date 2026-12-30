@@ -46,6 +46,8 @@ class AccountState {
       'Protected storage is unavailable. Unlock this device and retry.',
     'showcase_access_denied' =>
       'This account has no access to this showcase. Use an invited account.',
+    'account_training_erased' =>
+      'Daily Motion training was erased. Provider sign-in cleanup is pending.',
     'account_inactive' =>
       'This account is disabled. Sign in with an active account.',
     'authentication_required' || 'invalid_credentials' =>
@@ -523,6 +525,54 @@ class AccountController extends ChangeNotifier {
       _refreshTimer?.cancel();
     } else if (_session != null) {
       _scheduleExpiry();
+    }
+  }
+
+  String? get privacyEmail => _session?.user.email;
+
+  Future<void> requestDeletionCode() async {
+    final email = privacyEmail;
+    if (email == null || owner == null) {
+      throw const AuthFailure('authentication_required');
+    }
+    await provider.request(email);
+  }
+
+  Future<void> eraseAccountWithCode(String code) async {
+    final selected = local;
+    final email = privacyEmail;
+    final channel = coordinator?.transport;
+    final epoch = _epoch;
+    if (selected == null || email == null || channel is! HttpSyncTransport) {
+      throw const AuthFailure('authentication_required');
+    }
+    final session = await provider.verify(email, code);
+    if (!_current(epoch) || session.user.id != selected.repository.ownerId) {
+      throw const AuthFailure('wrong_owner');
+    }
+    final recent = HttpSyncTransport(
+      channel.base,
+      () async => session.accessToken,
+      allowLoopbackHttp: channel.allowLoopbackHttp,
+    );
+    try {
+      final result = await recent.requestAccountErasure();
+      if (result.json['owner_id'] != selected.repository.ownerId ||
+          result.json['status'] != 'training_erased') {
+        throw const SyncFailure('erasure_unverified');
+      }
+      if (!_current(epoch)) return;
+      coordinator?.cloudAuthorization(false);
+      try {
+        await selected.repository.disableRemoteAccount();
+      } catch (_) {
+        await _deactivate(disabled: true);
+        throw const AuthFailure('local_storage_unavailable');
+      }
+      await _deactivate(disabled: true);
+      _state(AccountPhase.disabled, 'account_training_erased');
+    } finally {
+      recent.close();
     }
   }
 

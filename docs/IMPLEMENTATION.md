@@ -5,6 +5,15 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## Showcase privacy and data ownership
+
+The [showcase privacy guide](PRIVACY.md) records export scope, destructive
+confirmation, live erasure, provider cleanup and the independent restore
+checkpoint. Linux PostgreSQL tests cover missing checkpoints, write failure,
+uncertain commit, stale revisions, concurrent edits and older or divergent
+restored state. Hosted provider cleanup, durable mount custody, restored-target
+qualification and physical file-picker behavior remain open.
+
 ## Portfolio showcase
 
 The [showcase guide](SHOWCASE.md) documents the debug/profile preset, the

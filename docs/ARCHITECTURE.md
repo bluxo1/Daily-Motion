@@ -69,6 +69,12 @@ There is one active workout per device. Distinct offline workout IDs remain dist
 
 ## Backend, identity, and infrastructure
 
+The [showcase privacy flow](PRIVACY.md) uses contract-7 owner transactions
+for a bounded synchronous export and live data erasure. The separate POSIX
+checkpoint mount fences stale restored owner state. Native document pickers
+save the versioned export at the owner-selected destination. The original
+snapshot, receipt and retirement contracts also serve older compatible clients.
+
 First account verification requires connectivity. Email OTP through Supabase Auth is the MVP sign-in method, using custom production SMTP and secure platform token storage. Previously verified local-owner access survives expired access tokens and failed refresh. Cloud authentication failure pauses synchronization. Explicit sign-out locks the owner database while retaining its outbox; another account never acquires those operations. Account deletion immediately disables cloud access before cleanup jobs. See [SECURITY.md](SECURITY.md).
 
 Training tables live in a private schema, with the Data API disabled or denied access to that schema. The API uses a non-owner database role without `BYPASSRLS`; tenant identity is set transaction-locally from a verified user. Owner checks, composite owner-aware foreign keys, and RLS provide separate defenses. Migration/admin credentials are isolated. Direct mobile table writes and LLM SQL access are prohibited.

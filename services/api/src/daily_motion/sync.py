@@ -11,6 +11,7 @@ from fastapi import HTTPException
 from sqlalchemy import delete, select
 from sqlalchemy.orm import Session
 
+from daily_motion import privacy_ledger
 from daily_motion.config import settings
 from daily_motion.contracts import (
     MAX_SETS_PER_EXERCISE,
@@ -72,6 +73,7 @@ class DomainError(Exception):
 def owner_guard(db: Session, owner: UUID, contract: int = 1) -> OwnerState:
     state = db.scalar(select(OwnerState).where(OwnerState.owner_id == owner).with_for_update())
     if state is None:
+        privacy_ledger.verify(db, owner, 0)
         raise HTTPException(
             403,
             detail={
@@ -82,6 +84,7 @@ def owner_guard(db: Session, owner: UUID, contract: int = 1) -> OwnerState:
                 "schema_version": 1,
             },
         )
+    privacy_ledger.verify(db, owner, state.erasure_epoch, retired=state.status == "deleting")
     if state.status != "active":
         raise HTTPException(
             403, detail={"code": "account_inactive", "owner_id": str(owner), "schema_version": 1}
@@ -539,7 +542,13 @@ def _internal_workout_write_allowed(owner: UUID, contract: int) -> bool:
     return config.environment in {"development", "test"}
 
 
-def accept(owner: UUID, op: SyncOperation7, contract: int = 1) -> dict[str, Any]:
+def accept(
+    owner: UUID,
+    op: SyncOperation7,
+    contract: int = 1,
+    *,
+    expected_generation: UUID | None = None,
+) -> dict[str, Any]:
     if isinstance(op, RoutineOperation) and contract not in (3, 5, 6, 7):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     if isinstance(op, EditWorkoutOperation) and (
@@ -558,6 +567,8 @@ def accept(owner: UUID, op: SyncOperation7, contract: int = 1) -> dict[str, Any]
     digest = hashlib.sha256(canonical_json(body).encode()).hexdigest()
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract)
+        if expected_generation is not None and state.generation != expected_generation:
+            raise HTTPException(409, detail={"code": "generation_conflict"})
         receipt = db.get(Receipt, (owner, op.mutation_id))
         if receipt:
             if receipt.digest != digest:
@@ -681,6 +692,8 @@ def accept(owner: UUID, op: SyncOperation7, contract: int = 1) -> dict[str, Any]
                     )
                 )
                 db.flush()
+                if retired:
+                    privacy_ledger.advance(db, owner, state.erasure_epoch)
                 return result
         except DomainError as error:
             return _remember(db, owner, op, digest, _rejected(op, error.code))
@@ -848,6 +861,7 @@ def bootstrap(owner: UUID, installation: UUID | None = None, contract: int = 1) 
     with next_transaction(owner, "REPEATABLE READ") as db:
         state = db.get(OwnerState, owner)
         if state is None:
+            privacy_ledger.verify(db, owner, 0)
             raise HTTPException(
                 403,
                 detail={
@@ -858,6 +872,7 @@ def bootstrap(owner: UUID, installation: UUID | None = None, contract: int = 1) 
                     "schema_version": 1,
                 },
             )
+        privacy_ledger.verify(db, owner, state.erasure_epoch, retired=state.status == "deleting")
         if state.status != "active":
             raise HTTPException(
                 403,

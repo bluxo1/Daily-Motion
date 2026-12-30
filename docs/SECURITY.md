@@ -254,6 +254,11 @@ Store only necessary tool audit metadata: action, proposal/confirmation identifi
 
 ## Retention, deletion, and portability
 
+The [showcase privacy workflows](PRIVACY.md) implement owner-scoped training
+export, workout erasure and an account deletion request in the dedicated
+showcase environment. See that guide for operator cleanup, the independent
+checkpoint boundary and outstanding retention qualification.
+
 | Data | Default policy |
 | --- | --- |
 | User-visible training projections | Retained for account use; correction preserves historical truth; deletion hides/excludes immediately |

@@ -374,12 +374,42 @@ class HttpSyncTransport
     );
   }
 
+  Future<AccountExportDto> exportAccount() async => AccountExportDto.fromJson(
+    await _request(
+      'GET',
+      '/v7/privacy/export',
+      contract: 7,
+      responseLimit: 8 * 1024 * 1024,
+    ),
+  );
+
+  Future<WorkoutErasureResultDto> requestWorkoutErasure(Json request) async =>
+      WorkoutErasureResultDto.fromJson(
+        await _request(
+          'POST',
+          '/v7/privacy/workout-deletion',
+          contract: 7,
+          body: canonicalJson(request),
+        ),
+      );
+
+  Future<AccountErasureResultDto> requestAccountErasure() async =>
+      AccountErasureResultDto.fromJson(
+        await _request(
+          'POST',
+          '/v7/privacy/account-deletion',
+          contract: 7,
+          body: canonicalJson({'confirmation': 'delete_account'}),
+        ),
+      );
+
   Future<Json> _request(
     String method,
     String path, {
     Json? query,
     String? body,
     int contract = 1,
+    int responseLimit = transportBatchLimit,
   }) async {
     HttpClientRequest? request;
     var expired = false;
@@ -416,7 +446,7 @@ class HttpSyncTransport
       }
       final bytes = <int>[];
       await for (final chunk in response) {
-        if (bytes.length + chunk.length > transportBatchLimit) {
+        if (bytes.length + chunk.length > responseLimit) {
           request!.abort();
           throw const ContractViolation('response_capacity');
         }

@@ -1,5 +1,6 @@
 import os
 from functools import lru_cache
+from pathlib import Path
 from typing import Literal
 from urllib.parse import urlsplit
 from uuid import UUID
@@ -45,12 +46,22 @@ class Settings(BaseSettings):
 
     showcase_owner_ids: frozenset[UUID] = Field(default_factory=frozenset, repr=False)
 
+    showcase_erasure_ledger_dir: Path | None = None
+    showcase_erasure_ledger_id: UUID | None = None
+
     @model_validator(mode="after")
     def isolate_environments(self) -> "Settings":
         if self.jwt_public_key_file and self.environment not in {"development", "test"}:
             raise ValueError("Synthetic verification keys require development or test")
         if (self.environment == "showcase") != bool(self.showcase_owner_ids):
             raise ValueError("Showcase requires a dedicated owner allowlist")
+        ledger_configured = self.showcase_erasure_ledger_dir is not None
+        if (
+            ledger_configured != (self.showcase_erasure_ledger_id is not None)
+            or ledger_configured
+            and self.environment != "showcase"
+        ):
+            raise ValueError("Erasure ledger requires dedicated showcase configuration")
         return self
 
     def allows_v7_internal_writes(self, owner: UUID) -> bool:

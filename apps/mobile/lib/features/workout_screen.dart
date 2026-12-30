@@ -8,6 +8,8 @@ import '../domain/workout.dart';
 import '../domain/exercise_catalog.dart';
 import '../domain/rest_timer.dart';
 import '../data/workout_repository.dart';
+import '../build_features.dart';
+import 'privacy_actions.dart';
 import 'workout_controller.dart';
 import 'sync_provider.dart';
 import 'workout_conflict_review.dart';
@@ -619,6 +621,58 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
     );
   }
 
+  bool erasing = false;
+
+  Future<void> confirmWorkoutErasure(Json workout) async {
+    final repository = ref.read(repositoryProvider);
+    final coordinator = ref.read(syncCoordinatorProvider);
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Permanently delete workout?'),
+        content: const Text(
+          'Sets, drafts and private notes for this workout will be erased. '
+          'Synced workouts need a connection and are removed from other devices when they sync.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Delete permanently'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true ||
+        !mounted ||
+        erasing ||
+        !identical(ref.read(repositoryProvider), repository)) {
+      return;
+    }
+    setState(() => erasing = true);
+    try {
+      await eraseReviewedWorkout(repository, coordinator, workout);
+      if (!mounted) return;
+      final messenger = ScaffoldMessenger.of(context);
+      await ref.read(workoutsProvider.notifier).refresh();
+      if (!mounted) return;
+      messenger.showSnackBar(const SnackBar(content: Text('Workout deleted.')));
+      if (ModalRoute.of(context)?.isCurrent == true) {
+        Navigator.of(context).pop();
+      }
+    } catch (error) {
+      if (mounted) {
+        ScaffoldMessenger.of(context)
+            .showSnackBar(SnackBar(content: Text(privacyFailure(error))));
+      }
+    } finally {
+      if (mounted) setState(() => erasing = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final state = ref.watch(workoutsProvider);
@@ -672,13 +726,23 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
           appBar: AppBar(
             title: const Text('Workout'),
             actions: [
+              if (showcaseBuild && workout['status'] != 'active')
+                IconButton(
+                  tooltip: 'Permanently delete workout',
+                  onPressed: erasing
+                      ? null
+                      : () => confirmWorkoutErasure(workout),
+                  icon: const Icon(Icons.delete_outline),
+                ),
               if (workout['status'] == 'active')
                 PopupMenuButton<String>(
                   tooltip: 'Workout options',
-                  enabled: !editingExercises && !finishing,
-                  onSelected: (choice) => choice == 'discard'
-                      ? editExercise(workout, 'discard')
-                      : finish(abandon: true),
+                  enabled: !editingExercises && !finishing && !erasing,
+                  onSelected: (choice) => switch (choice) {
+                    'discard' => editExercise(workout, 'discard'),
+                    'erase' => confirmWorkoutErasure(workout),
+                    _ => finish(abandon: true),
+                  },
                   itemBuilder: (_) => [
                     if (editable && exercises.isEmpty)
                       const PopupMenuItem(
@@ -689,6 +753,11 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
                       value: 'abandon',
                       child: Text('Abandon workout'),
                     ),
+                    if (showcaseBuild)
+                      const PopupMenuItem(
+                        value: 'erase',
+                        child: Text('Permanently delete workout'),
+                      ),
                   ],
                 ),
             ],
@@ -697,6 +766,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
             child: ListView(
               padding: const EdgeInsets.all(16),
               children: [
+                if (erasing) const LinearProgressIndicator(),
                 Text(
                   workout['name'] as String,
                   style: Theme.of(context).textTheme.headlineMedium,

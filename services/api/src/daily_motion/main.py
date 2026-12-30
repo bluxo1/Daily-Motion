@@ -11,8 +11,9 @@ from pydantic import BaseModel
 from sqlalchemy.exc import SQLAlchemyError
 from starlette.types import ASGIApp, Message, Receive, Scope, Send
 
+from daily_motion import privacy_ledger
 from daily_motion.accounts import current_provider_identity, initialize_account
-from daily_motion.auth import bearer, verified_owner
+from daily_motion.auth import bearer, recently_verified_owner, verified_owner
 from daily_motion.config import settings
 from daily_motion.contracts import (
     BATCH_LIMIT,
@@ -47,6 +48,17 @@ from daily_motion.measurement_contracts import (
     PushResponse6,
     SnapshotPage6,
     WorkoutResolution6,
+)
+from daily_motion.privacy import (
+    AccountErasureRequest,
+    AccountErasureResult,
+    AccountExport,
+    WorkoutErasureRequest,
+    WorkoutErasureResult,
+    erase_account,
+    erase_workout,
+    export_account,
+    require_showcase,
 )
 from daily_motion.routine_contracts import (
     BootstrapManifest3,
@@ -151,12 +163,15 @@ def database_unavailable(request: Request, error: SQLAlchemyError) -> JSONRespon
 
 @app.exception_handler(RequestValidationError)
 async def redact_note_error(request: Request, error: RequestValidationError) -> Response:
-    if request.url.path.startswith("/v4/workout-notes/"):
+    if request.url.path.startswith(("/v4/workout-notes/", "/v7/privacy/")):
+        message = (
+            "Invalid note request"
+            if request.url.path.startswith("/v4/workout-notes/")
+            else "Invalid privacy request"
+        )
         return JSONResponse(
             status_code=422,
-            content={
-                "detail": [{"loc": ["body"], "msg": "Invalid note request", "type": "value_error"}]
-            },
+            content={"detail": [{"loc": ["body"], "msg": message, "type": "value_error"}]},
         )
     return await request_validation_exception_handler(request, error)
 
@@ -230,7 +245,10 @@ def health() -> dict[str, str]:
 
 @app.get("/readyz", include_in_schema=False)
 def ready() -> dict[str, str]:
-    settings().validate_hosted()
+    config = settings()
+    config.validate_hosted()
+    if config.environment == "showcase":
+        privacy_ledger.directory()
     try:
         database_readiness()
     except SQLAlchemyError:
@@ -251,6 +269,29 @@ def initialize(
 ) -> dict[str, Any]:
     current_provider_identity(owner, credentials.credentials)
     return initialize_account(owner)
+
+
+@app.get("/v7/privacy/export", response_model=AccountExport)
+def account_export(owner: Owner) -> Response:
+    require_showcase()
+    return Response(export_account(owner), media_type="application/json")
+
+
+@app.post("/v7/privacy/workout-deletion", response_model=WorkoutErasureResult)
+def workout_deletion(request: WorkoutErasureRequest, owner: Owner) -> WorkoutErasureResult:
+    require_showcase()
+    return erase_workout(owner, request)
+
+
+@app.post("/v7/privacy/account-deletion", response_model=AccountErasureResult)
+def account_deletion(
+    request: AccountErasureRequest,
+    owner: Annotated[UUID, Depends(recently_verified_owner)],
+    credentials: Annotated[HTTPAuthorizationCredentials, Depends(bearer)],
+) -> AccountErasureResult:
+    require_showcase()
+    current_provider_identity(owner, credentials.credentials)
+    return erase_account(owner)
 
 
 @app.get("/v4/account/training-preferences", response_model=TrainingPreferencesState)
