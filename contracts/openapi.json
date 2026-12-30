@@ -179,6 +179,7 @@
           },
           "exported_at": {
             "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
             "title": "Exported At",
             "type": "string"
           },

@@ -82,7 +82,7 @@ class AccountExport(BaseModel):
     owner_id: UUID
     generation: UUID
     erasure_epoch: int
-    exported_at: datetime
+    exported_at: UtcInstant
     source: Literal["synchronized"] = "synchronized"
     profile: dict[str, Any] | None
     preferences: dict[str, Any] | None
@@ -107,7 +107,7 @@ def export_account(owner: UUID) -> bytes:
             "owner_id": str(owner),
             "generation": str(state.generation),
             "erasure_epoch": state.erasure_epoch,
-            "exported_at": datetime.now(UTC).isoformat(),
+            "exported_at": datetime.now(UTC).isoformat().replace("+00:00", "Z"),
             "source": "synchronized",
             "profile": {"unit": profile.unit} if profile else None,
             "preferences": (

@@ -14,6 +14,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'repository_test.dart' show owner, recordPayload;
+import 'supersets_test.dart' show groupedPlan;
 import 'support/auth_fakes.dart';
 import 'support/sync_server.dart';
 
@@ -77,6 +78,36 @@ void main() {
     expect(await repo.prepareHead(id, supersets: true), frozen);
     expect(await repo.workout(id), isNotNull);
   });
+
+  test(
+    'erased routine workouts cannot be recreated by the same start attempt',
+    () async {
+      final db = TrainingDatabase(NativeDatabase.memory());
+      final repo = WorkoutRepository(db, owner);
+      addTearDown(() async {
+        repo.dispose();
+        await db.close();
+      });
+      await repo.initialize();
+      final routine = await repo.saveRoutine(
+        id: repo.newId(),
+        expectedRevision: 0,
+        plan: groupedPlan(),
+      );
+      final attempt = repo.newId();
+      Future<String> start() => repo.startRoutine(
+        routineId: routine.id,
+        templateId: routine.templateId,
+        attemptId: attempt,
+        timezone: 'UTC',
+      );
+      final session = await start();
+      await eraseReviewedWorkout(repo, null, (await repo.workout(session))!);
+      await expectLater(start(), throwsA(isA<WorkoutValidation>()));
+      expect(await repo.workouts(), isEmpty);
+      expect(await repo.routine(routine.id), isNotNull);
+    },
+  );
 
   testWidgets(
     'privacy shows offline sign-in restrictions without claiming success',

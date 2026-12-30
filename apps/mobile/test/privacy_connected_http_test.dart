@@ -54,7 +54,7 @@ void main() {
           File('${directory.path}/$file.sqlite'),
         );
         final repo = WorkoutRepository(db, owner);
-        final sync = SyncCoordinator(repo, connection)..foreground(false);
+        final sync = SyncCoordinator(repo, connection);
         addTearDown(() async {
           await sync.close();
           repo.dispose();
@@ -128,6 +128,7 @@ void main() {
         throwsA(denied('revision_conflict')),
       );
       await peer.sync.synchronize(force: true);
+      peer.sync.foreground(false);
       final existing = (await peer.repo.workout(erased))!;
       final exercise = (existing['exercises'] as List).first as Json;
       final set = (exercise['sets'] as List).first as Json;
@@ -158,8 +159,9 @@ void main() {
       );
       await expectLater(
         server.supersetPage(snapshot.token, 0),
-        throwsA(denied('bootstrap_required')),
+        throwsA(denied('snapshot_expired')),
       );
+      peer.sync.foreground(true);
       await peer.sync.synchronize(force: true);
       expect(await peer.repo.workout(erased), isNull);
       expect(await peer.repo.draft(setId), isNull);
@@ -169,6 +171,12 @@ void main() {
         canonicalJson((await server.exportAccount()).json),
         isNot(contains(erased)),
       );
+
+      final fresh = open('fresh-after-erasure', server);
+      await fresh.repo.initialize();
+      await fresh.sync.synchronize(force: true);
+      expect(await fresh.repo.workout(erased), isNull);
+      expect(await fresh.repo.workout(retained), isNotNull);
 
       final retirement = await server.requestAccountErasure();
       expect(retirement.json['status'], 'training_erased');

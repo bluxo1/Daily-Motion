@@ -97,7 +97,8 @@ authorized evidence in that case. Keep the target closed when state is
 uncertain. Never reset a checkpoint to get the API back online.
 
 The ledger is a fail-closed comparison, with no automatic restore replay
-or hosted activation workflow. Begin a fresh showcase database for this
+or hosted activation workflow. Keep restored targets isolated from older API
+binaries that predate checkpoint enforcement. Begin a fresh showcase database for this
 configuration. A database with historical erasures and no independent
 checkpoint requires operator reconciliation before use. Follow the
 [restore runbook](../infra/RECOVERY.md) for isolated targets. Keep restored
