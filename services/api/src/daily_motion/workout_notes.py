@@ -9,6 +9,7 @@ from pydantic import BaseModel, ConfigDict, Field, field_validator
 from sqlalchemy.orm import Session
 
 from daily_motion.contracts import canonical_json
+from daily_motion.db import CURRENT_SYNC_CONTRACT
 from daily_motion.models import Workout, WorkoutNote
 from daily_motion.sync import next_transaction, owner_guard
 
@@ -75,14 +76,14 @@ def _find(db: Session, owner: UUID, workout: UUID) -> WorkoutNote | None:
 
 def read_note(owner: UUID, workout: UUID) -> dict[str, Any]:
     with next_transaction(owner) as db:
-        state = owner_guard(db, owner, 7)
+        state = owner_guard(db, owner, CURRENT_SYNC_CONTRACT)
         return _snapshot(owner, workout, state.generation, _find(db, owner, workout))
 
 
 def write_note(owner: UUID, workout: UUID, command: PrivateNoteCommand) -> dict[str, Any]:
     digest = hashlib.sha256(canonical_json(command.model_dump(mode="json")).encode()).hexdigest()
     with next_transaction(owner) as db:
-        state = owner_guard(db, owner, 7)
+        state = owner_guard(db, owner, CURRENT_SYNC_CONTRACT)
         note = _find(db, owner, workout)
         snapshot = _snapshot(owner, workout, state.generation, note)
         if state.generation != command.expected_generation:

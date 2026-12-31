@@ -263,68 +263,83 @@ class HttpSyncTransport
   final bool measuredWorkoutSyncEnabled;
   @override
   final bool supersetSyncEnabled;
+  final bool measuredRoutineSyncEnabled;
+
+  int get planningContract => measuredRoutineSyncEnabled ? 8 : 7;
+
+  Future<Json> _planningRequest(
+    String method,
+    String path, {
+    String? body,
+    Map<String, String>? query,
+  }) => _request(
+    method,
+    '/v$planningContract$path',
+    contract: planningContract,
+    body: body,
+    query: query,
+  );
 
   @override
-  Future<MeResponse7Dto> supersetMe() async =>
-      MeResponse7Dto.fromJson(await _request('GET', '/v7/me', contract: 7));
+  Future<MeResponse7Dto> supersetMe() async => (measuredRoutineSyncEnabled
+      ? MeResponse7Dto.fromContract8
+      : MeResponse7Dto.fromJson)(await _planningRequest('GET', '/me'));
 
   @override
   Future<PushResponse7Dto> pushSupersets(String frozenBatch) async =>
-      PushResponse7Dto.fromJson(
-        await _request('POST', '/v7/sync/push', body: frozenBatch, contract: 7),
+      (measuredRoutineSyncEnabled
+      ? PushResponse7Dto.fromContract8
+      : PushResponse7Dto.fromJson)(
+        await _planningRequest('POST', '/sync/push', body: frozenBatch),
       );
 
   @override
   Future<PullResponse7Dto> pullSupersets(String? cursor) async =>
-      PullResponse7Dto.fromJson(
-        await _request(
-          'GET',
-          '/v7/sync/pull',
-          query: {'cursor': ?cursor},
-          contract: 7,
-        ),
+      (measuredRoutineSyncEnabled
+      ? PullResponse7Dto.fromContract8
+      : PullResponse7Dto.fromJson)(
+        await _planningRequest('GET', '/sync/pull', query: {'cursor': ?cursor}),
       );
 
   @override
   Future<BootstrapManifest7Dto> bootstrapSupersets(String installation) async =>
-      BootstrapManifest7Dto.fromJson(
-        await _request(
+      (measuredRoutineSyncEnabled
+      ? BootstrapManifest7Dto.fromContract8
+      : BootstrapManifest7Dto.fromJson)(
+        await _planningRequest(
           'POST',
-          '/v7/sync/bootstrap',
+          '/sync/bootstrap',
           body: canonicalJson({'installation_id': installation}),
-          contract: 7,
         ),
       );
 
   @override
   Future<SnapshotPage7Dto> supersetPage(String token, int index) async =>
-      SnapshotPage7Dto.fromJson(
-        await _request(
+      (measuredRoutineSyncEnabled
+      ? SnapshotPage7Dto.fromContract8
+      : SnapshotPage7Dto.fromJson)(
+        await _planningRequest(
           'GET',
-          '/v7/sync/bootstrap/pages/$index',
+          '/sync/bootstrap/pages/$index',
           query: {'token': token},
-          contract: 7,
         ),
       );
 
   @override
   Future<MeResponse7Dto> validateSupersetSnapshot(String token) async =>
-      MeResponse7Dto.fromJson(
-        await _request(
+      (measuredRoutineSyncEnabled
+      ? MeResponse7Dto.fromContract8
+      : MeResponse7Dto.fromJson)(
+        await _planningRequest(
           'GET',
-          '/v7/sync/bootstrap/validate',
+          '/sync/bootstrap/validate',
           query: {'token': token},
-          contract: 7,
         ),
       );
 
   @override
-  Future<Json> resolveWorkoutV7(String frozenBody) => _request(
-    'POST',
-    '/v7/sync/workout-resolution',
-    body: frozenBody,
-    contract: 7,
-  );
+  Future<Json> resolveWorkoutV7(String frozenBody) =>
+      _planningRequest('POST', '/sync/workout-resolution', body: frozenBody);
   String? _cycleToken;
   HttpSyncTransport(
     this.base,
@@ -336,6 +351,7 @@ class HttpSyncTransport
     this.structuralWorkoutSyncEnabled = false,
     this.measuredWorkoutSyncEnabled = false,
     this.supersetSyncEnabled = false,
+    this.measuredRoutineSyncEnabled = false,
   }) : client = client ?? HttpClient() {
     if (base.scheme != 'https' &&
         !(allowLoopbackHttp &&
@@ -371,6 +387,7 @@ class HttpSyncTransport
       structuralWorkoutSyncEnabled: structuralWorkoutSyncEnabled,
       measuredWorkoutSyncEnabled: measuredWorkoutSyncEnabled,
       supersetSyncEnabled: supersetSyncEnabled,
+      measuredRoutineSyncEnabled: measuredRoutineSyncEnabled,
     );
   }
 

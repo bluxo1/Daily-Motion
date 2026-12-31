@@ -1,0 +1,61 @@
+{
+  "prescription": {
+    "name": "Hold and carry practice",
+    "timezone": "Asia/Kolkata",
+    "exercises": [
+      {
+        "session_exercise_id": "10000000-0000-4000-8000-000000000101",
+        "variant_id": "d0202000-0000-4000-8000-000000000017",
+        "name": "Plank",
+        "loading_basis": "bodyweight_only",
+        "rep_convention": "bilateral",
+        "side": "unspecified",
+        "measurement_kind": "duration",
+        "sets": [
+          {
+            "set_id": "10000000-0000-4000-8000-000000000102",
+            "set_class": "working",
+            "set_purpose": "regular",
+            "planned": {"rest_seconds": 90, "duration": {"value": "0.750", "unit": "min"}}
+          }
+        ]
+      },
+      {
+        "session_exercise_id": "10000000-0000-4000-8000-000000000103",
+        "variant_id": "d0202000-0000-4000-8000-000000000019",
+        "name": "Dumbbell farmer carry",
+        "loading_basis": "per_implement",
+        "rep_convention": "bilateral",
+        "side": "unspecified",
+        "measurement_kind": "distance",
+        "sets": [
+          {
+            "set_id": "10000000-0000-4000-8000-000000000104",
+            "set_class": "working",
+            "set_purpose": "regular",
+            "planned": {
+              "rest_seconds": 90,
+              "distance": {"value": "0.040", "unit": "km"},
+              "load": {"value": "20.0", "unit": "kg", "basis": "per_implement"}
+            }
+          }
+        ]
+      }
+    ],
+    "supersets": [
+      {
+        "exercise_ids": [
+          "10000000-0000-4000-8000-000000000101",
+          "10000000-0000-4000-8000-000000000103"
+        ],
+        "rest_seconds": 120
+      }
+    ]
+  },
+  "invalid_hold_targets": [
+    {"duration": {"value": "0", "unit": "s"}},
+    {"duration": {"value": "1", "unit": "m"}},
+    {"distance": {"value": "1", "unit": "m"}},
+    {"reps": 5}
+  ]
+}

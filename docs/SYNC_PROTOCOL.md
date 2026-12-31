@@ -16,6 +16,13 @@ mutation. Earlier clients stop with an upgrade response and keep local data
 and frozen requests. Version-6 clients continue to use the same outbox,
 revision checks, idempotency receipts and transactional snapshot recovery.
 
+An accepted [measured routine target](API.md#measured-routine-targets) raises
+the owner-wide floor to 8. The gate applies to existing cursors, staged snapshots
+and frozen requests. A contract-8 client can read accepted earlier operations.
+It freezes new measured routine and workout operations through the same per-root
+outbox and receipt mechanism. Starting a measured workout carries the entire
+prescription even if its source routine has a pending publication.
+
 Status: accepted planning baseline. Updated: 2026-10-12. Implementation and fault qualification are still required.
 
 Connected Phase 0 desktop implementation evidence is recorded in

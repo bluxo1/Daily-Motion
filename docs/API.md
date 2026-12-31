@@ -95,6 +95,33 @@ copies. PostgreSQL migration 0008 and SQLite schema 12 mark this reader boundary
 Pause new measured entry by disabling its internal flag for new users. Owners
 with measured data still require compatible readers and forward fixes.
 
+## Measured routine targets
+
+Set `DM_MEASURED_ROUTINE_TARGETS=true` in an internal mobile build to use
+contract 8 at `/v8/me` and `/v8/sync/*`. Development and test accounts and
+invited showcase accounts use the existing admission boundary.
+
+Routine templates can prescribe a positive duration in seconds or minutes for
+a hold, or a positive distance in metres or kilometres for a carry. Each set
+retains the entered decimal and unit. The plan keeps equipment conventions,
+set class, purpose, load target, rest and superset membership. Starting the
+routine queues a self-contained `create_measured_session` snapshot with fresh
+instance and set IDs. Actual observations are recorded separately through the
+measured set commands.
+
+An accepted measured template or measured workout start raises the owner's
+sync floor to 8 in its acceptance transaction. Versions 1, 3, 5, 6 and 7
+return `426 upgrade_required` for that owner's feed and snapshots. Contract 8
+also handles compatible earlier operations and respects their canonical request
+bytes. Ordinary contract-8 reads and regular workout writes do not opt an owner
+into the new floor. See the [shared fixture](../contracts/fixtures/measured_routine_targets.json).
+
+Apply PostgreSQL migration 0011 before running the updated API, then roll out
+the opted-in internal client. Migration 0011 extends the version constraints
+and records the floor for older-server retirement checks. Use a forward fix
+after adoption since downgrade would leave an older binary unable to interpret
+the accepted data.
+
 ## Active workout editing compatibility
 
 Development and test servers accept workout editing at `/v5/me` and

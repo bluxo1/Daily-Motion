@@ -18,7 +18,9 @@ extension WorkoutResolutionReview on WorkoutConflictReview {
 String _workoutStructure(Json workout) {
   final normalized = contractDefaults(
     workout,
-    transportSchemas[workoutHasMeasurements(workout)
+    transportSchemas[workoutHasMeasuredTargets(workout)
+            ? 'RootProjection8'
+            : workoutHasMeasurements(workout)
             ? 'RootProjection6'
             : 'RootProjection5']
         as Json,
@@ -142,7 +144,15 @@ extension WorkoutResolutionRepository on WorkoutRepository {
             choice == WorkoutResolutionChoice.keepLocalWithBackup)
           'copied_workout_id': newId(),
       };
-      final schema = workoutSupersets(local).isNotEmpty
+      final schema = workoutHasMeasuredTargets(local)
+          ? switch (choice) {
+              WorkoutResolutionChoice.keepLocal => 'KeepLocalResolution8',
+              WorkoutResolutionChoice.keepLocalWithBackup =>
+                'ReplaceWorkoutStructure8',
+              WorkoutResolutionChoice.saveBoth => 'SaveBothResolution8',
+              _ => choice.schema,
+            }
+          : workoutSupersets(local).isNotEmpty
           ? switch (choice) {
               WorkoutResolutionChoice.keepLocal => 'KeepLocalResolution7',
               WorkoutResolutionChoice.keepLocalWithBackup =>
@@ -294,7 +304,9 @@ extension WorkoutResolutionRepository on WorkoutRepository {
         ...authoritative,
         'revision': saveBoth ? current.cloudRevision : revision,
       },
-      transportSchemas[workoutHasMeasurements(authoritative)
+      transportSchemas[workoutHasMeasuredTargets(authoritative)
+              ? 'RootProjection8'
+              : workoutHasMeasurements(authoritative)
               ? 'RootProjection6'
               : 'RootProjection5']
           as Json,

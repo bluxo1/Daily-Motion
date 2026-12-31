@@ -143,6 +143,9 @@ class SyncCoordinator {
     return null;
   }
 
+  int _planningContract(SupersetTransport? channel) =>
+      channel is HttpSyncTransport ? channel.planningContract : 7;
+
   MeasuredWorkoutTransport? get measuredWorkoutConnection {
     final candidate = connection;
     if (candidate case final MeasuredWorkoutTransport channel) {
@@ -327,6 +330,11 @@ class SyncCoordinator {
           final command = request['command'];
           final structural = command == 'keep_local_with_backup';
           final local = request['local'] as Json?;
+          if (local != null &&
+              workoutHasMeasuredTargets(local) &&
+              _planningContract(supersetChannel) < 8) {
+            continue;
+          }
           if (supersetChannel == null &&
               local != null &&
               workoutSupersets(local).isNotEmpty) {
@@ -427,6 +435,7 @@ class SyncCoordinator {
                 measuredChannel != null,
             measurement: supersetChannel != null || measuredChannel != null,
             supersets: supersetChannel != null,
+            measuredTargets: _planningContract(supersetChannel) == 8,
           );
           if (body != null) heads.add(body);
         }
@@ -435,6 +444,7 @@ class SyncCoordinator {
             final body = await repository.prepareRoutineHead(
               root,
               supersets: supersetChannel != null,
+              measuredTargets: _planningContract(supersetChannel) == 8,
             );
             if (body != null) heads.add(body);
           }
@@ -442,7 +452,7 @@ class SyncCoordinator {
         final batch = packFrozenHeads(
           heads,
           schemaVersion: supersetChannel != null
-              ? 7
+              ? _planningContract(supersetChannel)
               : measuredChannel != null
               ? 6
               : structuralChannel != null
@@ -794,9 +804,12 @@ class SyncCoordinator {
     String? resolutionBody,
     Json? result,
   }) async {
-    final staged = await repository.stagedSupersetBootstrap();
+    final contract = _planningContract(channel);
+    final staged = await repository.stagedSupersetBootstrap(contract: contract);
     var manifest = staged == null
         ? null
+        : contract == 8
+        ? BootstrapManifest7Dto.fromContract8(staged)
         : BootstrapManifest7Dto.fromJson(staged);
     if (manifest != null &&
         (resolutionBody != null ||
@@ -819,6 +832,7 @@ class SyncCoordinator {
         await repository.stageSupersetPage(
           index,
           await channel.supersetPage(manifest.token, index),
+          contract: contract,
         );
       }
     }

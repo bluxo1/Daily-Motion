@@ -332,12 +332,12 @@ def test_migration_refuses_downgrade_and_preserves_measured_rows(
     config = Config(str(directory / "alembic.ini"))
     config.set_main_option("script_location", str(directory / "migrations"))
     with pytest.raises(
-        RuntimeError, match="Synchronized supersets require a forward fix; downgrade denied"
+        RuntimeError, match="Synchronized measured targets require a forward fix; downgrade denied"
     ):
         with admin_engine.begin() as connection:
             config.attributes["connection"] = connection
             downgrade(config, "0007")
     with admin_engine.connect() as connection:
-        assert connection.scalar(text("SELECT version_num FROM public.alembic_version")) == "0010"
+        assert connection.scalar(text("SELECT version_num FROM public.alembic_version")) == "0011"
     assert roots(client, create_body) == before
     assert client.get("/v5/me").status_code == 426

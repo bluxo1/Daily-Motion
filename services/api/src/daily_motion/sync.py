@@ -24,7 +24,7 @@ from daily_motion.contracts import (
     RecordSet,
     canonical_json,
 )
-from daily_motion.db import tenant_transaction
+from daily_motion.db import CURRENT_SYNC_CONTRACT, tenant_transaction
 from daily_motion.measurement_contracts import (
     AddMeasuredExercise,
     MeasuredWorkoutOperation,
@@ -46,12 +46,17 @@ from daily_motion.models import (
     WorkoutSet,
 )
 from daily_motion.routine_contracts import RoutineOperation
+from daily_motion.routine_measurement_contracts import (
+    CreateMeasuredSessionOperation,
+    CreateRoutineSession8,
+    RoutineOperation8,
+    SyncOperation8,
+)
 from daily_motion.superset_contracts import (
     CreateGroupedSession,
     RoutineOperation7,
     SetSupersets,
     SupersetWorkoutOperation,
-    SyncOperation7,
     UndoRecordedSet,
     validate_members,
 )
@@ -95,7 +100,7 @@ def owner_guard(db: Session, owner: UUID, contract: int = 1) -> OwnerState:
 
 
 def require_sync_contract(state: OwnerState, contract: int) -> None:
-    if contract not in (1, 3, 5, 6, 7) or contract < state.minimum_sync_contract:
+    if contract not in (1, 3, 5, 6, 7, 8) or contract < state.minimum_sync_contract:
         raise HTTPException(426, detail={"code": "upgrade_required"})
 
 
@@ -567,14 +572,22 @@ def _apply_workout_edit(
 
 
 def _apply_supersets(
-    db: Session, owner: UUID, op: SupersetWorkoutOperation, workout: Workout | None
+    db: Session,
+    owner: UUID,
+    op: SupersetWorkoutOperation | CreateMeasuredSessionOperation,
+    workout: Workout | None,
 ) -> Workout:
-    if op.command == "create_grouped_session":
-        plan = CreateGroupedSession.model_validate(op.payload)
+    if op.command in ("create_grouped_session", "create_measured_session"):
+        plan = (
+            CreateRoutineSession8.model_validate(op.payload)
+            if op.command == "create_measured_session"
+            else CreateGroupedSession.model_validate(op.payload)
+        )
         if workout is not None:
             raise DomainError("already_exists")
         workout = insert_workout(db, owner, op.aggregate_id, plan, op.occurred_at)
-        workout.supersets = [group.model_dump(mode="json") for group in plan.supersets]
+        if plan.supersets:
+            workout.supersets = [group.model_dump(mode="json") for group in plan.supersets]
         return workout
     if workout is None:
         raise DomainError("not_found")
@@ -599,30 +612,36 @@ def _apply_supersets(
 
 def _internal_workout_write_allowed(owner: UUID, contract: int) -> bool:
     config = settings()
-    if contract == 7:
+    if contract >= 7:
         return config.allows_v7_internal_writes(owner)
     return config.environment in {"development", "test"}
 
 
 def accept(
     owner: UUID,
-    op: SyncOperation7,
+    op: SyncOperation8,
     contract: int = 1,
     *,
     expected_generation: UUID | None = None,
 ) -> dict[str, Any]:
-    if isinstance(op, RoutineOperation) and contract not in (3, 5, 6, 7):
+    if isinstance(op, RoutineOperation) and contract not in (3, 5, 6, 7, 8):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     if isinstance(op, EditWorkoutOperation) and (
-        contract not in (5, 6, 7) or not _internal_workout_write_allowed(owner, contract)
+        contract not in (5, 6, 7, 8) or not _internal_workout_write_allowed(owner, contract)
     ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     if isinstance(op, MeasuredWorkoutOperation) and (
-        contract not in (6, 7) or not _internal_workout_write_allowed(owner, contract)
+        contract not in (6, 7, 8) or not _internal_workout_write_allowed(owner, contract)
     ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
-    v7_command = isinstance(op, (SupersetWorkoutOperation, RoutineOperation7))
-    if v7_command and (contract != 7 or not settings().allows_v7_internal_writes(owner)):
+    floor = (
+        8
+        if isinstance(op, (CreateMeasuredSessionOperation, RoutineOperation8))
+        else 7
+        if isinstance(op, (SupersetWorkoutOperation, RoutineOperation7))
+        else None
+    )
+    if floor is not None and (contract < floor or not settings().allows_v7_internal_writes(owner)):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     body = op.model_dump(mode="json")
     published_as_snapshot = op.command in {"add_set", "undo_recorded_set"}
@@ -684,7 +703,7 @@ def accept(
                         workout = _apply_workout_edit(db, owner, op, workout)
                         retired = []
                         state.minimum_sync_contract = max(state.minimum_sync_contract, 5)
-                    elif isinstance(op, SupersetWorkoutOperation):
+                    elif isinstance(op, (SupersetWorkoutOperation, CreateMeasuredSessionOperation)):
                         if op.command == "undo_recorded_set":
                             workout = _undo_recorded_set(db, owner, workout, op, state)
                         else:
@@ -692,7 +711,7 @@ def accept(
                         retired = []
                     else:
                         workout, retired = apply_domain_change(db, owner, op, state, workout)
-                    if (published_as_snapshot or raises_measured_floor) and not v7_command:
+                    if (published_as_snapshot or raises_measured_floor) and floor is None:
                         db.flush()
                         try:
                             snapshot_contents(db, owner, contract=state.minimum_sync_contract)
@@ -701,18 +720,18 @@ def accept(
                             if error.status_code != 413 or not isinstance(detail, dict):
                                 raise
                             raise DomainError(detail["code"]) from error
-                    elif state.minimum_sync_contract >= 5 and not retired and not v7_command:
+                    elif state.minimum_sync_contract >= 5 and not retired and floor is None:
                         db.flush()
                         if (
                             len(canonical_json(projection(db, owner, workout)).encode()) + 96
                             > PAGE_LIMIT
                         ):
                             raise DomainError("snapshot_root_capacity")
-                if v7_command:
-                    state.minimum_sync_contract = 7
+                if floor is not None:
+                    state.minimum_sync_contract = max(state.minimum_sync_contract, floor)
                     db.flush()
                     try:
-                        snapshot_contents(db, owner, contract=7)
+                        snapshot_contents(db, owner, contract=state.minimum_sync_contract)
                     except HTTPException as error:
                         if error.status_code != 413 or not isinstance(error.detail, dict):
                             raise
@@ -765,7 +784,7 @@ def accept(
 
 
 def _remember(
-    db: Session, owner: UUID, op: SyncOperation7, digest: str, result: dict[str, Any]
+    db: Session, owner: UUID, op: SyncOperation8, digest: str, result: dict[str, Any]
 ) -> dict[str, Any]:
     db.add(
         Receipt(owner_id=owner, mutation_id=op.mutation_id, digest=digest, acknowledgement=result)
@@ -773,7 +792,7 @@ def _remember(
     return result
 
 
-def _rejected(op: SyncOperation7, code: str) -> dict[str, Any]:
+def _rejected(op: SyncOperation8, code: str) -> dict[str, Any]:
     return {
         "mutation_id": str(op.mutation_id),
         "aggregate_id": str(op.aggregate_id),
@@ -1012,9 +1031,8 @@ def snapshot_page(owner: UUID, token: str, page: int, contract: int = 1) -> dict
 
 def disable_account(owner: UUID) -> None:
     """Internal lifecycle primitive; public reauthentication/erasure jobs are Phase 1."""
-    contract = 7
     with next_transaction(owner) as db:
-        state = owner_guard(db, owner, contract)
+        state = owner_guard(db, owner, CURRENT_SYNC_CONTRACT)
         state.status = "deleting"
         state.erasure_epoch += 1
         db.execute(delete(Snapshot).where(Snapshot.owner_id == owner))
@@ -1027,9 +1045,8 @@ def validate_snapshot(owner: UUID, token: str, contract: int = 1) -> dict[str, A
 
 
 def prune_feed(owner: UUID, before: datetime) -> None:
-    contract = 7
     with next_transaction(owner) as db:
-        state = owner_guard(db, owner, contract)
+        state = owner_guard(db, owner, CURRENT_SYNC_CONTRACT)
         expired = db.scalars(
             select(Change)
             .where(

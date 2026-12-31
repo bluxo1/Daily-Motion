@@ -11,6 +11,7 @@ from daily_motion.contracts import (
     TrainingPreferencesCommand,
     canonical_json,
 )
+from daily_motion.db import CURRENT_SYNC_CONTRACT
 from daily_motion.models import Profile, TrainingPreferences
 from daily_motion.sync import next_transaction, owner_guard
 
@@ -29,14 +30,14 @@ def _state(owner: UUID, generation: UUID, prefs: TrainingPreferences | None) -> 
 
 def read_preferences(owner: UUID) -> dict[str, Any]:
     with next_transaction(owner) as db:
-        owner_state = owner_guard(db, owner, contract=7)
+        owner_state = owner_guard(db, owner, contract=CURRENT_SYNC_CONTRACT)
         return _state(owner, owner_state.generation, db.get(TrainingPreferences, owner))
 
 
 def write_preferences(owner: UUID, request: TrainingPreferencesCommand) -> dict[str, Any]:
     digest = hashlib.sha256(canonical_json(request.model_dump(mode="json")).encode()).hexdigest()
     with next_transaction(owner) as db:
-        owner_state = owner_guard(db, owner, contract=7)
+        owner_state = owner_guard(db, owner, contract=CURRENT_SYNC_CONTRACT)
         current = db.get(TrainingPreferences, owner)
         snapshot = _state(owner, owner_state.generation, current)
         if request.expected_generation != owner_state.generation:

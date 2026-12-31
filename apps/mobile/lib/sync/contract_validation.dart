@@ -173,15 +173,20 @@ Object? contractDefaults(Object? value, Json schema, Json definitions) {
   return value;
 }
 
+String workoutOperationSchema(Object? command) =>
+    isMeasuredRoutineStart(command)
+    ? 'CreateMeasuredSessionOperation'
+    : isV7WorkoutCommand(command)
+    ? 'SupersetWorkoutOperation'
+    : isMeasurementCommand(command)
+    ? 'MeasuredWorkoutOperation'
+    : isWorkoutEditCommand(command)
+    ? 'EditWorkoutOperation'
+    : 'Operation';
+
 Json domainTransportOperation(Json operation, Json definitions) {
   final result = copyJson(operation);
-  final schema = isV7WorkoutCommand(operation['command'])
-      ? 'SupersetWorkoutOperation'
-      : isMeasurementCommand(operation['command'])
-      ? 'MeasuredWorkoutOperation'
-      : isWorkoutEditCommand(operation['command'])
-      ? 'EditWorkoutOperation'
-      : 'Operation';
+  final schema = workoutOperationSchema(operation['command']);
   final commandSchema =
       ((definitions[schema]
               as Json)['properties']['payload']['x-command-schemas']
@@ -192,6 +197,10 @@ Json domainTransportOperation(Json operation, Json definitions) {
     definitions[commandSchema] as Json,
     definitions,
   );
+  if (isMeasuredRoutineStart(operation['command']) &&
+      !(operation['payload'] as Json).containsKey('supersets')) {
+    (result['payload'] as Json).remove('supersets');
+  }
   return result;
 }
 

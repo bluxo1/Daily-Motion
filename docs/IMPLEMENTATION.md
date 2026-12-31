@@ -45,6 +45,26 @@ follow the prescription and logging retains observation chronology. The
 existing durable rest timer uses the group target when a round qualifies.
 Contract 7 carries the same plans through the workout and routine feeds.
 
+## Measured routine targets
+
+Opted-in internal builds can prescribe hold duration and carry distance in
+reusable routines. The [routine guide](LOCAL_ROUTINE_AUTHORING.md) shows the
+editing and start flow. Each start copies the saved targets into its own
+workout. Subsequent routine publications leave prior workout targets intact.
+
+[Contract 8](API.md#measured-routine-targets) carries these templates and
+workouts through the existing owner-scoped feed, receipts and snapshots.
+Migration 0011 extends the database reader floor and the older-server
+retirement guard. [Shared contract checks](../apps/mobile/test/routine_measurements_contract_test.dart),
+[routine widgets](../apps/mobile/test/routine_measurements_widget_test.dart),
+[PostgreSQL cases](../services/api/tests/test_routine_measurements.py) and the
+[two-device connected test](../apps/mobile/test/routine_measurements_connected_http_test.dart)
+cover exact units, independent observations, template edits, old-reader refusal
+and second-device restore. The focused Linux run passed 41 Flutter tests and
+61 API and connected cases with disposable PostgreSQL 17.7, including
+reinitialization, account export and workout erasure for a contract-8 owner.
+Hosted and physical-device qualification remain open.
+
 ## Routine conflict resolution
 
 Routine review offers Keep local, Keep remote, Save both and Resolve later.

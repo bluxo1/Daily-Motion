@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../build_features.dart';
 import '../domain/routine.dart';
 import '../domain/exercise_catalog.dart';
 import '../domain/workout.dart';
@@ -15,6 +16,9 @@ import 'superset_editor.dart';
 
 final routinesProvider = FutureProvider.autoDispose<List<SavedRoutine>>(
   (ref) => ref.watch(repositoryProvider).routines(),
+);
+final measuredRoutineEditingProvider = Provider<bool>(
+  (ref) => buildFeatures.measuredRoutines,
 );
 
 String _routineError(Object error, String fallback) =>
@@ -156,6 +160,7 @@ class _RoutineLibraryState extends ConsumerState<RoutineLibrary> {
     });
     final routines = ref.watch(routinesProvider);
     final cloud = ref.watch(syncCoordinatorProvider);
+    final measuredTargets = ref.watch(measuredRoutineEditingProvider);
     final phase = ref.watch(syncStatusProvider).value?.phase;
     if (phase == SyncPhase.accountDisabled) {
       return const Text('This account is unavailable. Return to sign in.');
@@ -288,6 +293,11 @@ class _RoutineLibraryState extends ConsumerState<RoutineLibrary> {
                       ),
                       for (final group in routine.plan.supersets)
                         Text(supersetMembers(group, routine.plan.exercises)),
+                      if (!measuredTargets &&
+                          workoutHasMeasurements(routine.plan.json))
+                        const Text(
+                          'Use a build with measured routine targets to edit or start this routine.',
+                        ),
                       RoutineSyncStatus(
                         key: ValueKey(
                           'routine-status-${routine.ownerId}-${routine.id}',
@@ -300,13 +310,27 @@ class _RoutineLibraryState extends ConsumerState<RoutineLibrary> {
                         runSpacing: 8,
                         children: [
                           OutlinedButton(
-                            onPressed: starting || editing || !widget.enabled
+                            onPressed:
+                                starting ||
+                                    editing ||
+                                    !widget.enabled ||
+                                    (!measuredTargets &&
+                                        workoutHasMeasurements(
+                                          routine.plan.json,
+                                        ))
                                 ? null
                                 : () => edit(routine),
                             child: const Text('Edit routine'),
                           ),
                           FilledButton(
-                            onPressed: canStart ? () => start(routine) : null,
+                            onPressed:
+                                canStart &&
+                                    (measuredTargets ||
+                                        !workoutHasMeasurements(
+                                          routine.plan.json,
+                                        ))
+                                ? () => start(routine)
+                                : null,
                             child: Text(
                               starting ? 'Opening…' : 'Start workout',
                             ),
@@ -354,7 +378,11 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     setState(() => picking = true);
     try {
       final selected = await Navigator.of(context).push<CatalogDefinition>(
-        MaterialPageRoute(builder: (_) => const ExerciseCatalogScreen()),
+        MaterialPageRoute(
+          builder: (_) => ExerciseCatalogScreen(
+            allowMeasurements: ref.read(measuredRoutineEditingProvider),
+          ),
+        ),
       );
       if (!mounted ||
           !identical(ref.read(repositoryProvider), repository) ||
@@ -569,8 +597,9 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
     String value,
     String label,
     List<String> options,
-    void Function(String) update,
-  ) => Padding(
+    void Function(String) update, {
+    Map<String, String> labels = const {},
+  }) => Padding(
     padding: const EdgeInsets.only(bottom: 12),
     child: DropdownButtonFormField<String>(
       key: ValueKey('$label-$value'),
@@ -582,7 +611,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
           DropdownMenuItem(
             value: option,
             child: Text(
-              option.replaceAll('_', ' '),
+              labels[option] ?? option.replaceAll('_', ' '),
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
@@ -625,6 +654,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
         (!delivery.hasValue || delivery.isLoading || delivery.hasError);
     final knownVariants = {
       for (final d in catalog.value ?? <CatalogDefinition>[]) d.variantId,
+      for (final d in measuredExercises) d.variantId,
     };
     return PopScope(
       canPop: leaving || (!dirty && !saving),
@@ -688,6 +718,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                   i,
                   readOnlyDefinition:
                       exercises[i].catalogSelection ||
+                      exercises[i].measurementKind != null ||
                       unknownDelivery ||
                       cloudSource ||
                       !catalog.hasValue ||
@@ -806,7 +837,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
               'Saved definition snapshot. Catalog renames do not rewrite this plan. Use the picker for another variant.',
             ),
             Text(
-              '${e.basis.replaceAll('_', ' ')} · ${e.reps.replaceAll('_', ' ')} · side: ${e.side}',
+              '${e.basis.replaceAll('_', ' ')} · ${e.measurementKind ?? e.reps.replaceAll('_', ' ')} · side: ${e.side}',
             ),
           ] else ...[
             const Text(
@@ -851,7 +882,10 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
                 ? null
                 : () => setState(() {
                     e.sets.add(
-                      _SetFields.blank(ref.read(repositoryProvider).newId()),
+                      _SetFields.blank(
+                        ref.read(repositoryProvider).newId(),
+                        e.measurementKind,
+                      ),
                     );
                     dirty = true;
                   }),
@@ -882,12 +916,31 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
               'top',
               'backoff',
             ], (v) => s.purpose = v),
-            field(
-              s.reps,
-              'Planned reps',
-              hint: 'Optional · whole reps, 1–999',
-              key: ValueKey('planned-reps-${s.id}'),
-            ),
+            if (exercise.measurementKind case final kind?) ...[
+              field(
+                s.target,
+                'Planned $kind',
+                key: ValueKey('planned-$kind-${s.id}'),
+              ),
+              choice(
+                s.targetUnit,
+                '${kind == 'duration' ? 'Duration' : 'Distance'} unit',
+                kind == 'duration' ? ['s', 'min'] : ['m', 'km'],
+                (v) => s.targetUnit = v,
+                labels: const {
+                  's': 'Seconds (s)',
+                  'min': 'Minutes (min)',
+                  'm': 'Metres (m)',
+                  'km': 'Kilometres (km)',
+                },
+              ),
+            ] else
+              field(
+                s.reps,
+                'Planned reps',
+                hint: 'Optional · whole reps, 1–999',
+                key: ValueKey('planned-reps-${s.id}'),
+              ),
             if (exercise.basis != 'bodyweight_only') ...[
               field(
                 s.load,
@@ -918,6 +971,7 @@ class _RoutineEditorScreenState extends ConsumerState<RoutineEditorScreen> {
 class _ExerciseFields {
   final String id;
   final Json original;
+  final String? measurementKind;
   final bool catalogSelection;
   final TextEditingController name;
   String basis;
@@ -927,12 +981,16 @@ class _ExerciseFields {
   final List<_SetFields> sets;
   _ExerciseFields(Json e, {this.catalogSelection = false})
     : original = copyJson(e),
+      measurementKind = e['measurement_kind'] as String?,
       id = e['session_exercise_id'] as String,
       name = TextEditingController(text: e['name'] as String),
       basis = e['loading_basis'] as String,
       reps = e['rep_convention'] as String,
       side = e['side'] as String? ?? 'unspecified',
-      sets = [for (final s in (e['sets'] as List).cast<Json>()) _SetFields(s)];
+      sets = [
+        for (final s in (e['sets'] as List).cast<Json>())
+          _SetFields(s, e['measurement_kind'] as String?),
+      ];
   Json json(String Function() newId) {
     final definitionChanged =
         name.text.trim() != original['name'] ||
@@ -948,7 +1006,8 @@ class _ExerciseFields {
       'loading_basis': basis,
       'rep_convention': reps,
       if (original.containsKey('side') || side != 'unspecified') 'side': side,
-      'sets': [for (final s in sets) s.json(basis)],
+      'measurement_kind': ?measurementKind,
+      'sets': [for (final s in sets) s.json(basis, measurementKind)],
     };
   }
 
@@ -965,10 +1024,12 @@ class _SetFields {
   final TextEditingController reps;
   final TextEditingController load;
   final TextEditingController rest;
+  final TextEditingController target;
   String unit;
+  String targetUnit;
   String setClass;
   String purpose;
-  _SetFields(Json s)
+  _SetFields(Json s, String? measurementKind)
     : id = s['set_id'] as String,
       reps = TextEditingController(
         text: s['planned']['reps']?.toString() ?? '',
@@ -980,6 +1041,12 @@ class _SetFields {
         text: s['planned']['rest_seconds'].toString(),
       ),
       unit = s['planned']['load']?['unit'] as String? ?? 'kg',
+      target = TextEditingController(
+        text: s['planned'][measurementKind]?['value'] as String? ?? '',
+      ),
+      targetUnit =
+          s['planned'][measurementKind]?['unit'] as String? ??
+          (measurementKind == 'duration' ? 's' : 'm'),
       setClass = s['set_class'] as String,
       purpose = s['set_purpose'] as String;
   static Json blankJson(String id) => {
@@ -988,38 +1055,54 @@ class _SetFields {
     'set_purpose': 'regular',
     'planned': {'reps': 5, 'rest_seconds': 120},
   };
-  factory _SetFields.blank(String id) => _SetFields(blankJson(id));
-  Json json(String basis) {
+  factory _SetFields.blank(String id, String? measurementKind) =>
+      _SetFields(blankJson(id), measurementKind);
+  Json json(String basis, String? measurementKind) {
     final repText = reps.text.trim();
     final restText = rest.text.trim();
     require(
-      repText.isEmpty || RegExp(r'^\d{1,3}$').hasMatch(repText),
+      measurementKind != null ||
+          repText.isEmpty ||
+          RegExp(r'^\d{1,3}$').hasMatch(repText),
       'Enter whole planned reps, or leave the target blank.',
     );
     require(
       RegExp(r'^\d{1,4}$').hasMatch(restText),
       'Enter whole seconds of planned rest.',
     );
+    final planned = <String, dynamic>{
+      if (measurementKind == null)
+        'reps': repText.isEmpty ? null : int.parse(repText)
+      else
+        measurementKind: {
+          'value': target.text.trim().replaceAll(',', '.'),
+          'unit': targetUnit,
+        },
+      'rest_seconds': int.parse(restText),
+      'load': basis == 'bodyweight_only' || load.text.trim().isEmpty
+          ? null
+          : {
+              'value': load.text.trim().replaceAll(',', '.'),
+              'unit': unit,
+              'basis': basis,
+            },
+    };
+    validatePlannedMeasurement(
+      planned,
+      measurementKind,
+      required: measurementKind != null,
+    );
     return {
       'set_id': id,
       'set_class': setClass,
       'set_purpose': purpose,
-      'planned': {
-        'reps': repText.isEmpty ? null : int.parse(repText),
-        'rest_seconds': int.parse(restText),
-        'load': basis == 'bodyweight_only' || load.text.trim().isEmpty
-            ? null
-            : {
-                'value': load.text.trim().replaceAll(',', '.'),
-                'unit': unit,
-                'basis': basis,
-              },
-      },
+      'planned': planned,
     };
   }
 
   void dispose() {
     reps.dispose();
+    target.dispose();
     load.dispose();
     rest.dispose();
   }

@@ -444,6 +444,7 @@ class WorkoutRepository {
       await _guard();
       if (structural ||
           isMeasurementCommand(command) ||
+          isMeasuredRoutineStart(command) ||
           isV7WorkoutCommand(command)) {
         await _requireLegacySync();
       }
@@ -516,7 +517,9 @@ class WorkoutRepository {
               item['set_id'] as String,
           ],
         ];
-        if (structural || isV7WorkoutCommand(command)) {
+        if (structural ||
+            isV7WorkoutCommand(command) ||
+            isMeasuredRoutineStart(command)) {
           await _guardWorkoutRoutineIdentities(ids);
         }
         for (final child in ids) {
@@ -626,7 +629,12 @@ class WorkoutRepository {
           : domainOperation;
       validateEnvelope(validationOperation);
       try {
-        if (isV7WorkoutCommand(command)) {
+        if (isMeasuredRoutineStart(command)) {
+          validateTransport(
+            'CreateMeasuredSessionOperation',
+            validationOperation,
+          );
+        } else if (isV7WorkoutCommand(command)) {
           validateTransport('SupersetWorkoutOperation', validationOperation);
         } else if (isMeasurementCommand(command)) {
           validateTransport('MeasuredWorkoutOperation', validationOperation);
@@ -905,6 +913,7 @@ class WorkoutRepository {
     bool structural = true,
     bool measurement = true,
     bool supersets = false,
+    bool measuredTargets = false,
   }) => db.transaction(() async {
     await _guard();
     final resolution = await _latestWorkoutResolution(id);
@@ -933,6 +942,7 @@ class WorkoutRepository {
     if (!structural && isWorkoutEditCommand(op['command'])) return null;
     if (!measurement && isMeasurementCommand(op['command'])) return null;
     if (!supersets && isV7WorkoutCommand(op['command'])) return null;
+    if (!measuredTargets && isMeasuredRoutineStart(op['command'])) return null;
     if (await _recoveryRequired() && !await _eligibleRecoveryHead(row)) {
       return null;
     }

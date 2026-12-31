@@ -26,6 +26,13 @@ choose load/rep conventions, order exercises and edit planned sets. Save before
 leaving. Open a saved routine to edit it or start a workout. The existing active
 workout must be resumed, finished or abandoned before another start.
 
+In an internal build opted into [measured routine targets](API.md#measured-routine-targets),
+choose a hold or carry in the picker. Enter a duration and unit for each hold
+set, or a distance and unit for each carry set. Load and rest remain separate
+targets. When starting the routine, the workout shows its planned amounts
+and starts each set unperformed. Editing the routine publishes a new template
+for later starts. Previously started workouts keep their copied amounts.
+
 Choose **Workout timezone** explicitly before starting. This local foundation's
 existing command validator supports `UTC`, `Asia/Kolkata` and `Asia/Calcutta`;
 the start screen offers exactly those choices and never infers India from the
@@ -46,8 +53,9 @@ authoritative delivery separately from local save.
 - A stable owner-scoped `routines` row points to immutable `workout_templates`
   content. Saved editor revisions are local CAS tokens, never server revisions.
   An unchanged save or exact response-loss retry does not create another version.
-- Template content uses the existing `CreateSession` prescription shape and
-  validators. Exercise/set IDs are template-local; every workout start creates
+- Repetition templates use the `CreateSession` prescription shape. Measured
+  templates use the typed contract-8 prescription. Exercise/set IDs are
+  template-local; every workout start creates
   separate session/exercise/set IDs while retaining exercise variant identity.
   Load decimals and units, class/purpose, ordering and optional targets survive
   reopening. Back-off prescriptions require working class.

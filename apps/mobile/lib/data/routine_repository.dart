@@ -185,12 +185,7 @@ extension LocalRoutines on WorkoutRepository {
       final session = newId();
       // Existing validation, active-session guard, working state and outbox stay
       // together with the start receipt. No network or provider action occurs.
-      await _commit(
-        session,
-        groups.isEmpty ? 'create_session' : 'create_grouped_session',
-        payload,
-        notify: false,
-      );
+      await _commit(session, current.plan.startCommand, payload, notify: false);
       await db.customStatement(
         'INSERT INTO routine_starts(attempt_id,owner_id,routine_id,template_id,timezone,session_id) VALUES(?,?,?,?,?,?)',
         [attemptId, ownerId, routineId, templateId, timezone, session],

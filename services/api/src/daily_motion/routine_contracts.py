@@ -83,6 +83,7 @@ class RoutineExercise(StrictModel):
 
 
 class RoutinePrescription(StrictModel):
+    workout_model: ClassVar[type[CreateSession]] = CreateSession
     # This is the currently implemented local routine domain, not an expansion
     # of workout timezone support. Starting a workout still chooses its timezone.
     name: Annotated[str, Field(min_length=1, max_length=120)]
@@ -98,7 +99,7 @@ class RoutinePrescription(StrictModel):
             not exercise.name.strip(_DART_WHITE_SPACE) for exercise in self.exercises
         ):
             raise ValueError("Name the routine and exercises")
-        CreateSession.model_validate(
+        self.workout_model.model_validate(
             self.model_dump(
                 mode="json", exclude_unset=True, include={"name", "timezone", "exercises"}
             )
@@ -128,7 +129,13 @@ def _reserve_routine_capacity(prescription: dict[str, Any]) -> None:
         **common,
         "schema_version": 2,
         "aggregate_type": "workout_session",
-        "command": "create_grouped_session" if "supersets" in prescription else "create_session",
+        "command": (
+            "create_measured_session"
+            if any("measurement_kind" in exercise for exercise in prescription["exercises"])
+            else "create_grouped_session"
+            if "supersets" in prescription
+            else "create_session"
+        ),
         "environment_id": identity,
         "origin_incarnation": identity,
         "origin_generation": identity,

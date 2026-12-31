@@ -12,6 +12,7 @@ from sqlalchemy import delete, select, text
 from daily_motion import privacy_ledger
 from daily_motion.config import settings
 from daily_motion.contracts import Operation, UtcInstant, WorkoutOperationEnvelope, canonical_json
+from daily_motion.db import CURRENT_SYNC_CONTRACT
 from daily_motion.models import (
     AccountRetirement,
     Change,
@@ -54,7 +55,9 @@ def erase_workout(owner: UUID, request: WorkoutErasureRequest) -> WorkoutErasure
         payload={},
         recorded_at=request.occurred_at,
     )
-    result = accept(owner, operation, 7, expected_generation=request.expected_generation)
+    result = accept(
+        owner, operation, CURRENT_SYNC_CONTRACT, expected_generation=request.expected_generation
+    )
     if (
         result["status"] not in {"accepted", "duplicate"}
         and result.get("error", {}).get("code") != "retired_id"
@@ -99,7 +102,7 @@ def require_showcase() -> None:
 
 def export_account(owner: UUID) -> bytes:
     with next_transaction(owner) as db:
-        state = owner_guard(db, owner, 7)
+        state = owner_guard(db, owner, CURRENT_SYNC_CONTRACT)
         profile = db.get(Profile, owner)
         prefs = db.get(TrainingPreferences, owner)
         document: dict[str, Any] = {
@@ -187,7 +190,7 @@ def erase_account(owner: UUID) -> AccountErasureResult:
         ):
             privacy_ledger.verify(db, owner, state.erasure_epoch, retired=True)
             return AccountErasureResult(owner_id=owner)
-        state = owner_guard(db, owner, 7)
+        state = owner_guard(db, owner, CURRENT_SYNC_CONTRACT)
         state.status = "deleting"
         state.erasure_epoch += 1
         state.position = 0

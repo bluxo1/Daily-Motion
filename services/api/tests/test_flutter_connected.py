@@ -533,6 +533,7 @@ def run_flutter_http(
     with_retirement_control: bool = False,
     with_generation_control: bool = False,
     showcase: bool = False,
+    dart_defines: tuple[str, ...] = (),
 ) -> None:
     if os.environ.get("DM_RUN_CONNECTED") != "1":
         pytest.skip("Set DM_RUN_CONNECTED=1 to run the Flutter ↔ HTTP ↔ PostgreSQL suite")
@@ -682,6 +683,7 @@ def run_flutter_http(
         flutter_command = [flutter, "test", "test/" + test_file, "--machine"]
         if showcase:
             flutter_command.append("--dart-define=DM_ENVIRONMENT=showcase")
+        flutter_command.extend(f"--dart-define={define}" for define in dart_defines)
         result = subprocess.run(
             flutter_command,
             cwd=root / "apps/mobile",

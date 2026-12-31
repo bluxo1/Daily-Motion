@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from daily_motion.measurement_contracts import RootProjection6
 from daily_motion.models import Exercise, Workout, WorkoutSet
+from daily_motion.routine_measurement_contracts import ReplaceWorkoutStructure8, RootProjection8
 from daily_motion.superset_contracts import RootProjection7
 from daily_motion.sync import DomainError, require_unused_ids, validate_record_conventions
 from daily_motion.workout_editing_contracts import ReplaceWorkoutStructure, RootProjection5
@@ -214,7 +215,13 @@ def install_structural_branch(
     contract: int = 5,
 ) -> None:
     schema = (
-        RootProjection7 if contract == 7 else RootProjection6 if contract == 6 else RootProjection5
+        RootProjection8
+        if isinstance(request, ReplaceWorkoutStructure8)
+        else RootProjection7
+        if contract >= 7
+        else RootProjection6
+        if contract == 6
+        else RootProjection5
     )
     new_ids = _validate_structure(request, schema.model_validate(before))
     insert_projection_copy(db, owner, request.copied_workout_id, before, new_ids=frozenset(new_ids))
