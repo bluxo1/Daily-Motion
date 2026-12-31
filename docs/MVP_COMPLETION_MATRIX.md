@@ -42,6 +42,14 @@ PRD-16. It complements the existing routine conflict review.
 
 ## Conclusions
 
+The release-preparation audit uses `d416e07` (PR #63 on `main`). The
+invite-only training loop has coverage for PRD-01 through PRD-18. The final
+preparation makes the showcase OTP request sign-in only and sets contract 8 in
+the [showcase build template](../infra/showcase/mobile.example.json).
+Deployment, independent erasure ledger recovery and native rehearsal remain
+gates before a live demo. Use the [operator preflight](../infra/showcase/README.md)
+and [device checklist](SHOWCASE_DEVICE_CHECKLIST.md) to record those results.
+
 The [history comparison](LOCAL_WORKOUT_HISTORY.md#history-and-observed-performance)
 covers PRD-05, PRD-08 through PRD-10 and PRD-15. Workout detail and Progress
 source history use the original workout snapshot alongside the effective

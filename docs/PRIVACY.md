@@ -110,7 +110,7 @@ remain open qualification items.
 ## Compatibility
 
 The privacy endpoints are additive and showcase-only. They authenticate the
-existing owner, keep the current contract-7 reader and migrations, and use the
-existing tombstone and disabled-account formats for connected older clients.
+existing owner and retain their v7 route names with contract 8 clients. Existing
+tombstone and disabled-account formats still apply to compatible older clients.
 Production and staging keep their admission rules. Account data exports are
 versioned JSON documents and are separate from import and synchronization.

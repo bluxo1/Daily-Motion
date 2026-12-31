@@ -1,0 +1,26 @@
+# Contract 8 showcase device qualification
+
+Use the approved isolated deployment, synthetic data, two supported physical
+devices and a separate disposable deletion account. Cover Android with TalkBack
+and iOS with VoiceOver. Record each result as pass, fail or blocked per device.
+Record the model, OS build, app mode and SHA-256, candidate commit, API deployment
+ID, clock/network conditions, failure details and evidence location. Keep OTPs,
+tokens, private notes and exported payloads out of the qualification record.
+
+| Case | Procedure and acceptance |
+| --- | --- |
+| Install and sign in | Install the matching contract 8 profile candidates. Verify an invited email receives a code, completes preferences, and restores them on the second phone. Exercise incorrect and expired codes and resend. Confirm a forbidden account sees no training data. |
+| Account isolation | Create one pending offline workout under A, sign out, sign in as B and confirm A's workouts, notes, drafts and pending changes are unavailable. Return to A and confirm the original pending work remains. |
+| Offline durability | In airplane mode, save a measured routine, start it, enter an unsaved draft, record a set, and terminate the process immediately after the app acknowledges a second save. Reopen offline. Confirm each acknowledged set appears once, the draft remains unperformed, and the workout is resumable. Repeat across suspend and device reboot. |
+| Timer and notifications | Deny reminders, log another set, background and reopen. Verify saved work remains and timer state or time uncertainty is shown accurately. Exercise a clock or timezone change and complete the workout offline. |
+| Contract 8 history | Record a seconds result for a minutes target and a partial metres result for a kilometres target. Skip a set. Finish, modify the original routine and sync. The original planned values, actual values, units, statuses and source links survive on both phones. Correct an actual and undo a different set with remaining attempted work. |
+| Sync retry and conflict | Drop connectivity during a sync, retry, and check the workout and journal for duplicates. Make conflicting edits to one routine on both devices and resolve explicitly. Bootstrap a cleared test install and confirm accepted results. Run the [contract 7 control](../infra/showcase/README.md#probe-and-rehearse-before-opening-the-showcase) against a separate disposable owner. |
+| Export and erasure | Export device data offline and account/device data online to the native save destination. Check owner scope, pending scope, measurements and notes with synthetic data. Permanently erase one workout with the peer offline, reconnect and confirm it stays erased while an unrelated control stays accessible. Request account deletion with new OTP, verify denial after retirement, and record operator provider cleanup separately. |
+| Offline 3D library | After installation and invited setup, disable the network and cold-start. Open Exercise library, search, open the 3D viewer and play a clip. Confirm WebView rendering, equipment assets and playback controls work. Repeat after process restart. |
+| Accessibility and navigation | With VoiceOver/TalkBack, verify reading and focus order through Train, History, Progress, set correction and Privacy. At 200% text or the nearest OS setting, verify no clipping, visible keyboard actions, 48-logical-pixel app controls and spoken units/status. Test reduced motion, larger contrast settings, and platform back/gesture alternatives while a draft is open. |
+| Performance and backup | Follow the [native qualification procedures](DEVICE_QUALIFICATION.md) for profile saves, p95, native secure storage and platform backup/restore. Keep the offline and active-sync timings separate. Record backup restore outcomes and confirm account grants and pending owner data are not transferred through unsupported backup paths. |
+
+Run privacy erasure only on the disposable account. Stop the live showcase if
+any acknowledged set disappears, duplicate work appears, owner data crosses
+accounts, an older client passes its compatibility fence, or an erased payload
+returns. Record the evidence and keep the affected target isolated.

@@ -61,8 +61,17 @@ void main() {
         'synthetic@example.test',
       );
       expect(requests.single.url.query, isEmpty);
+      expect(jsonDecode(requests.single.body)['create_user'], isTrue);
     },
   );
+  test('showcase OTP requests sign in existing provider users only', () async {
+    final showcase = SupabaseOtpProvider.withFactory(
+      provider.clientFactory,
+      environment: 'showcase',
+    );
+    await showcase.request('synthetic@example.test');
+    expect(jsonDecode(requests.single.body)['create_user'], isFalse);
+  });
   for (final scenario in [
     ('request_failed', 400, 'otp_request_failed'),
     ('throttled', 429, 'throttled'),
