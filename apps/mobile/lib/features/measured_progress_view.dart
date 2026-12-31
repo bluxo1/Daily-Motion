@@ -25,6 +25,7 @@ class MeasuredProgressView extends ConsumerStatefulWidget {
 class _MeasuredProgressViewState extends ConsumerState<MeasuredProgressView> {
   var metric = MeasuredMetric.load;
   String? unit;
+  MeasurementSeries? comparison;
   var page = 0;
 
   @override
@@ -33,6 +34,7 @@ class _MeasuredProgressViewState extends ConsumerState<MeasuredProgressView> {
     if (oldWidget.identity != widget.identity) {
       metric = MeasuredMetric.load;
       unit = null;
+      comparison = null;
       page = 0;
     }
   }
@@ -70,9 +72,13 @@ class _MeasuredProgressViewState extends ConsumerState<MeasuredProgressView> {
             );
           }
           final bodyweight = widget.identity.basis == 'bodyweight_only';
-          final selectedMetric = bodyweight
-              ? MeasuredMetric.repetitions
-              : metric;
+          final primary = data.primaryMetric;
+          final selectedMetric =
+              primary ?? (bodyweight ? MeasuredMetric.repetitions : metric);
+          final comparisons = data.measurements.keys;
+          final selectedComparison = comparisons.contains(comparison)
+              ? comparison
+              : comparisons.firstOrNull;
           final units = data.loads.keys.toList();
           final selectedUnit = units.contains(unit)
               ? unit
@@ -80,13 +86,18 @@ class _MeasuredProgressViewState extends ConsumerState<MeasuredProgressView> {
           final window = data.window(
             selectedMetric,
             unit: selectedUnit,
+            comparison: selectedComparison,
             page: page,
           );
           final assist = widget.identity.basis == 'assistance';
           final loadLabel = assist ? 'Positive assistance' : 'Recorded load';
-          final measurement = selectedMetric == MeasuredMetric.load
-              ? '$loadLabel (${selectedUnit ?? 'no recorded unit'})'
-              : 'Performed repetitions';
+          final measurement = switch (selectedMetric) {
+            MeasuredMetric.load =>
+              '$loadLabel (${selectedUnit ?? 'no recorded unit'})',
+            MeasuredMetric.repetitions => 'Performed repetitions',
+            _ =>
+              '${primary == MeasuredMetric.duration ? 'Hold duration' : 'Carry distance'} (${selectedComparison?.unit ?? 'no recorded unit'})',
+          };
           return Column(
             children: [
               Expanded(
@@ -95,6 +106,7 @@ class _MeasuredProgressViewState extends ConsumerState<MeasuredProgressView> {
                     widget.identity,
                     selectedMetric,
                     selectedUnit,
+                    selectedComparison,
                     window.page,
                   )),
                   padding: const EdgeInsets.all(16),
@@ -118,6 +130,8 @@ class _MeasuredProgressViewState extends ConsumerState<MeasuredProgressView> {
                                 'loading_basis': widget.identity.basis,
                                 'rep_convention': widget.identity.reps,
                                 'side': widget.identity.side,
+                                'measurement_kind':
+                                    widget.identity.measurementKind,
                               }),
                             ),
                             Text('Variant ${widget.identity.variant}'),
@@ -136,33 +150,70 @@ class _MeasuredProgressViewState extends ConsumerState<MeasuredProgressView> {
                               child: const Text('View measured records'),
                             ),
                             const SizedBox(height: 16),
-                            DropdownButtonFormField<MeasuredMetric>(
-                              key: ValueKey((widget.identity, selectedMetric)),
-                              initialValue: selectedMetric,
-                              isExpanded: true,
-                              decoration: const InputDecoration(
-                                labelText: 'Measurement',
-                              ),
-                              items: [
-                                if (!bodyweight)
-                                  DropdownMenuItem(
-                                    value: MeasuredMetric.load,
-                                    child: Text(loadLabel),
-                                  ),
-                                const DropdownMenuItem(
-                                  value: MeasuredMetric.repetitions,
-                                  child: Text('Performed repetitions'),
+                            if (primary == null)
+                              DropdownButtonFormField<MeasuredMetric>(
+                                key: ValueKey((
+                                  widget.identity,
+                                  selectedMetric,
+                                )),
+                                initialValue: selectedMetric,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Measurement',
                                 ),
-                              ],
-                              onChanged: (value) {
-                                if (value != null) {
-                                  setState(() {
-                                    metric = value;
-                                    page = 0;
-                                  });
-                                }
-                              },
-                            ),
+                                items: [
+                                  if (!bodyweight)
+                                    DropdownMenuItem(
+                                      value: MeasuredMetric.load,
+                                      child: Text(loadLabel),
+                                    ),
+                                  const DropdownMenuItem(
+                                    value: MeasuredMetric.repetitions,
+                                    child: Text('Performed repetitions'),
+                                  ),
+                                ],
+                                onChanged: (value) {
+                                  if (value != null) {
+                                    setState(() {
+                                      metric = value;
+                                      page = 0;
+                                    });
+                                  }
+                                },
+                              ),
+                            if (comparisons.isNotEmpty) ...[
+                              DropdownButtonFormField<MeasurementSeries>(
+                                key: ValueKey((
+                                  selectedComparison,
+                                  comparisons.length,
+                                )),
+                                initialValue: selectedComparison,
+                                isExpanded: true,
+                                decoration: const InputDecoration(
+                                  labelText:
+                                      'Measurement unit and recorded load',
+                                ),
+                                items: [
+                                  for (final key in comparisons)
+                                    DropdownMenuItem(
+                                      value: key,
+                                      child: Text(
+                                        '${key.unit} · ${measuredLoadLabel(data.measurements[key]!.first)}',
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                ],
+                                onChanged: (value) => setState(() {
+                                  comparison = value;
+                                  page = 0;
+                                }),
+                              ),
+                              if (comparison != null &&
+                                  selectedComparison != comparison)
+                                const Text(
+                                  'The previous comparison has no eligible measurements. Showing the first available comparison.',
+                                ),
+                            ],
                             if (selectedMetric == MeasuredMetric.load &&
                                 units.isNotEmpty) ...[
                               const SizedBox(height: 16),
@@ -188,11 +239,11 @@ class _MeasuredProgressViewState extends ConsumerState<MeasuredProgressView> {
                                 ),
                             ],
                             const SizedBox(height: 16),
-                            if (bodyweight)
+                            if (primary == null && bodyweight)
                               const Text(
                                 'Bodyweight-only work has no external-load series.',
                               ),
-                            if (assist)
+                            if (primary == null && assist)
                               const Text(
                                 'Positive assistance is assistance, not external weight or a strength achievement.',
                               ),
@@ -205,11 +256,11 @@ class _MeasuredProgressViewState extends ConsumerState<MeasuredProgressView> {
                                 '${data.unsupported} records have unsupported measurement data. Inspect Source history for context.',
                               ),
                             if (window.points.isEmpty)
-                              Text(
-                                selectedMetric == MeasuredMetric.load
-                                    ? 'No eligible recorded load. Missing load is unknown, not zero. Other outcomes remain in Source history.'
-                                    : 'No eligible performed repetitions. Only completed working sets in completed workouts are plotted; other outcomes remain in Source history.',
-                              )
+                              Text(switch (selectedMetric) {
+                                MeasuredMetric.load => 'No eligible recorded load. Missing load is unknown, not zero. Other outcomes remain in Source history.',
+                                MeasuredMetric.repetitions => 'No eligible performed repetitions. Only completed working sets in completed workouts are plotted; other outcomes remain in Source history.',
+                                _ => noEligibleMeasurements,
+                              })
                             else ...[
                               Text(
                                 measurement,
@@ -243,50 +294,58 @@ class _MeasuredProgressViewState extends ConsumerState<MeasuredProgressView> {
                       : _pointRow(window.points[i - 1], selectedMetric),
                 ),
               ),
-              Padding(
-                padding: const EdgeInsets.all(8),
-                child: Wrap(
-                  alignment: WrapAlignment.center,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  spacing: 8,
-                  children: [
-                    TextButton(
-                      onPressed: window.page + 1 >= window.pages
-                          ? null
-                          : () => setState(() => page = window.page + 1),
-                      child: const Text('Older observations'),
-                    ),
-                    Text(
-                      window.total == 0
-                          ? 'Observations 0 of 0'
-                          : 'Observations ${window.start + 1}–${window.end} of ${window.total}',
-                    ),
-                    TextButton(
-                      onPressed: window.page == 0
-                          ? null
-                          : () => setState(() => page = window.page - 1),
-                      child: const Text('Newer observations'),
-                    ),
-                  ],
+              if (primary == null || window.pages > 1)
+                Padding(
+                  padding: const EdgeInsets.all(8),
+                  child: Wrap(
+                    alignment: WrapAlignment.center,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    spacing: 8,
+                    children: [
+                      TextButton(
+                        onPressed: window.page + 1 >= window.pages
+                            ? null
+                            : () => setState(() => page = window.page + 1),
+                        child: const Text('Older observations'),
+                      ),
+                      Text(
+                        window.total == 0
+                            ? 'Observations 0 of 0'
+                            : 'Observations ${window.start + 1}–${window.end} of ${window.total}',
+                      ),
+                      TextButton(
+                        onPressed: window.page == 0
+                            ? null
+                            : () => setState(() => page = window.page - 1),
+                        child: const Text('Newer observations'),
+                      ),
+                    ],
+                  ),
                 ),
-              ),
             ],
           );
         },
       );
 
   Widget _pointRow(MeasuredPoint point, MeasuredMetric selectedMetric) {
-    final load = point.load;
-    final loadText = load == null
-        ? (point.identity.basis == 'bodyweight_only'
-              ? 'Bodyweight only; no external load'
-              : 'No recorded load (unknown)')
-        : '${load.original} ${load.unit} · ${loadConvention({'loading_basis': point.identity.basis})}';
-    final value = selectedMetric == MeasuredMetric.load
-        ? '${load!.original} ${load.unit}'
-        : '${point.repetitions} reps';
+    final loadText = measuredLoadLabel(point);
+    final value = switch (selectedMetric) {
+      MeasuredMetric.load => '${point.load!.original} ${point.load!.unit}',
+      MeasuredMetric.repetitions => '${point.repetitions} reps',
+      MeasuredMetric.duration =>
+        '${point.duration!.value} ${point.duration!.unit}',
+      MeasuredMetric.distance =>
+        '${point.distance!.value} ${point.distance!.unit}',
+    };
+    final additionalContext = switch (selectedMetric) {
+      MeasuredMetric.load || MeasuredMetric.repetitions =>
+        '${point.repetitions} reps · ${point.identity.reps.replaceAll('_', ' ')}',
+      MeasuredMetric.distance when point.duration != null =>
+        'Elapsed time ${point.duration!.value} ${point.duration!.unit}',
+      _ => null,
+    };
     final contextText =
-        '$loadText; ${point.repetitions} reps · ${point.identity.reps.replaceAll('_', ' ')} · ${point.identity.side}\n'
+        '$loadText${additionalContext == null ? '' : '; $additionalContext'} · ${point.identity.side}\n'
         '${point.workoutName} · ${point.startedAt.toIso8601String()}\n'
         '${point.exerciseName} · exercise instance ${point.exerciseOrdinal + 1}, set ${point.setOrdinal + 1} · ${point.setClass} · ${point.purpose} · ${point.status}'
         '${point.correctionReason == null ? '' : '\nCorrected: ${point.correctionReason}'}'

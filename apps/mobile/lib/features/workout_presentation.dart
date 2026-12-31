@@ -1,4 +1,18 @@
 import '../domain/workout.dart';
+import '../domain/measured_progress.dart';
+
+const noEligibleMeasurements =
+    'No eligible completed working sets. Other outcomes remain in Source history.';
+
+String measuredLoadLabel(MeasuredPoint point) {
+  final load = point.load;
+  if (load == null) {
+    return point.identity.basis == 'bodyweight_only'
+        ? 'Bodyweight only; no external load'
+        : 'No recorded load (unknown)';
+  }
+  return '${load.original} ${load.unit} · ${loadConvention({'loading_basis': point.identity.basis})}';
+}
 
 String loadConvention(Json exercise) => switch (exercise['loading_basis']) {
   'total_external' => 'total external',
@@ -13,7 +27,7 @@ String loadConvention(Json exercise) => switch (exercise['loading_basis']) {
 String exerciseConvention(Json exercise) {
   final measurement = exercise['measurement_kind'];
   if (measurement != null) {
-    return '${loadConvention(exercise)} · ${measurement == 'duration' ? 'duration' : 'distance and optional time'}';
+    return '${loadConvention(exercise)} · ${measurement == 'duration' ? 'duration' : 'distance and optional time'} · ${exercise['side'] ?? 'unspecified'}';
   }
   final reps = switch (exercise['rep_convention']) {
     'bilateral' => 'bilateral reps',

@@ -75,7 +75,7 @@ final _nonblankCorrectionReason = RegExp(transportNonblankReasonPattern);
 const loadStepByUnit = {'kg': '2.5', 'lb': '5'};
 
 /// Exact value of a validated wire decimal, in millionths of its original unit.
-BigInt loadMicroUnits(String value) {
+BigInt decimalMicroUnits(String value) {
   final parts = value.split('.');
   return BigInt.parse(parts.first) * _loadScale +
       BigInt.parse((parts.length == 1 ? '' : parts.last).padRight(6, '0'));
@@ -87,8 +87,8 @@ String? steppedLoad(String text, String unit, int direction) {
   if (step == null || (input.isNotEmpty && !_decimal.hasMatch(input))) {
     return null;
   }
-  final current = input.isEmpty ? BigInt.zero : loadMicroUnits(input);
-  final next = current + loadMicroUnits(step) * BigInt.from(direction);
+  final current = input.isEmpty ? BigInt.zero : decimalMicroUnits(input);
+  final next = current + decimalMicroUnits(step) * BigInt.from(direction);
   if (next.isNegative) return null;
   final whole = next ~/ _loadScale;
   final fraction = (next % _loadScale)

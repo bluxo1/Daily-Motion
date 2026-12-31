@@ -82,12 +82,19 @@ class _MeasuredRecordsScreenState extends ConsumerState<MeasuredRecordsScreen> {
                       ),
                     ),
                     data: (data) {
+                      if (data.name.isEmpty && data.primaryMetric != null) {
+                        return const Center(
+                          child: Text('No recorded history for this exercise.'),
+                        );
+                      }
                       final book = data.records;
+                      final primary = data.primaryMetric;
                       final units = book.repetitionsAtLoad.keys.toList();
                       final selectedUnit = units.contains(unit)
                           ? unit
                           : units.firstOrNull;
                       final rows =
+                          (primary == null ? null : data.measurementRecords) ??
                           book.repetitionsAtLoad[selectedUnit] ??
                           const <MeasuredRecord>[];
                       final pages = (rows.length / 20).ceil();
@@ -114,7 +121,9 @@ class _MeasuredRecordsScreenState extends ConsumerState<MeasuredRecordsScreen> {
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
                                 Text(
-                                  highest
+                                  primary != null
+                                      ? '${point.originalValue(primary)} ${(primary == MeasuredMetric.duration ? point.duration : point.distance)!.unit} · ${measuredLoadLabel(point)}'
+                                      : highest
                                       ? quantity
                                       : '${point.repetitions} reps · $quantity',
                                 ),
@@ -122,6 +131,11 @@ class _MeasuredRecordsScreenState extends ConsumerState<MeasuredRecordsScreen> {
                                   Text(
                                     '${point.repetitions} completed repetitions support this load.',
                                   ),
+                                if (primary == MeasuredMetric.distance)
+                                  if (point.duration case final duration?)
+                                    Text(
+                                      'Elapsed time ${duration.value} ${duration.unit}',
+                                    ),
                                 Text(
                                   '${point.workoutName} · ${point.exerciseName}',
                                 ),
@@ -189,10 +203,14 @@ class _MeasuredRecordsScreenState extends ConsumerState<MeasuredRecordsScreen> {
                                       'loading_basis': widget.identity.basis,
                                       'rep_convention': widget.identity.reps,
                                       'side': widget.identity.side,
+                                      'measurement_kind':
+                                          widget.identity.measurementKind,
                                     }),
                                   ),
-                                  const Text(
-                                    'Current saved completed working sets only. May include pending changes. No estimates or rankings; read load and reps together. Dates are workout starts, not physical set execution times.',
+                                  Text(
+                                    primary == null
+                                        ? 'Current saved completed working sets only. May include pending changes. No estimates or rankings; read load and reps together. Dates are workout starts, not physical set execution times.'
+                                        : 'Current saved completed working sets only. May include pending changes. Each record uses one original measurement unit and an equal recorded load.',
                                   ),
                                   if (data.unsupported > 0)
                                     Text(
@@ -221,11 +239,13 @@ class _MeasuredRecordsScreenState extends ConsumerState<MeasuredRecordsScreen> {
                                         page = 0;
                                       }),
                                     ),
-                                  if (assist)
+                                  if (primary == null && assist)
                                     const Text(
                                       'Positive assistance is not lifted load. No highest-load achievement is awarded.',
                                     ),
-                                  if (!weightOnly && !assist) ...[
+                                  if (primary == null &&
+                                      !weightOnly &&
+                                      !assist) ...[
                                     Semantics(
                                       header: true,
                                       child: const Text(
@@ -240,7 +260,7 @@ class _MeasuredRecordsScreenState extends ConsumerState<MeasuredRecordsScreen> {
                                         'No positive external load recorded. Zero remains a recorded value, not a load achievement.',
                                       ),
                                   ],
-                                  if (weightOnly) ...[
+                                  if (primary == null && weightOnly) ...[
                                     Semantics(
                                       header: true,
                                       child: const Text(
@@ -261,21 +281,28 @@ class _MeasuredRecordsScreenState extends ConsumerState<MeasuredRecordsScreen> {
                                     Semantics(
                                       header: true,
                                       child: Text(
-                                        assist
+                                        primary == MeasuredMetric.duration
+                                            ? 'Longest hold at each recorded load and unit'
+                                            : primary == MeasuredMetric.distance
+                                            ? 'Farthest carry at each recorded load and unit'
+                                            : assist
                                             ? 'Rep records at fixed positive assistance'
                                             : 'Rep records at each recorded load',
                                       ),
                                     ),
-                                    const Text(
-                                      'Only exactly equal recorded loads in the same unit are grouped. Original values and conventions are preserved.',
-                                    ),
-                                    if (rows.isEmpty)
+                                    if (primary == null)
                                       const Text(
-                                        'No eligible completed working sets with a recorded load.',
+                                        'Only exactly equal recorded loads in the same unit are grouped. Original values and conventions are preserved.',
+                                      ),
+                                    if (rows.isEmpty)
+                                      Text(
+                                        primary == null
+                                            ? 'No eligible completed working sets with a recorded load.'
+                                            : noEligibleMeasurements,
                                       ),
                                     if (rows.isNotEmpty)
                                       Text(
-                                        'Load groups ${start + 1}–$end of ${rows.length}',
+                                        '${primary == null ? 'Load groups' : 'Record groups'} ${start + 1}–$end of ${rows.length}',
                                       ),
                                     if (pages > 1)
                                       Wrap(

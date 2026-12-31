@@ -1,7 +1,12 @@
 import 'exercise_history.dart';
 import 'workout.dart';
 
-enum MeasuredMetric { load, repetitions }
+enum MeasuredMetric { load, repetitions, duration, distance }
+
+typedef Measurement = ({String value, String unit});
+
+/// Unit of the primary measurement and exact original load, if applicable.
+typedef MeasurementSeries = ({String unit, String? loadUnit, BigInt? load});
 
 /// Original decimal/unit, with a finite approximate coordinate for painting.
 /// The coordinate is never written back or used as a performance achievement.
@@ -25,8 +30,10 @@ class MeasuredPoint {
   final String setClass;
   final String purpose;
   final String status;
-  final int repetitions;
+  final int? repetitions;
   final MeasuredLoad? load;
+  final Measurement? duration;
+  final Measurement? distance;
   final String? correctionReason;
   final bool conflict;
   final int? sourceRevision;
@@ -47,6 +54,8 @@ class MeasuredPoint {
     required this.status,
     required this.repetitions,
     required this.load,
+    this.duration,
+    this.distance,
     required this.correctionReason,
     required this.conflict,
     this.sourceRevision,
@@ -54,10 +63,17 @@ class MeasuredPoint {
   });
 
   (String, String, String) get source => (workoutId, exerciseId, setId);
-  String originalValue(MeasuredMetric metric) =>
-      metric == MeasuredMetric.load ? load!.original : repetitions.toString();
-  double coordinate(MeasuredMetric metric) =>
-      metric == MeasuredMetric.load ? load!.coordinate : repetitions.toDouble();
+  String originalValue(MeasuredMetric metric) => switch (metric) {
+    MeasuredMetric.load => load!.original,
+    MeasuredMetric.repetitions => repetitions.toString(),
+    MeasuredMetric.duration => duration!.value,
+    MeasuredMetric.distance => distance!.value,
+  };
+  double coordinate(MeasuredMetric metric) => switch (metric) {
+    MeasuredMetric.load => load!.coordinate,
+    MeasuredMetric.repetitions => repetitions!.toDouble(),
+    _ => double.parse(originalValue(metric)),
+  };
 }
 
 /// Rebuildable, detached measurements of one existing comparison identity.
@@ -68,38 +84,92 @@ class MeasuredProgress {
   final List<MeasuredPoint> repetitions;
   final Map<String, List<MeasuredPoint>> loads;
   final int unsupported;
+  final MeasuredMetric? primaryMetric;
+  late final Map<MeasurementSeries, List<MeasuredPoint>> measurements;
+  late final List<MeasuredRecord> measurementRecords;
   late final MeasuredRecords records;
   MeasuredProgress(
     this.identity,
     Iterable<MeasuredPoint> points,
     this.unsupported, {
     this.name = '',
-  }) : repetitions = List.unmodifiable(points),
+  }) : primaryMetric = switch (identity.measurementKind) {
+         'duration' => MeasuredMetric.duration,
+         'distance' => MeasuredMetric.distance,
+         _ => null,
+       },
+       repetitions = List.unmodifiable(
+         points.where((p) => p.repetitions != null),
+       ),
        loads = Map.unmodifiable({
          for (final unit in ['kg', 'lb'])
-           if (points.any((p) => p.load?.unit == unit))
+           if (points.any((p) => p.repetitions != null && p.load?.unit == unit))
              unit: List<MeasuredPoint>.unmodifiable(
-               points.where((p) => p.load?.unit == unit),
+               points.where(
+                 (p) => p.repetitions != null && p.load?.unit == unit,
+               ),
              ),
        }) {
     // Eagerly derive alongside the selected history, including in its existing
     // native worker. Rendering does not scan a large history or persist scores.
     records = _buildMeasuredRecords(identity, repetitions);
+    final metric = primaryMetric;
+    if (metric == null) {
+      measurements = const {};
+      measurementRecords = const [];
+      return;
+    }
+    final groups = <MeasurementSeries, List<MeasuredPoint>>{};
+    final best = <MeasurementSeries, MeasuredRecord>{};
+    final maxima = <MeasurementSeries, BigInt>{};
+    for (final point in points) {
+      final measurement = metric == MeasuredMetric.duration
+          ? point.duration!
+          : point.distance!;
+      final load = point.load;
+      final key = (
+        unit: measurement.unit,
+        loadUnit: load?.unit,
+        load: load == null ? null : decimalMicroUnits(load.original),
+      );
+      groups.putIfAbsent(key, () => []).add(point);
+      final value = decimalMicroUnits(measurement.value);
+      final maximum = maxima[key];
+      if (maximum == null || value > maximum) {
+        maxima[key] = value;
+        best[key] = MeasuredRecord(point);
+      } else if (value == maximum) {
+        final previous = best[key]!;
+        best[key] = MeasuredRecord(previous.source, previous.ties + 1);
+      }
+    }
+    measurements = Map.unmodifiable({
+      for (final entry in groups.entries)
+        entry.key: List<MeasuredPoint>.unmodifiable(entry.value),
+    });
+    measurementRecords = List.unmodifiable(best.values);
   }
 
-  List<MeasuredPoint> series(MeasuredMetric metric, String? unit) =>
-      metric == MeasuredMetric.repetitions
-      ? repetitions
-      : loads[unit] ?? const [];
+  List<MeasuredPoint> series(
+    MeasuredMetric metric,
+    String? unit, {
+    MeasurementSeries? comparison,
+  }) => switch (metric) {
+    MeasuredMetric.repetitions => repetitions,
+    MeasuredMetric.load => loads[unit] ?? const [],
+    _ =>
+      metric == primaryMetric ? measurements[comparison] ?? const [] : const [],
+  };
 
   MeasuredWindow window(
     MeasuredMetric metric, {
     String? unit,
+    MeasurementSeries? comparison,
     int page = 0,
     int size = 80,
   }) {
     if (size < 1 || size > 80) throw ArgumentError.value(size, 'size');
-    final all = series(metric, unit);
+    final all = series(metric, unit, comparison: comparison);
     final pages = (all.length / size).ceil();
     final selectedPage = pages == 0 ? 0 : page.clamp(0, pages - 1);
     final end = (all.length - selectedPage * size).clamp(0, all.length);
@@ -149,7 +219,7 @@ MeasuredRecords _buildMeasuredRecords(
   final groups = <String, Map<BigInt, MeasuredRecord>>{};
   MeasuredRecord? bodyweight;
   MeasuredRecord bestReps(MeasuredRecord? previous, MeasuredPoint next) {
-    if (previous == null || next.repetitions > previous.source.repetitions) {
+    if (previous == null || next.repetitions! > previous.source.repetitions!) {
       return MeasuredRecord(next);
     }
     return next.repetitions == previous.source.repetitions
@@ -170,14 +240,14 @@ MeasuredRecords _buildMeasuredRecords(
     }
     final load = point.load;
     if (load == null || !['kg', 'lb'].contains(load.unit)) continue;
-    final value = loadMicroUnits(load.original);
+    final value = decimalMicroUnits(load.original);
     final unitGroups = groups.putIfAbsent(load.unit, () => {});
     unitGroups[value] = bestReps(unitGroups[value], point);
     if (!external || value <= BigInt.zero) continue;
     final previous = loads[load.unit];
     final comparison = previous == null
         ? 1
-        : value.compareTo(loadMicroUnits(previous.source.load!.original));
+        : value.compareTo(decimalMicroUnits(previous.source.load!.original));
     if (comparison > 0) {
       loads[load.unit] = MeasuredRecord(point);
     } else if (comparison == 0) {
@@ -257,6 +327,7 @@ MeasuredProgress buildMeasuredProgress(ExerciseHistory history) {
       ].contains(key.basis) ||
       !['bilateral', 'per_side', 'alternating_total'].contains(key.reps) ||
       !['left', 'right', 'both', 'unspecified'].contains(key.side) ||
+      ![null, 'duration', 'distance'].contains(key.measurementKind) ||
       key.variant.isEmpty) {
     return MeasuredProgress(
       key,
@@ -274,13 +345,9 @@ MeasuredProgress buildMeasuredProgress(ExerciseHistory history) {
             set['observation']?['execution_status'] != 'completed') {
           continue;
         }
-        final actual = set['observation']?['actual'];
-        final reps = actual is Json ? actual['reps'] : null;
+        final observation = set['observation'] as Json;
+        final actual = observation['actual'];
         if (actual is! Json ||
-            reps is! int ||
-            reps < 1 ||
-            reps > 999 ||
-            actual['rep_convention'] != history.key.reps ||
             !isUtcInstant(visit.workout['started_at']) ||
             visit.workout['aggregate_id'] is! String ||
             occurrence.exercise['session_exercise_id'] is! String ||
@@ -288,6 +355,42 @@ MeasuredProgress buildMeasuredProgress(ExerciseHistory history) {
           unsupported++;
           continue;
         }
+        final reps = actual['reps'];
+        if (key.measurementKind == null &&
+            (reps is! int ||
+                reps < 1 ||
+                reps > 999 ||
+                actual['rep_convention'] != key.reps)) {
+          unsupported++;
+          continue;
+        }
+        if (key.measurementKind != null) {
+          if ([
+            'load',
+            'duration',
+            'distance',
+            'effort',
+          ].any((field) => actual[field] != null && actual[field] is! Json)) {
+            unsupported++;
+            continue;
+          }
+          try {
+            validateObservation(observation, occurrence.exercise);
+          } on WorkoutValidation {
+            unsupported++;
+            continue;
+          }
+        }
+        Measurement? measurement(String field) {
+          final quantity = actual[field] as Json?;
+          return quantity == null
+              ? null
+              : (
+                  value: quantity['value'] as String,
+                  unit: quantity['unit'] as String,
+                );
+        }
+
         MeasuredLoad? load;
         final raw = actual['load'];
         if (raw != null) {
@@ -327,8 +430,14 @@ MeasuredProgress buildMeasuredProgress(ExerciseHistory history) {
             setClass: 'working',
             purpose: set['set_purpose'] as String,
             status: 'completed',
-            repetitions: reps,
+            repetitions: key.measurementKind == null ? reps as int : null,
             load: load,
+            duration: key.measurementKind == null
+                ? null
+                : measurement('duration'),
+            distance: key.measurementKind == null
+                ? null
+                : measurement('distance'),
             correctionReason:
                 set['observation']['correction_reason'] as String?,
             conflict: visit.workout['conflict'] == true,
