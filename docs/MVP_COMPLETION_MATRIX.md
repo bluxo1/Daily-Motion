@@ -1,6 +1,7 @@
 # MVP requirement-to-code matrix
 
-Showcase baseline `dc6c74b` after PR #60, with hold and carry progress added. This matrix maps the
+The showcase baseline includes hold and carry progress and the opt-in
+contract 8 measured routine workflow. This matrix maps the
 [PRD](prd.md) to implemented behavior and open work. Internal implementation
 and automated evidence do not establish hardware, provider or release
 qualification. See the [qualification record](SHOWCASE.md#qualification-record)
@@ -40,6 +41,26 @@ adds offline comparison of the saved workout and downloaded cloud version to
 PRD-16. It complements the existing routine conflict review.
 
 ## Conclusions
+
+The [history comparison](LOCAL_WORKOUT_HISTORY.md#history-and-observed-performance)
+covers PRD-05, PRD-08 through PRD-10 and PRD-15. Workout detail and Progress
+source history use the original workout snapshot alongside the effective
+observation. The [contract 8 connected journey](../services/api/tests/test_routine_measurements_connected.py)
+repeats the flow under invite-only showcase admission, checks second-owner
+isolation and verifies the old reader fails safely. The
+[PostgreSQL regression](../services/api/tests/test_routine_measurements.py)
+checks the workout projection when the source routine is absent. Routine
+authoring currently has no standalone delete command.
+
+- PRD-01 through PRD-04 still need live OTP, native account/storage isolation
+  and offline 3D playback evidence for a qualified showcase.
+- PRD-05 through PRD-15 have automated coverage for the internal training
+  loop. Physical one-handed logging, restart durability, timer and notification
+  behavior, and the set-commit performance target remain open.
+- PRD-16 through PRD-18 still need two-device hosted sync and conflict
+  rehearsal, native export and independent ledger/restore rehearsal, and
+  screen-reader and navigation qualification. Public admission, production
+  operations and beta evidence remain separate release gates.
 
 PRD-16 now has automated [foreground retry and ordered catch-up evidence](IMPLEMENTATION.md#2026-12-21---foreground-sync-retry-and-ordered-catch-up),
 including restart with frozen pending work on workout and mixed feeds.

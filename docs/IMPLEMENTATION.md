@@ -3178,3 +3178,24 @@ preserved revisions, receipt replay, measured results, admission and stale
 snapshots. The [connected harness](../apps/mobile/test/supersets_connected_http_test.dart)
 covers restart, a stale correction and a reviewed Keep local/Keep remote
 decision. Hosted and physical-device qualification remains pending.
+
+## 2026-12-31 - Planned and recorded workout history
+
+Workout detail and Progress source history show the immutable session target
+and the effective observation on separate lines. Duration and distance keep
+their original decimal and unit. Skipped, unperformed, partial, failed and
+legacy sets remain visible with explicit outcomes and missing values. The
+view uses the existing owner-scoped projection with contract 8 and requires
+no additional storage migration.
+
+The [Flutter regression](../apps/mobile/test/workout_history_targets_test.dart)
+opens a completed workout through History at 320 logical pixels and 200%
+text size and checks the comparison text in the semantics tree. The
+[PostgreSQL regression](../services/api/tests/test_routine_measurements.py)
+removes the source routine from a disposable database and verifies the fresh
+workout snapshot. The current routine workflow has no standalone delete
+command. The [connected regression](../services/api/tests/test_routine_measurements_connected.py)
+finishes a measured routine offline, edits its source, restores it into a
+second SQLite database, reopens it and syncs a correction. It verifies the
+contract 7 reader fence and owner isolation in both test and invite-only
+showcase configurations. Hosted and physical-device qualification remain open.

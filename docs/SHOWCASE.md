@@ -12,7 +12,7 @@ remaining [Phase 0 gates](phases.md) are outside this demonstration.
    service for the showcase. Follow the [staging runbook](../infra/staging/README.md)
    for asymmetric JWTs, email OTP, SMTP, the restricted runtime role, certificate
    verification and separate migration credentials. Run migrations through
-   Alembic head (0010). The existing provisioning script uses
+   Alembic head (0011). The existing provisioning script uses
    `DM_ENVIRONMENT=staging` in the operator process. Confirm the dedicated
    showcase project ref before running it and keep the showcase allowlist out
    of that operator process.
@@ -29,7 +29,8 @@ remaining [Phase 0 gates](phases.md) are outside this demonstration.
    `DM_DATABASE_URL` (restricted login with `sslmode=verify-full` and
    `sslrootcert`) and independent `DM_SYNC_SIGNING_KEY` through the normal hosted
    configuration. Keep admin credentials outside the service. Check
-   `/readyz` and confirm unauthenticated `/v7/me` returns 401.
+   `/readyz` and confirm unauthenticated `/v7/me` returns 401. Check `/v8/me`
+   the same way before using the measured targets build.
 
 5. Provision the separate POSIX erasure ledger and set
    `DM_SHOWCASE_ERASURE_LEDGER_DIR` and `DM_SHOWCASE_ERASURE_LEDGER_ID` before
@@ -59,6 +60,12 @@ identifier, so use a device or test profile reserved for the showcase to avoid
 replacing another installed build. Local accounts and protected grants are scoped
 to the showcase environment and provider origin.
 
+To rehearse planned hold and carry targets, use the migrated showcase API and
+add `"DM_MEASURED_ROUTINE_TARGETS": true` to the ignored client configuration.
+Install this build on both devices before submitting the first measured routine.
+An accepted contract 8 write can advance the account's minimum reader version.
+Keep compatible builds available for every installation on that account.
+
 ## Demonstrate on two devices
 
 1. Sign in with an invited email using its OTP. Complete the account preference
@@ -87,6 +94,14 @@ to the showcase environment and provider origin.
    Sync again and check both plans are visible on A alongside the original
    completed workout.
 
+With the measured targets build, add a plank and carry to a saved routine with
+targets of `0.750 min` and `0.040 km`. Start it offline, record a hold in seconds
+and a partial carry in metres, and skip a set with a target. Finish the session,
+then edit the routine targets and sync. On both devices, open the original
+workout from **History** and check its **Planned** and **Recorded** rows. Check
+the same rows from **Progress** → **Source history**, and correct one recorded
+value while checking both views still show the original target.
+
 ## Demonstrate privacy
 
 Use a disposable invited account and keep one unrelated workout as a control.
@@ -103,12 +118,12 @@ training erasure result and the pending provider-identity cleanup.
 | --- | --- |
 | Mobile startup | `DM_ENVIRONMENT=showcase` selects all four existing routine, structural, measurement and superset capabilities in a debug/profile build. HTTPS and real account verification are required. Release builds, synthetic tokens and the foundation fixture are rejected for this environment. |
 | API admission | Only the dedicated environment admits allowlisted verified subjects. Contract 7 admits routine, structural, measured and grouped writes and existing compatible resolution requests. Development/test and staging/production admission rules retain their prior behavior. |
-| Sync compatibility | Account initialization uses v1. Preferences and private notes use their existing v4 resources. The showcase selects v7 for training feeds, push, bootstrap and workout resolution. Existing owner guards and receipt/revision checks still apply. |
-| Legacy clients | A compatible owner remains readable at its existing floor until a qualifying write commits. Grouped or v7 routine writes can raise the owner floor to 7. Older endpoints then return `upgrade_required` and older clients retain their local pending work. Use v7-capable builds on all demo devices. |
+| Sync compatibility | Account initialization uses v1. Preferences and private notes use v4. Training feeds, push, bootstrap and workout resolution use v7 by default. The measured targets build selects v8 under the same verified, allowlisted owner guard. |
+| Legacy clients | A qualifying write can raise the owner's minimum contract to 7 or 8. Older endpoints return `upgrade_required` and those clients retain their local pending work. |
 | Offline behavior | A verified local owner can log during transport or credential loss. Existing owner grants, outboxes, conflict branches and restart recovery apply. First sign-in and cross-device updates require connectivity. |
 | Access removal | Removing an owner from the allowlist and restarting the service stops API access for that owner. Existing local data can remain available offline until the device is signed out or cleared. An admission denial does not act as account erasure. |
 
-Keep the v7-compatible service and clients available for existing showcase data.
+Keep the service and clients compatible with the highest contract used by each account.
 To end the showcase, remove access at the dedicated service and retire its
 test data through the operator's established cleanup process. Do not downgrade
 an upgraded account or connect the showcase to production data.
@@ -124,7 +139,7 @@ showcase review starts from the core flows in the merged application.
 | Onboarding and account continuity (PRD-01 through PRD-03) | Account and preference tests exercise OTP UI, first setup, cached owner access and account isolation. The connected runner uses signed test identities. Rehearse OTP delivery and setup on the dedicated showcase before presenting it. |
 | Browse exercises and open the offline viewer (PRD-04) | The Train entry opens the existing catalog without starting a session. The narrow-layout navigation test covers search, return and viewer entry. Bundle/server tests cover local assets; the [viewer evidence](EXERCISE_VIEWER.md) records the upstream browser smoke test. Verify WebGL playback in the native WebView on the demo device. |
 | Create, run and finish a workout (PRD-05 through PRD-14) | Routine activation, active edits, measured sets, supersets and corrections have widget, persistence and connected coverage. Use **Undo recorded set** on a recorded set and confirm to return it to unperformed. Completed workouts keep their status and at least one attempted set. Update a reusable plan separately in **My routines** after an in-session substitution. |
-| History and progress (PRD-15) | Widget and repository tests cover history, comparable load/rep trends, original units and source observations. Holds and carries appear in workout history. Comparative duration/distance charts are outside the showcase flow. |
+| History and progress (PRD-15) | History and Progress source detail compare the workout snapshot with the recorded outcome. Comparable load, rep, hold duration and carry distance charts link to source workouts. |
 | Sync and conflict review (PRD-16) | Connected tests use Flutter HTTP, file-backed SQLite and restricted PostgreSQL for offline operations, retry, bootstrap and explicit routine/workout conflict decisions. Rehearse the v7 flow with both demo devices on the isolated deployment. |
 | Export and deletion (PRD-17) | The connected privacy journey covers owner isolation, stale-peer correction, account export and permanent erasure. The [privacy guide](PRIVACY.md) covers independent checkpoints and operator cleanup. Verify the native save destination and actual backup/ledger custody in the target environment. |
 | Accessibility and navigation (PRD-18) | The showcase navigation check exercises 320 logical pixels and 200% text. Account actions leave room for screen titles, and privacy feedback stays with its action. Native VoiceOver/TalkBack, keyboard, gestures and reduced-motion behavior require device testing. |

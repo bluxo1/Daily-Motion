@@ -7,7 +7,7 @@ from uuid import UUID, uuid4
 import pytest
 from fastapi.testclient import TestClient
 from pydantic import ValidationError
-from sqlalchemy import text
+from sqlalchemy import Engine, text
 from sqlalchemy.exc import ProgrammingError
 
 from daily_motion.config import settings
@@ -79,6 +79,85 @@ def pages(client: TestClient, source: dict[str, Any]) -> list[dict[str, Any]]:
         assert page.status_code == 200, page.text
         result.append(page.json())
     return result
+
+
+def test_completed_workout_keeps_targets_and_outcomes_without_its_routine(
+    client: TestClient,
+    create_body: dict[str, Any],
+    owner: UUID,
+    admin_engine: Engine,
+) -> None:
+    plan = measured_plan(create_body)
+    hold, carry = plan["exercises"]
+    extra = deepcopy(carry["sets"][0])
+    extra.update(set_id=str(uuid4()), planned={"rest_seconds": 90})
+    create = routine(create_body, plan)
+    assert push(client, create, 8)["accepted_revision"] == 1
+    session = command(create_body, "create_measured_session", 0, **plan)
+    assert push(client, session, 8)["accepted_revision"] == 1
+    append = command(session, "add_set", 1, exercise_id=carry["session_exercise_id"], set=extra)
+    assert push(client, append, 8)["accepted_revision"] == 2
+
+    outcomes = [
+        (
+            hold,
+            "partial",
+            {
+                "load": {"value": "20.0", "unit": "kg", "basis": hold["loading_basis"]},
+                "duration": {"value": "27.00", "unit": "s"},
+            },
+        ),
+        (carry, "skipped", None),
+    ]
+    for seq, (exercise, status, actual) in enumerate(outcomes, start=1):
+        record = command(
+            session,
+            "record_measurement",
+            seq + 1,
+            session_exercise_id=exercise["session_exercise_id"],
+            set_id=exercise["sets"][0]["set_id"],
+            execution_status=status,
+            actual=actual,
+            completion_seq=seq,
+            order_source="logged",
+        )
+        result = push(client, record, 8)
+        assert result.get("accepted_revision") == seq + 2, result
+    assert push(client, command(session, "complete_session", 4), 8)["accepted_revision"] == 5
+    before = next(root for page in pages(client, session) for root in page["roots"])
+
+    # Simulate an absent source routine in the disposable database. There is no
+    # standalone routine deletion endpoint in the current public contract.
+    with admin_engine.begin() as db:
+        removed = db.execute(
+            text("DELETE FROM training.routines WHERE owner_id=:owner AND id=:routine_id"),
+            {"owner": owner, "routine_id": create["aggregate_id"]},
+        )
+        assert removed.rowcount == 1
+
+    snapshot = pages(client, session)
+    assert not any(page["routines"] for page in snapshot)
+    root = next(root for page in snapshot for root in page["roots"])
+    assert root == before
+    assert root["status"] == "completed"
+    assert root["aggregate_id"] == session["aggregate_id"]
+    for restored, (exercise, status, actual) in zip(root["exercises"], outcomes, strict=True):
+        item = restored["sets"][0]
+        assert {k: v for k, v in item["planned"].items() if v is not None} == exercise["sets"][0][
+            "planned"
+        ]
+        assert item["observation"]["execution_status"] == status
+        stored_actual = item["observation"]["actual"]
+        assert (
+            None
+            if stored_actual is None
+            else {k: v for k, v in stored_actual.items() if v is not None}
+        ) == actual
+    unperformed = root["exercises"][1]["sets"][-1]
+    assert {k: v for k, v in unperformed["planned"].items() if v is not None} == {
+        "rest_seconds": 90
+    }
+    assert unperformed["observation"] is None
 
 
 def test_measured_templates_and_workouts_keep_separate_immutable_targets(

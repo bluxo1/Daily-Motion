@@ -559,6 +559,7 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
     final skipped = exercise['skipped'] == true;
     final canUndo = ref.watch(supersetEditingProvider);
     final exerciseCount = (workout['exercises'] as List).length;
+    final historical = workout['status'] != 'active';
     return Padding(
       key: ValueKey('exercise-${exercise['session_exercise_id']}'),
       padding: const EdgeInsets.only(top: 24),
@@ -639,7 +640,9 @@ class _WorkoutScreenState extends ConsumerState<WorkoutScreen>
               title: Text(
                 'Set ${index + 1} · ${item['set_class']} · ${item['set_purpose']}',
               ),
-              subtitle: Text(setSummary(item)),
+              subtitle: Text(
+                historical ? historicalSetSummary(item) : setSummary(item),
+              ),
               trailing: item['observation'] == null
                   ? null
                   : Semantics(
