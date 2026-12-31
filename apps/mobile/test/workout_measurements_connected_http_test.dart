@@ -3,11 +3,13 @@ import 'dart:io';
 import 'package:daily_motion/data/database.dart';
 import 'package:daily_motion/data/workout_repository.dart';
 import 'package:daily_motion/domain/exercise_catalog.dart';
+import 'package:daily_motion/domain/exercise_history.dart';
 import 'package:daily_motion/domain/workout.dart';
 import 'package:daily_motion/sync/coordinator.dart';
 import 'package:daily_motion/sync/transport.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'support/measured_workout.dart' show readMeasuredWorkout;
 import 'support/owned_fixture.dart';
 
 void main() {
@@ -98,6 +100,7 @@ void main() {
       'distance': '40',
       'distance_unit': 'm',
     });
+
     const upgraded = 'upgrade_required';
     await expectLater(
       transport.pullWorkoutEdits(null),
@@ -163,5 +166,23 @@ void main() {
       'distance': '40',
       'distance_unit': 'm',
     });
+
+    await local.commit(id, 'complete_session', {});
+    await sync.synchronize(force: true);
+    await peerSync.synchronize(force: true);
+    expect(peerSync.status.phase, SyncPhase.synchronized);
+    final holdProgress = (await readMeasuredWorkout(peer, exerciseKey(plank)))!;
+    expect(holdProgress.measurementRecords.single.source.duration, (
+      value: '0.75',
+      unit: 'min',
+    ));
+    final carryProgress = (await readMeasuredWorkout(
+      peer,
+      exerciseKey(carry),
+    ))!;
+    expect(
+      carryProgress.measurementRecords.map((record) => record.source.distance),
+      [(value: '0.04', unit: 'km'), (value: '36', unit: 'm')],
+    );
   }, skip: endpoint == null);
 }

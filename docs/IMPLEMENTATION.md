@@ -5,6 +5,26 @@ Updated: 2026-10-21 (IST). **Phase 0 is in progress. Phase 1 has not started.**
 The [draft reopen checkpoint](SET_DRAFT_COPY.md#reopening-a-set-editor-2026-12-18)
 records the PRD-11 fix and desktop verification on the PR27 baseline.
 
+## Hold and carry progress
+
+The [progress guide](MEASURED_PROGRESS_CHARTS.md) covers duration charts and
+longest-hold records, distance charts and farthest-carry records, and navigation
+to the underlying workout. Each comparison keeps the original measurement unit,
+stable exercise identity and exact original load. Optional carry time stays with
+the source observation. The existing owner-scoped workout projection supplies
+the views after correction, undo, erasure, offline reopen or sync.
+
+[Domain](../apps/mobile/test/hold_carry_progress_test.dart),
+[SQLite](../apps/mobile/test/hold_carry_progress_repository_test.dart),
+[widget](../apps/mobile/test/hold_carry_progress_widget_test.dart) and
+[connected](../services/api/tests/test_hold_carry_progress_connected.py)
+coverage exercise the feature. The contract-6 harness also checks progress
+derived from a second device's effective workout. The focused Windows domain,
+SQLite and widget cases passed, including the 320-logical-pixel, 200% text
+checks. The contract-6 connected case passed against loopback FastAPI and
+disposable PostgreSQL 17.7. The feature uses the existing
+schemas and contracts. Hosted and physical-device qualification remain open.
+
 ## Showcase readiness
 
 The [readiness audit](SHOWCASE.md#readiness-audit) maps the current showcase

@@ -7,6 +7,7 @@ typedef ExerciseKey = ({
   String basis,
   String reps,
   String side,
+  String? measurementKind,
 });
 
 ExerciseKey exerciseKey(Json exercise) => (
@@ -14,6 +15,7 @@ ExerciseKey exerciseKey(Json exercise) => (
   basis: exercise['loading_basis'] as String,
   reps: exercise['rep_convention'] as String,
   side: exercise['side'] as String? ?? 'unspecified',
+  measurementKind: exercise['measurement_kind'] as String?,
 );
 
 class ExerciseOccurrence {
