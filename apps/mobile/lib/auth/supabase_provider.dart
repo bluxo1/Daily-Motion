@@ -24,35 +24,45 @@ abstract interface class OtpProvider {
 class SupabaseOtpProvider implements OtpProvider {
   final SupabaseClient Function() clientFactory;
   final void Function(SupabaseClient)? _closeHttp;
+  final bool _shouldCreateUser;
   factory SupabaseOtpProvider(
     AuthConfiguration configuration,
     SecureSessionStorage storage,
   ) {
     final owned = <SupabaseClient, AuthHttpClient>{};
-    return SupabaseOtpProvider._(() {
-      final http = AuthHttpClient(configuration.supabase);
-      final client = SupabaseClient(
-        configuration.supabase.toString(),
-        configuration.publishableKey,
-        httpClient: http,
-        authOptions: AuthClientOptions(
-          autoRefreshToken: false,
-          pkceAsyncStorage: SecureGotrueStorage(
-            storage.storage,
-            storage.namespace,
+    return SupabaseOtpProvider._(
+      () {
+        final http = AuthHttpClient(configuration.supabase);
+        final client = SupabaseClient(
+          configuration.supabase.toString(),
+          configuration.publishableKey,
+          httpClient: http,
+          authOptions: AuthClientOptions(
+            autoRefreshToken: false,
+            pkceAsyncStorage: SecureGotrueStorage(
+              storage.storage,
+              storage.namespace,
+            ),
           ),
-        ),
-      );
-      owned[client] = http;
-      return client;
-    }, (client) => owned.remove(client)?.close());
+        );
+        owned[client] = http;
+        return client;
+      },
+      (client) => owned.remove(client)?.close(),
+      configuration.environment != 'showcase',
+    );
   }
-  SupabaseOtpProvider._(this.clientFactory, this._closeHttp) {
+  SupabaseOtpProvider._(
+    this.clientFactory,
+    this._closeHttp,
+    this._shouldCreateUser,
+  ) {
     silenceAuthenticationLogs();
   }
-  SupabaseOtpProvider.withFactory(this.clientFactory) : _closeHttp = null {
-    silenceAuthenticationLogs();
-  }
+  SupabaseOtpProvider.withFactory(
+    SupabaseClient Function() clientFactory, {
+    String environment = 'production',
+  }) : this._(clientFactory, null, environment != 'showcase');
   static void silenceAuthenticationLogs() {
     hierarchicalLoggingEnabled = true;
     Logger('supabase').level = Level.OFF;
@@ -102,7 +112,8 @@ class SupabaseOtpProvider implements OtpProvider {
 
   @override
   Future<void> request(String email) => _operation(
-    (c) => c.auth.signInWithOtp(email: email, shouldCreateUser: true),
+    (c) =>
+        c.auth.signInWithOtp(email: email, shouldCreateUser: _shouldCreateUser),
     'otp_request_failed',
   );
   @override
