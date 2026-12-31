@@ -18,6 +18,19 @@ separate kg and lb selections with no conversion. Bodyweight-only exercises offe
 repetitions without manufacturing external load. Assistance is labelled as
 assistance, without a strength or improvement claim.
 
+For a hold, **Measured charts** shows hold duration in the recorded seconds or
+minutes. For a carry, it shows carry distance in the recorded metres or
+kilometres. Carry elapsed time is preserved in the source row when supplied.
+Each series uses one original measurement unit and, for a loaded exercise, one
+exact load in its recorded unit. For example, 20 kg and 20.00 kg share a series,
+while 20 lb starts a separate series. Bodyweight-only holds need no load.
+
+**View measured records** shows the longest eligible hold or farthest eligible
+carry per comparison group. Exact decimal comparisons determine the record and
+ties. The earliest source workout and prescription order break ties for display,
+and the card links to that source. Each measurement kind uses the same empty
+state in charts and records when the history has no eligible sets.
+
 The scatter plot shows a maximum of 80 observations at once, initially the most
 recent observations. Older/Newer observations navigation retains access to the
 rest. Each window is chronological. The visible observation range is explicit;
@@ -40,8 +53,8 @@ These source filters are independent of the chart's stricter eligibility rules.
 
 ## Measurement and provenance rules
 
-The existing `ExerciseKey` separates stable variant UUID, loading basis,
-repetition convention and recorded side. Display names never identify a series.
+The `ExerciseKey` separates stable variant UUID, loading basis, measurement
+kind, repetition convention and recorded side. Display names never identify a series.
 The current projection supplies no independent machine setup or physical technique
 identity; this view does not infer one from names or claim equivalence between
 unrecorded setups. See the [data model](DATA_MODEL.md).
@@ -70,9 +83,11 @@ introduce a repository, persist derived tables or change schema v5, API or
 synchronization semantics. Large selected histories are transformed in a worker
 isolate; only a bounded window and lazy source rows are rendered.
 
-An existing historical correction rebuilds the derived measurements. A unit
-change moves the observation to that unit's series; a completed-to-skipped
-correction removes eligibility. A removed selection gets an explicit fallback,
+An existing historical correction rebuilds the derived measurements. A unit or
+load change moves the observation to the matching series. A completed-to-skipped
+correction, confirmed set undo or workout erasure removes eligibility. The same
+rules apply when another device receives the effective workout via sync.
+A removed selection gets an explicit fallback,
 and reduced page counts clamp safely. Choices survive ordinary projection
 refreshes while loading/error states hide old values. A local read error provides
 a retry that refreshes the underlying workout projection, without exposing raw
