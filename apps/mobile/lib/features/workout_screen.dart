@@ -1095,10 +1095,12 @@ class _SetEditorState extends ConsumerState<SetEditor>
       durationUnit =
           draft?['duration_unit'] as String? ??
           actual?['duration']?['unit'] as String? ??
+          plan['duration']?['unit'] as String? ??
           's';
       distanceUnit =
           draft?['distance_unit'] as String? ??
           actual?['distance']?['unit'] as String? ??
+          plan['distance']?['unit'] as String? ??
           'm';
       effort.text =
           draft?['effort'] as String? ??
@@ -1518,6 +1520,9 @@ class _SetEditorState extends ConsumerState<SetEditor>
     );
     final loadUnit = unit;
     final loadStep = loadStepByUnit[loadUnit];
+    final plannedMeasurement =
+        widget.item['planned'][tracksDistance ? 'distance' : 'duration']
+            as Json?;
     final feedback = error == null
         ? null
         : Semantics(
@@ -1655,6 +1660,10 @@ class _SetEditorState extends ConsumerState<SetEditor>
             const SizedBox(height: 12),
           ],
           if (measured) ...[
+            if (plannedMeasurement != null)
+              Text(
+                'Planned ${plannedMeasurement['value']} ${plannedMeasurement['unit']}',
+              ),
             if (tracksDistance) ...[
               measurementField(
                 SetEntryField.distance,

@@ -13,6 +13,7 @@ class BuildFeatures {
   final bool structuralWorkouts;
   final bool measuredWorkouts;
   final bool supersets;
+  final bool measuredRoutines;
 
   const BuildFeatures({
     required bool release,
@@ -21,10 +22,20 @@ class BuildFeatures {
     bool structuralRequested = false,
     bool measurementsRequested = false,
     bool supersetsRequested = false,
-  }) : routines = !release && (showcase || routinesRequested),
-       structuralWorkouts = !release && (showcase || structuralRequested),
-       measuredWorkouts = !release && (showcase || measurementsRequested),
-       supersets = !release && (showcase || supersetsRequested);
+    bool measuredRoutinesRequested = false,
+  }) : routines =
+           !release &&
+           (showcase || routinesRequested || measuredRoutinesRequested),
+       structuralWorkouts =
+           !release &&
+           (showcase || structuralRequested || measuredRoutinesRequested),
+       measuredWorkouts =
+           !release &&
+           (showcase || measurementsRequested || measuredRoutinesRequested),
+       supersets =
+           !release &&
+           (showcase || supersetsRequested || measuredRoutinesRequested),
+       measuredRoutines = !release && measuredRoutinesRequested;
 
   HttpSyncTransport connect(
     Uri api,
@@ -38,6 +49,7 @@ class BuildFeatures {
     structuralWorkoutSyncEnabled: structuralWorkouts,
     measuredWorkoutSyncEnabled: measuredWorkouts,
     supersetSyncEnabled: supersets,
+    measuredRoutineSyncEnabled: measuredRoutines,
   );
 }
 
@@ -48,4 +60,7 @@ const buildFeatures = BuildFeatures(
   structuralRequested: bool.fromEnvironment('DM_STRUCTURAL_WORKOUT_SYNC'),
   measurementsRequested: bool.fromEnvironment('DM_MEASURED_WORKOUT_SYNC'),
   supersetsRequested: bool.fromEnvironment('DM_SUPERSET_SYNC'),
+  measuredRoutinesRequested: bool.fromEnvironment(
+    'DM_MEASURED_ROUTINE_TARGETS',
+  ),
 );

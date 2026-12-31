@@ -144,7 +144,7 @@ def backup(lab: RecoveryLab) -> dict[str, Any]:
             snapshot = bootstrap(owner_a)
             bootstrap(owner_b)
             baseline = fingerprint(admin)
-            assert baseline["revision"] == "0010"
+            assert baseline["revision"] == "0011"
             assert len(baseline["rows"]) == 18
             assert baseline["rows"]["workout_editing_owners"]["count"] == 0
             assert baseline["rows"]["workout_notes"]["count"] == 2
@@ -246,7 +246,8 @@ def test_recovery_and_retirement_downgrade_is_refused_without_data_loss(
     config = Config(str(root / "alembic.ini"))
     config.set_main_option("script_location", str(root / "migrations"))
     with pytest.raises(
-        RuntimeError, match="^Synchronized supersets require a forward fix; downgrade denied$"
+        RuntimeError,
+        match="^Synchronized measured targets require a forward fix; downgrade denied$",
     ):
         with admin.begin() as connection:
             config.attributes["connection"] = connection

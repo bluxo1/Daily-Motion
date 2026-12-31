@@ -20,8 +20,13 @@ from daily_motion.measurement_contracts import (
     RootProjection6,
 )
 from daily_motion.models import Change, Receipt, RetiredId, Workout, WorkoutSet
+from daily_motion.routine_measurement_contracts import (
+    ReplaceWorkoutStructure8,
+    RootProjection8,
+    WorkoutResolution8,
+)
 from daily_motion.structural_resolution import insert_projection_copy, install_structural_branch
-from daily_motion.superset_contracts import RootProjection7, WorkoutResolution7
+from daily_motion.superset_contracts import RootProjection7
 from daily_motion.sync import (
     DomainError,
     insert_workout,
@@ -71,7 +76,9 @@ def _validate_branch(
     compared_before = before
     if contract >= 5:
         schema = (
-            RootProjection7
+            RootProjection8
+            if contract == 8
+            else RootProjection7
             if contract == 7
             else RootProjection6
             if contract == 6
@@ -146,7 +153,7 @@ def _save_copy(
     return branch
 
 
-def resolve(owner: UUID, request: WorkoutResolution7, *, contract: int = 3) -> dict[str, Any]:
+def resolve(owner: UUID, request: WorkoutResolution8, *, contract: int = 3) -> dict[str, Any]:
     encoded = canonical_json(request.model_dump(mode="json")).encode()
     if len(encoded) > COMMAND_LIMIT:
         raise HTTPException(413, detail={"code": "command_capacity"})
@@ -162,7 +169,7 @@ def resolve(owner: UUID, request: WorkoutResolution7, *, contract: int = 3) -> d
     def rejected(code: str) -> dict[str, Any]:
         return {**base, "status": "rejected", "error": {"code": code, "retryable": False}}
 
-    allow_order_gaps = contract == 7 and settings().allows_v7_internal_writes(owner)
+    allow_order_gaps = contract >= 7 and settings().allows_v7_internal_writes(owner)
     with next_transaction(owner) as db:
         state = owner_guard(db, owner, contract=contract)
         if state.generation != request.expected_generation:
@@ -199,7 +206,9 @@ def resolve(owner: UUID, request: WorkoutResolution7, *, contract: int = 3) -> d
                         )
                         state.minimum_sync_contract = max(
                             state.minimum_sync_contract,
-                            7
+                            8
+                            if isinstance(request, ReplaceWorkoutStructure8)
+                            else 7
                             if getattr(request.local, "supersets", None)
                             else 6
                             if isinstance(request, ReplaceWorkoutStructure6)

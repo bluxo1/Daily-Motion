@@ -3,15 +3,6 @@ part of 'workout_repository.dart';
 String _syncSchema(String schema, int contract) =>
     contract == 1 ? schema : '$schema$contract';
 
-String _workoutOperationSchema(Json operation) =>
-    isV7WorkoutCommand(operation['command'])
-    ? 'SupersetWorkoutOperation'
-    : isMeasurementCommand(operation['command'])
-    ? 'MeasuredWorkoutOperation'
-    : isWorkoutEditCommand(operation['command'])
-    ? 'EditWorkoutOperation'
-    : 'Operation';
-
 /// All synchronization installations use the same SQLite connection and short
 /// transactions as local commands. No transaction spans a network request.
 extension SynchronizationRepository on WorkoutRepository {
@@ -116,7 +107,7 @@ extension SynchronizationRepository on WorkoutRepository {
       validateTransport(
         operation['schema_version'] == 2
             ? 'OperationV2'
-            : _workoutOperationSchema(operation),
+            : workoutOperationSchema(operation['command']),
         operation,
       );
       validateEnvelope(_withoutRecoveryFields(operation));
@@ -156,7 +147,7 @@ extension SynchronizationRepository on WorkoutRepository {
   });
 
   void _ownerContext(Json response, {int contract = 1}) {
-    if (![1, 3, 5, 6, 7].contains(contract) ||
+    if (![1, 3, 5, 6, 7, 8].contains(contract) ||
         response['schema_version'] != contract) {
       throw const ContractViolation('upgrade_required');
     }
@@ -188,7 +179,11 @@ extension SynchronizationRepository on WorkoutRepository {
   Future<void> installSupersetAcknowledgements(
     PushResponse7Dto response,
     List<String> sent,
-  ) => _installAcknowledgements(response.json, sent, 7);
+  ) => _installAcknowledgements(
+    response.json,
+    sent,
+    response.json['schema_version'] as int,
+  );
 
   Future<void> _installAcknowledgements(
     Json response,
@@ -418,7 +413,11 @@ extension SynchronizationRepository on WorkoutRepository {
   Future<void> installSupersetPull(
     PullResponse7Dto page, {
     required String? requestedCursor,
-  }) => _installPull(page.json, requestedCursor, 7);
+  }) => _installPull(
+    page.json,
+    requestedCursor,
+    page.json['schema_version'] as int,
+  );
 
   Future<void> _installPull(Json page, String? requestedCursor, int contract) =>
       db.transaction(() async {
@@ -458,7 +457,9 @@ extension SynchronizationRepository on WorkoutRepository {
               await _installRoutineEcho(op, change['revision'] as int);
             } else {
               validateTransport(
-                contract >= 5 ? _workoutOperationSchema(op) : 'Operation',
+                contract >= 5
+                    ? workoutOperationSchema(op['command'])
+                    : 'Operation',
                 op,
               );
               final id = op['aggregate_id'] as String;
@@ -548,7 +549,9 @@ extension SynchronizationRepository on WorkoutRepository {
     bool structural = false,
     bool measurement = false,
   }) async {
-    final schema = projection.containsKey('supersets')
+    final schema = workoutHasMeasuredTargets(projection)
+        ? 'RootProjection8'
+        : projection.containsKey('supersets')
         ? 'RootProjection7'
         : measurement
         ? 'RootProjection6'
@@ -586,6 +589,14 @@ extension SynchronizationRepository on WorkoutRepository {
           throw const ContractViolation();
         }
         final plannedLoad = item['planned']['load'];
+        try {
+          validatePlannedMeasurement(
+            item['planned'] as Json,
+            exercise['measurement_kind'],
+          );
+        } on WorkoutValidation {
+          throw const ContractViolation('invalid_remote_state');
+        }
         if (plannedLoad != null) {
           try {
             validateLoad(
@@ -826,7 +837,7 @@ extension SynchronizationRepository on WorkoutRepository {
         .getSingleOrNull();
     if (row == null) return null;
     final raw = jsonDecode(row.read<String>('manifest')) as Json;
-    if (![1, 3, 5, 6, 7].contains(raw['schema_version'])) {
+    if (![1, 3, 5, 6, 7, 8].contains(raw['schema_version'])) {
       throw const ContractViolation('upgrade_required');
     }
     if (raw['schema_version'] != contract) {
@@ -977,20 +988,27 @@ extension SynchronizationRepository on WorkoutRepository {
     }
   });
 
-  Future<Json?> stagedSupersetBootstrap() => _stagedManifest(7);
+  Future<Json?> stagedSupersetBootstrap({int contract = 7}) =>
+      _stagedManifest(contract);
 
   Future<void> stageSupersetBootstrap(BootstrapManifest7Dto manifest) =>
-      _stageBootstrap(manifest.json, 7);
+      _stageBootstrap(manifest.json, manifest.json['schema_version'] as int);
 
-  Future<void> stageSupersetPage(int index, SnapshotPage7Dto page) =>
-      _stageBootstrapPage(index, page.json, 7);
+  Future<void> stageSupersetPage(
+    int index,
+    SnapshotPage7Dto page, {
+    int contract = 7,
+  }) => _stageBootstrapPage(index, page.json, contract);
 
   Future<void> activateSupersetBootstrap(
     MeResponse7Dto current, {
     String? resolutionBody,
     Json? result,
   }) => db.transaction(() async {
-    await _activateBootstrap(current.json, 7);
+    await _activateBootstrap(
+      current.json,
+      current.json['schema_version'] as int,
+    );
     if (resolutionBody != null) {
       await acknowledgeWorkoutResolution(resolutionBody, result!);
     }

@@ -22,7 +22,7 @@ class PackedBatch {
 /// Envelopes remain byte-identical. Skip heads that cannot fit this request,
 /// allowing smaller independent roots to proceed, without truncating any head.
 PackedBatch packFrozenHeads(Iterable<String> heads, {int schemaVersion = 1}) {
-  if (![1, 3, 5, 6, 7].contains(schemaVersion)) {
+  if (![1, 3, 5, 6, 7, 8].contains(schemaVersion)) {
     throw const ContractViolation('upgrade_required');
   }
   final bodies = <String>[];

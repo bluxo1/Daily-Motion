@@ -148,12 +148,16 @@ void validateEnvelope(Json operation) {
   final payload = operation['payload'] as Json;
   final command = operation['command'];
   if (isWorkoutCreation(command)) {
-    _keys(payload, {
-      'name',
-      'timezone',
-      'exercises',
-      if (command == 'create_grouped_session') 'supersets',
-    });
+    _keys(
+      payload,
+      {
+        'name',
+        'timezone',
+        'exercises',
+        if (command == 'create_grouped_session') 'supersets',
+      },
+      {if (isMeasuredRoutineStart(command)) 'supersets'},
+    );
     require(
       operation['expected_revision'] == 0,
       'Creates must expect revision zero.',
@@ -402,7 +406,11 @@ void _validateWorkoutReason(Object? reason, String action) {
   );
 }
 
-void _validateExercise(Json exercise, Set<String> ids) {
+void _validateExercise(
+  Json exercise,
+  Set<String> ids, {
+  bool measuredTargets = false,
+}) {
   _keys(
     exercise,
     {
@@ -460,11 +468,28 @@ void _validateExercise(Json exercise, Set<String> ids) {
     'Use 1–100 sets per exercise.',
   );
   for (final item in sets.cast<Json>()) {
-    _validatePlannedSet(item, ids, exercise['loading_basis'] as String);
+    _validatePlannedSet(
+      item,
+      ids,
+      exercise['loading_basis'] as String,
+      allowTargets: measuredTargets,
+    );
+    if (measuredTargets) {
+      validatePlannedMeasurement(
+        item['planned'] as Json,
+        exercise['measurement_kind'],
+        required: exercise['measurement_kind'] != null,
+      );
+    }
   }
 }
 
-void _validatePlannedSet(Json item, Set<String> ids, String loadingBasis) {
+void _validatePlannedSet(
+  Json item,
+  Set<String> ids,
+  String loadingBasis, {
+  bool allowTargets = false,
+}) {
   _keys(item, {'set_id', 'set_class', 'set_purpose', 'planned'});
   require(
     Uuid.isValidUUID(fromString: item['set_id'] as String),
@@ -480,7 +505,15 @@ void _validatePlannedSet(Json item, Set<String> ids, String loadingBasis) {
     'Choose a set purpose.',
   );
   final planned = item['planned'] as Json;
-  _keys(planned, {'rest_seconds'}, {'reps', 'load'});
+  _keys(
+    planned,
+    {'rest_seconds'},
+    {
+      'reps',
+      'load',
+      if (allowTargets) ...['duration', 'distance'],
+    },
+  );
   if (planned['load'] != null) {
     validateLoad(planned['load'] as Json, loadingBasis);
   }
@@ -494,6 +527,53 @@ void _validatePlannedSet(Json item, Set<String> ids, String loadingBasis) {
     rest is int && rest >= 0 && rest <= 3600,
     'Rest target must be 0–3600 seconds.',
   );
+}
+
+void validatePlannedMeasurement(
+  Json planned,
+  Object? kind, {
+  bool required = false,
+}) {
+  for (final field in [SetEntryField.duration, SetEntryField.distance]) {
+    final target = planned[field.name];
+    if (target != null) {
+      require(
+        target is Json && kind == field.name,
+        'Choose a target that matches the exercise measurement.',
+      );
+      require(
+        canonicalMeasurement(target as Json, field) != '0',
+        'Measured targets must be positive.',
+        field: field,
+      );
+    } else if (required && kind == field.name) {
+      throw WorkoutValidation('Enter the planned ${field.name}.', field: field);
+    }
+  }
+  require(
+    kind == null || planned['reps'] == null,
+    'A measured set has no planned repetitions.',
+  );
+}
+
+bool isMeasuredRoutineStart(Object? command) =>
+    command == 'create_measured_session';
+
+bool workoutHasMeasuredTargets(Json workout) {
+  final exercises = workout['exercises'];
+  if (exercises is! List) return false;
+  for (final exercise in exercises.whereType<Json>()) {
+    final sets = exercise['sets'];
+    if (sets is! List) continue;
+    for (final set in sets.whereType<Json>()) {
+      final planned = set['planned'];
+      if (planned is Json &&
+          (planned['duration'] != null || planned['distance'] != null)) {
+        return true;
+      }
+    }
+  }
+  return false;
 }
 
 bool isWorkoutEditCommand(Object? command) => const {
@@ -515,7 +595,8 @@ bool isV7WorkoutCommand(Object? command) =>
 bool isWorkoutCreation(Object? command) =>
     command == 'create_session' ||
     command == 'create_empty_session' ||
-    command == 'create_grouped_session';
+    command == 'create_grouped_session' ||
+    isMeasuredRoutineStart(command);
 
 List<Json> workoutSupersets(Json state) =>
     (state['supersets'] as List? ?? const []).cast<Json>();
@@ -614,10 +695,18 @@ Json? applyOperation(Json? previous, Json op, {int? revision}) {
       'An empty start has no exercises. A planned start requires 1 to 50.',
     );
     final ids = <String>{id as String};
+    final measuredTargets = isMeasuredRoutineStart(command);
     for (final raw in exercises) {
-      _validateExercise(raw as Json, ids);
+      _validateExercise(raw as Json, ids, measuredTargets: measuredTargets);
     }
-    if (command == 'create_grouped_session') {
+    if (measuredTargets) {
+      require(
+        workoutHasMeasurements(payload),
+        'Add a measured exercise before starting.',
+      );
+    }
+    if (command == 'create_grouped_session' ||
+        (measuredTargets && payload.containsKey('supersets'))) {
       validateSupersets(payload['supersets'], exercises.cast<Json>());
       require(
         workoutSupersets(payload).isNotEmpty,

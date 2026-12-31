@@ -23,11 +23,16 @@ class RoutinePlan {
 
   factory RoutinePlan.fromJson(Json value) {
     final content = copyJson(value);
+    final measured = _hasMeasuredExercises(content);
     final grouped = content.containsKey('supersets');
-    final command = grouped ? 'create_grouped_session' : 'create_session';
+    final command = _startCommand(content);
     try {
       validateTransport(
-        grouped ? 'CreateGroupedSession' : 'CreateSession',
+        measured
+            ? 'RoutinePrescription8'
+            : grouped
+            ? 'CreateGroupedSession'
+            : 'CreateSession',
         content,
       );
     } on ContractViolation {
@@ -105,6 +110,19 @@ class RoutinePlan {
   String get name => json['name'] as String;
   List<Json> get exercises => (json['exercises'] as List).cast<Json>();
   List<Json> get supersets => workoutSupersets(json);
+  String get startCommand => _startCommand(json);
+
+  static bool _hasMeasuredExercises(Json plan) =>
+      plan['exercises'] is List &&
+      (plan['exercises'] as List).any(
+        (e) => e is Json && e['measurement_kind'] != null,
+      );
+
+  static String _startCommand(Json plan) => _hasMeasuredExercises(plan)
+      ? 'create_measured_session'
+      : plan.containsKey('supersets')
+      ? 'create_grouped_session'
+      : 'create_session';
 }
 
 class SavedRoutine {

@@ -77,6 +77,15 @@ for name, schema in sorted(schemas.items()):
             f"{{ validateTransport('{name}', json); }}",
         ]
     )
+    if (
+        name
+        in {"MeResponse7", "PushResponse7", "PullResponse7", "BootstrapManifest7", "SnapshotPage7"}
+        and (contract8 := name[:-1] + "8") in schemas
+    ):
+        lines.append(
+            f"  {name}Dto.fromContract8(Json value) : json = copyJson(value) "
+            f"{{ validateTransport('{contract8}', json); }}"
+        )
     for key, prop in schema.get("properties", {}).items():
         dart_name = re.sub(r"_([a-z])", lambda match: match[1].upper(), key)
         dart_type = {
