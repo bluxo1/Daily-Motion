@@ -381,7 +381,7 @@ class _ExerciseHistoryScreenState extends ConsumerState<ExerciseHistoryScreen> {
                                     child: Padding(
                                       padding: const EdgeInsets.all(12),
                                       child: Text(
-                                        'Set ${ordinal + 1} · ${set['set_class']} · ${set['set_purpose']}\n${setSummary(set)}',
+                                        'Set ${ordinal + 1} · ${set['set_class']} · ${set['set_purpose']}\n${historicalSetSummary(set)}',
                                       ),
                                     ),
                                   ),

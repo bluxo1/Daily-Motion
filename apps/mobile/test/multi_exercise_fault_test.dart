@@ -315,7 +315,18 @@ void main() {
           );
         }
         if (identity.basis == 'machine_stack') {
-          expect(find.textContaining('15 lb'), findsOneWidget);
+          expect(
+            find.textContaining(
+              'Planned: 15 lb · 5 reps\nRecorded: completed · 15 lb · 6 reps',
+            ),
+            findsOneWidget,
+          );
+          expect(
+            find.textContaining(
+              'Planned: 15 lb · 5 reps\nRecorded: skipped · No performance recorded',
+            ),
+            findsOneWidget,
+          );
         }
         if (identity.basis == 'bodyweight_only') {
           final bodyweightId = snapshot['exercises'][5]['sets'][1]['set_id'];
@@ -493,7 +504,9 @@ void main() {
       await tester.pumpAndSettle();
       await h.reveal(find.text('Assisted pull-up'));
       expect(
-        find.textContaining('Planned 5 kg \u00b7 7 reps \u00b7 unperformed'),
+        find.text(
+          'Planned: 5 kg · 7 reps\nRecorded: unperformed · No performance recorded',
+        ),
         findsNWidgets(2),
       );
       expect(find.text('Record next set'), findsNothing);

@@ -146,6 +146,7 @@ void main() {
       final completed = exercise(unit: 'lb');
       completed['session_exercise_id'] = 'second-instance';
       completed['sets'][0]['set_id'] = 'second-set';
+      completed['sets'][0]['planned'] = {'reps': 8, 'rest_seconds': 90};
       final source = [
         workout('older-match', [
           copyJson(partial),
@@ -224,7 +225,9 @@ void main() {
       expect(
         find.descendant(
           of: value,
-          matching: find.textContaining('0 lb · 5 reps'),
+          matching: find.textContaining(
+            'Planned: 8 reps\nRecorded: completed · 0 lb · 5 reps',
+          ),
         ),
         findsOneWidget,
       );

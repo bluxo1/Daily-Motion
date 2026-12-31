@@ -47,6 +47,16 @@ skipped observations and unperformed sets separately. Planned sets are never
 counted as performed work. Opening history uses the same all-exercise detail and
 correction paths. Later routine edits do not change a started session snapshot.
 
+Set detail in completed and abandoned workouts shows **Planned** and
+**Recorded** on separate lines. The plan comes from the workout snapshot, so
+it is available offline and when the source routine is absent. Hold duration
+and carry distance keep the decimal and unit entered on each side. A carry's
+optional recorded duration is labeled separately. Partial and failed attempts
+show the values recorded for those attempts. Skipped and unperformed sets
+show their target, if any, and explicitly say that no performance was recorded.
+Legacy sets without a measurement target say **No target**. Historical
+corrections change the recorded observation and retain the planned target.
+
 Progress is deliberately limited to individual completed **working-set**
 observations from completed workouts. Warm-ups, partial and failed attempts,
 skipped sets, abandoned workouts and unperformed plans remain visible in History.

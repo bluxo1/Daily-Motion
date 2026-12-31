@@ -38,7 +38,7 @@ String exerciseConvention(Json exercise) {
   return '${loadConvention(exercise)} · $reps · ${exercise['side'] ?? 'unspecified'}';
 }
 
-String performanceSummary(Json values) {
+String performanceSummary(Json values, {bool labelMeasurements = false}) {
   final load = values['load'] as Json?;
   final effort = values['effort'] as Json?;
   return [
@@ -46,10 +46,25 @@ String performanceSummary(Json values) {
     if (values['reps'] != null) '${values['reps']} reps',
     for (final field in ['duration', 'distance'])
       if (values[field] case final Json measurement)
-        '${measurement['value']} ${measurement['unit']}',
+        '${labelMeasurements ? '$field ' : ''}${measurement['value']} ${measurement['unit']}',
     if (effort != null)
       '${(effort['scale'] as String).toUpperCase()} ${effort['value']}',
   ].join(' · ');
+}
+
+String historicalSetSummary(Json item) {
+  final planned = item['planned'] as Json?;
+  final observation = item['observation'] as Json?;
+  final actual = observation?['actual'] as Json?;
+  final target = performanceSummary(planned ?? {}, labelMeasurements: true);
+  final recorded = performanceSummary(actual ?? {}, labelMeasurements: true);
+  final status = observation?['execution_status'] ?? 'unperformed';
+  final correction = observation?['correction_reason'];
+  return [
+    'Planned: ${target.isEmpty ? 'No target' : target}',
+    'Recorded: $status · ${recorded.isEmpty ? 'No performance recorded' : recorded}'
+        '${correction == null ? '' : ' · corrected: $correction'}',
+  ].join('\n');
 }
 
 String setSummary(Json item) {
