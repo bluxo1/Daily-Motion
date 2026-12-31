@@ -139,6 +139,10 @@ an upgraded account or connect the showcase to production data.
 
 ## Readiness audit
 
+The [engineering audit](SHOWCASE_ENGINEERING_AUDIT.md) maps the post-PR65 review
+to implementation and tests. Run the [device checklist](SHOWCASE_DEVICE_CHECKLIST.md)
+on the exact signed candidates and retain the operator evidence before a live demo.
+
 The [PRD](prd.md) defines the account-to-progress journey and the
 [roadmap](ROADMAP.md) separates it from public release qualification. The
 showcase review starts from the core flows in the merged application.

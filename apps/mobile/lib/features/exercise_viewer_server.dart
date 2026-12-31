@@ -1,6 +1,5 @@
 import 'dart:io';
 
-import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
 
@@ -71,7 +70,7 @@ class ExerciseViewerServer {
       final ByteData bytes;
       try {
         bytes = await _bundle.load(asset);
-      } on FlutterError {
+      } catch (_) {
         response.statusCode = HttpStatus.internalServerError;
         return;
       }
