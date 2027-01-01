@@ -90,3 +90,16 @@ Priority distinguishes blockers from safe work selection: P0 gates must close
 before launch, but several require human/provider/hardware decisions. P1 code
 work can proceed independently. Detailed proposed PR ordering and preconditions
 are in [MVP_EXECUTION_PLAN](MVP_EXECUTION_PLAN.md).
+
+## Showcase qualification gates
+
+| Gate | Evidence required to clear it |
+| --- | --- |
+| Candidate revision | Verify the exact `main` revision after the engineering audit is merged. Record the API, Ubuntu mobile and macOS mobile check links for that revision. |
+| Automated coverage | Record real PostgreSQL, connected Flutter HTTP, recovery and Flutter results for the candidate. Keep local test-environment failures, gated skips and unsigned compilation separate from live results. |
+| Hosted identity and access | Use a dedicated free project and private HTTPS route. Record delivered OTP, disabled signup, database migration and grants, allowlist denial and the contract 7 reader fence. [Operator preflight](../infra/showcase/README.md) |
+| Restore and erasure ledger | On the configured mounts, demonstrate checkpoint durability across restart and the pre-erasure restore fence. Record backup retention and independent custody. The local PostgreSQL recovery lab and synthetic ledger controls supply automated evidence. |
+| Native install and two-device run | Record the profile APK digest and signer, authorized iOS signing, and results for both phones. Cover offline process recovery, sync, privacy, accessibility and 3D playback. [Device checklist](SHOWCASE_DEVICE_CHECKLIST.md) |
+
+Live qualification remains open until the hosted and physical-device gates pass.
+The showcase uses synthetic training data and invited test accounts.
