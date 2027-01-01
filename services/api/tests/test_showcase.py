@@ -4,14 +4,44 @@ from uuid import UUID, uuid4
 
 import pytest
 from fastapi import HTTPException
+from fastapi.testclient import TestClient
 from pydantic import ValidationError
 
+from daily_motion import main, privacy_ledger
 from daily_motion.config import Settings
 from tests.test_flutter_connected import connected_passed, run_flutter_http
 from tests.test_staging import hosted
 
 TEST_FILE = "showcase_connected_http_test.dart"
 CASE = "showcase owner finishes offline and restores history, progress and private data"
+
+
+def test_showcase_readiness_requires_writable_ledger(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    ledger_id = uuid4()
+    (tmp_path / "ledger-id").write_text(str(ledger_id), encoding="ascii")
+    config = Settings(
+        **(
+            hosted()
+            | {
+                "environment": "showcase",
+                "showcase_owner_ids": [uuid4()],
+                "showcase_erasure_ledger_dir": tmp_path,
+                "showcase_erasure_ledger_id": ledger_id,
+            }
+        )
+    )
+    monkeypatch.setattr(main, "settings", lambda: config)
+    monkeypatch.setattr(privacy_ledger, "settings", lambda: config)
+    monkeypatch.setattr(main, "database_readiness", lambda: None)
+    with TestClient(main.app) as client:
+        assert client.get("/healthz").json()["status"] == "ok"
+        assert client.get("/readyz").json() == {"status": "ready"}
+        monkeypatch.setattr(privacy_ledger.os, "access", lambda path, mode: False)
+        response = client.get("/readyz")
+        assert response.status_code == 503
+        assert response.json() == {"detail": {"code": "privacy_checkpoint_unverified"}}
 
 
 @pytest.mark.parametrize("environment", ["staging", "production"])

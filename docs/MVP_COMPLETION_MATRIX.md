@@ -42,6 +42,13 @@ PRD-16. It complements the existing routine conflict review.
 
 ## Conclusions
 
+The [post-PR65 engineering audit](SHOWCASE_ENGINEERING_AUDIT.md) links the
+checked paths for PRD-01 through PRD-18. Viewer error recovery and ledger
+readiness have dedicated regressions. External acceptance still requires the
+private deployment and SMTP, the operator backup and erasure-ledger rehearsal,
+and the signed two-device qualification covering native storage, accessibility,
+offline playback and durable save performance.
+
 The release-preparation audit uses `d416e07` (PR #63 on `main`). The
 invite-only training loop has coverage for PRD-01 through PRD-18. The final
 preparation makes the showcase OTP request sign-in only and sets contract 8 in

@@ -92,6 +92,11 @@ For either host, perform the following steps after the provider setup below:
    [Ledger setup](../../docs/PRIVACY.md#independent-erasure-checkpoints)
    · [Render persistent disks](https://render.com/docs/disks)
 
+   The readiness probe checks directory write and search permissions without
+   writing to the ledger. A successful probe does not measure disk capacity,
+   verify fsync on the deployed filesystem or establish backup independence.
+   Exercise checkpoint publication and the isolated restore during rehearsal.
+
 ## Probe and rehearse before opening the showcase
 
 | Check | Evidence to record |

@@ -5,6 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 class _ViewerBundle extends CachingAssetBundle {
+  _ViewerBundle({this.failEntry = false});
+
+  final bool failEntry;
   static const _files = {
     '$exerciseViewerAssets/index.html': [60, 98, 62],
     '$exerciseViewerAssets/clips/exercise-male.bin': [0, 128, 255],
@@ -21,11 +24,36 @@ class _ViewerBundle extends CachingAssetBundle {
           ],
       })!;
     }
+    if (failEntry && key == '$exerciseViewerAssets/index.html') {
+      throw StateError('Viewer asset read failed');
+    }
     return ByteData.sublistView(Uint8List.fromList(_files[key]!));
   }
 }
 
 void main() {
+  test(
+    'an asset read failure returns an error and leaves the route available',
+    () async {
+      final server = await ExerciseViewerServer.start(
+        _ViewerBundle(failEntry: true),
+      );
+      addTearDown(server.close);
+      final client = HttpClient()..findProxy = (_) => 'DIRECT';
+      addTearDown(() => client.close(force: true));
+
+      final entry = await (await client.getUrl(server.entryPoint)).close();
+      expect(entry.statusCode, HttpStatus.internalServerError);
+      expect(await entry.expand((bytes) => bytes).toList(), isEmpty);
+
+      final clip = await (await client.getUrl(
+        server.entryPoint.resolve('clips/exercise-male.bin'),
+      )).close();
+      expect(clip.statusCode, HttpStatus.ok);
+      expect(await clip.expand((bytes) => bytes).toList(), [0, 128, 255]);
+    },
+  );
+
   test(
     'serves original viewer files only under the private loopback path',
     () async {

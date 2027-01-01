@@ -1,10 +1,11 @@
 # Technical architecture
 
-The internal [routine synchronization extension](ROUTINE_CLOUD_SYNC.md) adds a
-separate revisioned planning aggregate and immutable template history through
-the existing foreground coordinator. Contract 3 preserves original workout
-envelopes and separates accepted cloud lineage from local editor CAS and pending
-branches. It does not activate the proposed recovery protocol or public builds.
+The invitation-only showcase connects a Flutter app with owner-scoped Drift
+SQLite to a FastAPI service backed by PostgreSQL. Contract 8 carries immutable
+routine templates and session targets through the foreground coordinator.
+Workout history reads the session snapshot alongside the effective observation.
+The [routine sync guide](ROUTINE_CLOUD_SYNC.md) describes the contract 3 lineage
+and conflict rules inherited by later readers.
 
 Planning baseline: 2026-10-12. This document combines implemented foundations and intended architecture; future interfaces below must not be assumed executable. Core account/logger/history/catalog/routine/sync code exists, with internal gates and open dependencies documented in the [post-PR21 audit](PROJECT_STATE_AFTER_PR21.md). The application is not a qualified public MVP. Product scope is governed by [PRODUCT.md](PRODUCT.md), phases by [ROADMAP.md](ROADMAP.md), and detailed synchronization by [SYNC_PROTOCOL.md](SYNC_PROTOCOL.md).
 
@@ -36,13 +37,11 @@ flowchart LR
   Auth[Supabase Auth]
   API[Single FastAPI domain API]
   PG[(Supabase PostgreSQL)]
-  Jobs[Scheduled job runner from same application]
-  Future[Future prediction and assistant modules]
+  Ledger[(Independent erasure ledger)]
   Sync <--> API
   Controllers <--> Auth
   API --> PG
-  Jobs --> PG
-  API --> Future
+  API --> Ledger
 ```
 
 The proposed monorepo contains `apps/mobile/`, `services/api/`, `contracts/`, `infra/`, and `docs/`. A future `ml/` directory contains experiments, dataset manifests, and training entrypoints when reproducible ML experiments actually begin. Deterministic Phase 3 rules remain internal mobile/API modules. Do not create empty services or a root package ecosystem to anticipate reuse.
@@ -75,6 +74,12 @@ checkpoint mount fences stale restored owner state. Native document pickers
 save the versioned export at the owner-selected destination. The original
 snapshot, receipt and retirement contracts also serve older compatible clients.
 
+The showcase runs with its own provider, allowlist and private HTTPS route.
+The API's readiness probe checks the migration, restricted database role and
+ledger identity and directory access. The independent restore drill verifies
+that these controls still fence stale data after recovery. Follow the
+[showcase preflight](../infra/showcase/README.md) for the deployment path.
+
 First account verification requires connectivity. Email OTP through Supabase Auth is the MVP sign-in method, using custom production SMTP and secure platform token storage. Previously verified local-owner access survives expired access tokens and failed refresh. Cloud authentication failure pauses synchronization. Explicit sign-out locks the owner database while retaining its outbox; another account never acquires those operations. Account deletion immediately disables cloud access before cleanup jobs. See [SECURITY.md](SECURITY.md).
 
 Training tables live in a private schema, with the Data API disabled or denied access to that schema. The API uses a non-owner database role without `BYPASSRLS`; tenant identity is set transaction-locally from a verified user. Owner checks, composite owner-aware foreign keys, and RLS provide separate defenses. Migration/admin credentials are isolated. Direct mobile table writes and LLM SQL access are prohibited.
@@ -90,6 +95,10 @@ MVP analytics run locally. Later cloud reports include source revision and fresh
 ## Operations and platform integration
 
 Development uses local services/synthetic fixtures; staging and production use separate Supabase projects, auth users, secrets, storage, and API deployments. CI runs Python/contracts and Android checks on Linux, iOS checks on macOS, and requires physical-device release qualification. Windows development alone cannot produce an iOS release.
+
+The offline 3D viewer starts only when opened and serves bundled assets from a
+route-scoped loopback server. Viewer asset read errors return a local HTTP error
+without terminating the app. See [viewer architecture and evidence](EXERCISE_VIEWER.md).
 
 Structured telemetry measures local-save latency, sync age/conflicts/retries, request latency, job failures, and crash-free sessions. Minimal product events measure routine creation, workout completion, and return usage without exercise/load/health payloads; disclose collection and retention. Logs exclude tokens, set payloads, notes, health records, and assistant prompts. A crash-reporting provider is selected behind a narrow adapter and recorded in an ADR before deployment. Feature flags disable optional future services on failure; they never disable core offline logging. Alerts and restoration drills are release work, not post-launch cleanup.
 

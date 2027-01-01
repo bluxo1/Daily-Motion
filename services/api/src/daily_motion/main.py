@@ -261,7 +261,7 @@ def ready() -> dict[str, str]:
     config = settings()
     config.validate_hosted()
     if config.environment == "showcase":
-        privacy_ledger.directory()
+        privacy_ledger.check_readiness()
     try:
         database_readiness()
     except SQLAlchemyError:

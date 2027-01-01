@@ -1,93 +1,30 @@
 # Daily Motion
 
-Daily Motion is a strength and hypertrophy training app for iOS and Android,
-built around **Plan → Train → Record → Predict → Learn → Adapt**!
+Daily Motion is an offline-first strength and hypertrophy training app for
+iOS and Android. Plan a workout, record sets without a connection, then review
+what you planned alongside what you performed.
 
 ## Project status
 
-**Phase 0 is in progress.** The Flutter logging prototype now connects durable
-Drift/SQLite storage to FastAPI/PostgreSQL through foreground synchronization.
-Production-shaped Supabase email OTP, protected session persistence and account
-lifecycle now connect verified identity to that local-first path. This is a
-development foundation, not a public MVP. See
-[implementation evidence](docs/IMPLEMENTATION.md) for tested behavior and open gates.
+**Phase 0 development foundation.** The invite-only portfolio showcase uses
+contract 8. Live showcase qualification and public Phase 1 admission remain open.
 
-The [post-PR21 project audit](docs/PROJECT_STATE_AFTER_PR21.md),
-[PRD completion matrix](docs/MVP_COMPLETION_MATRIX.md),
-[implementation plan](docs/MVP_EXECUTION_PLAN.md) and
-[release gates](docs/MVP_RELEASE_READINESS.md) now distinguish merged internal
-features from a usable release build. The current bounded completion candidate
-adds [source-backed measured records](docs/FIRST_SLICE_IMPLEMENTATION_HANDOFF.md).
+- **Train.** Build reusable routines, log warm-ups, working sets, holds and
+  carries, and reopen a workout with its drafts and rest timer.
+- **History and progress.** Compare original targets and recorded values,
+  trace progress back to source workouts, and correct or undo a set.
+- **Offline and account continuity.** SQLite commits locally before sync.
+  Reconnect to reconcile changes explicitly and restore accepted workouts on
+  another device. Owner scopes keep drafts and pending writes separate.
+- **Exercise library and privacy.** Browse the bundled offline 3D viewer and
+  use the showcase-only export and erasure controls.
 
-The first public release remains free, adult, English and India-first. Online
-email OTP is required before personal training. After verification, local training
-continues offline even when cloud credentials expire. Native secure-storage
-qualification and public onboarding remain open. Substantial Phase 1 scope code
-exists internally; public Phase 1 entry and rollout remain unauthorized.
-
-Windows qualification now includes Android debug/profile compilation and emulator
-startup, native clock/backup configuration, real SQLite capacity faults and hard
-Windows process-kill recovery. Physical Android/iPhone, backup transfer,
-hardware secure storage and phone p95 remain open.
-Use [the device qualification procedure](docs/DEVICE_QUALIFICATION.md) for the
-prepared native recovery and full durable-save benchmark harnesses. Emulator or
-desktop timings do not establish the **physical p95 ≤100 ms** target.
-
-The [Phase 0 evidence audit](docs/PHASE0_EVIDENCE.md) reconciles completed local
-foundation work with external hardware/provider/operator acceptance. Routine
-editing is available as a separate disposable interaction study:
-
-```sh
-cd apps/mobile
-flutter run -t lib/qualification/routine_prototype.dart
-```
-
-It edits planned prescriptions and immutable workout previews, creates no
-personal data or database, and is disabled in release builds. Full routine
-features remain Phase 1. Hosted project/region/backup/processor and named review
-prerequisites are in [the operator handoff](infra/QUALIFICATION.md).
-
-An opt-in [local routine authoring experiment](docs/LOCAL_ROUTINE_AUTHORING.md)
-adds owner-scoped persistence and safe routine-based workout starts. It is off by
-default. The same internal gate now enables [routine cloud synchronization](docs/ROUTINE_CLOUD_SYNC.md)
-with explicit client compatibility, durable pending edits and immutable templates.
-The guides record migration boundaries and limitations; this does not authorize a
-phase rollout or enable private catalog synchronization.
-
-[Actual CI on `8e5af65`](https://github.com/bluxo1/Daily-Motion/actions/runs/38587594908)
-passed all three jobs: **148 ordinary Flutter + 9 live HTTP cases**, **102 Python
-including 54 PostgreSQL cases**, Android debug/profile/release and unsigned iOS
-debug/release. The ordinary Flutter suite explicitly skipped **10** cases,
-including the unqualified hosted staging harness. Hardware and hosted-provider
-gates remain open; exact scope is recorded in the implementation evidence.
-
-The continued operator-security fix is committed as `6606db0`: runtime password
-DDL uses client-generated SCRAM verifiers. Latest local regressions pass **104
-Python / 56 PostgreSQL**, **148 Flutter / 10 skipped**, plus **9 live HTTP cases**.
-The deployed source's [existing CI run](https://github.com/bluxo1/Daily-Motion/actions/runs/38710259066)
-passed **all three jobs**; its status was rechecked rather than rerun.
-The hosted audit confirmed **two retained historical plaintext-password
-statements**, using counts only. Affected staging credentials are now rotated;
-Render's saved runtime secret was verified after reload and a new process passed
-readiness, restricted-role/RLS and owner/pool checks. Deployment **`c5d5414`** was
-verified on Oct 15, with **6/6 public checks passing**. On Oct 18 IST, Render again
-displays `c5d5414` and readiness passes. Historical statistics were not purged.
-Real custom-SMTP delivery and OTP verification now pass for distinct A/B identities.
-Two targeted hosted Flutter cases pass: sync/retry/file recovery and the production
-SDK/controller lifecycle, including refresh, remote sign-out with pending work,
-A → B → A, incorrect-code/resend denial and cross-owner mutation denial. Two
-hosted harness defects were fixed. See
-[new evidence](docs/evidence/phase0-hosted-auth-flow-2026-10-18.json).
-Real elapsed OTP expiry also passes after a 610-second hold against the saved
-600-second lifetime, followed by fresh delivery/verification. See
-[the provider audit](docs/evidence/phase0-provider-qualification-2026-10-18.json).
-Native hardware/storage, signing-key rotation and operator
-qualification remain open. The checked
-blueprint and actual service branch target `main`; the Blueprint source still
-references a deleted branch. Repair is held pending invalidation of a private
-Blueprint sync hook returned in a tool response. No hook value is in repository
-evidence and no log purge is claimed. See the
-[staging runbook](infra/staging/README.md) for the protected recovery procedure.
+Start with the [showcase walkthrough](docs/SHOWCASE.md), the
+[private deployment runbook](infra/showcase/README.md), or
+[architecture](docs/ARCHITECTURE.md). The [PRD completion matrix](docs/MVP_COMPLETION_MATRIX.md)
+and [engineering audit](docs/SHOWCASE_ENGINEERING_AUDIT.md) link the current
+evidence and external gates. Historical staging and qualification results remain
+in [implementation evidence](docs/IMPLEMENTATION.md).
 
 ## Repository
 

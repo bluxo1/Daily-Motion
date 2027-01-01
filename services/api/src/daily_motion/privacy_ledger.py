@@ -39,6 +39,12 @@ def directory() -> Path:
     return path
 
 
+def check_readiness() -> None:
+    path = directory()
+    if not os.access(path, os.W_OK | os.X_OK):
+        raise _unverified()
+
+
 def _checkpoint(path: Path, owner: UUID) -> tuple[int, bool, str]:
     try:
         raw = json.loads((path / f"{owner}.json").read_bytes())
