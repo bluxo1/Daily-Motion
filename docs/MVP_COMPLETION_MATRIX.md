@@ -1,7 +1,7 @@
 # MVP requirement-to-code matrix
 
-The showcase baseline includes hold and carry progress and the opt-in
-contract 8 measured routine workflow. This matrix maps the
+The contract 9 showcase includes measured routine targets, hold and carry
+progress, and standalone saved-routine deletion. This matrix maps the
 [PRD](prd.md) to implemented behavior and open work. Internal implementation
 and automated evidence do not establish hardware, provider or release
 qualification. See the [qualification record](SHOWCASE.md#qualification-record)
@@ -54,7 +54,8 @@ invite-only training loop has coverage for PRD-01 through PRD-18. The final
 preparation makes the showcase OTP request sign-in only and sets contract 8 in
 the [showcase build template](../infra/showcase/mobile.example.json).
 Deployment, independent erasure ledger recovery and native rehearsal remain
-gates before a live demo. Use the [operator preflight](../infra/showcase/README.md)
+gates before a live demo. See the [contract 9 readiness report](SHOWCASE_READINESS.md)
+for the current candidate. Use the [operator preflight](../infra/showcase/README.md)
 and [device checklist](SHOWCASE_DEVICE_CHECKLIST.md) to record those results.
 
 The [history comparison](LOCAL_WORKOUT_HISTORY.md#history-and-observed-performance)
@@ -113,7 +114,7 @@ are in [MVP_EXECUTION_PLAN](MVP_EXECUTION_PLAN.md).
 | --- | --- |
 | Candidate revision | Verify the exact `main` revision after the engineering audit is merged. Record the API, Ubuntu mobile and macOS mobile check links for that revision. |
 | Automated coverage | Record real PostgreSQL, connected Flutter HTTP, recovery and Flutter results for the candidate. Keep local test-environment failures, gated skips and unsigned compilation separate from live results. |
-| Hosted identity and access | Use a dedicated free project and private HTTPS route. Record delivered OTP, disabled signup, database migration and grants, allowlist denial and the contract 7 reader fence. [Operator preflight](../infra/showcase/README.md) |
+| Hosted identity and access | Use a dedicated free project and private HTTPS route. Record delivered OTP, disabled signup, database migration and grants, allowlist denial and the contract 7 and 8 reader fences. [Operator preflight](../infra/showcase/README.md) |
 | Restore and erasure ledger | On the configured mounts, demonstrate checkpoint durability across restart and the pre-erasure restore fence. Record backup retention and independent custody. The local PostgreSQL recovery lab and synthetic ledger controls supply automated evidence. |
 | Native install and two-device run | Record the profile APK digest and signer, authorized iOS signing, and results for both phones. Cover offline process recovery, sync, privacy, accessibility and 3D playback. [Device checklist](SHOWCASE_DEVICE_CHECKLIST.md) |
 

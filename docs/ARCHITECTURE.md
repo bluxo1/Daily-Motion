@@ -1,8 +1,9 @@
 # Technical architecture
 
 The invitation-only showcase connects a Flutter app with owner-scoped Drift
-SQLite to a FastAPI service backed by PostgreSQL. Contract 8 carries immutable
-routine templates and session targets through the foreground coordinator.
+SQLite to a FastAPI service backed by PostgreSQL. Contract 9 carries immutable
+routine templates, session targets and routine retirements through the
+foreground coordinator.
 Workout history reads the session snapshot alongside the effective observation.
 The [routine sync guide](ROUTINE_CLOUD_SYNC.md) describes the contract 3 lineage
 and conflict rules inherited by later readers.

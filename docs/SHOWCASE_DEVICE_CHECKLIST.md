@@ -13,7 +13,7 @@ tokens, private notes and exported payloads out of the qualification record.
    `apps/mobile` against the authorized, ignored configuration using
    `flutter build apk --profile --dart-define-from-file=../../.tools/showcase/mobile.json`.
    The normal profile signing path is for internal installs. Keep that signer
-   consistent on both phones and on follow-up builds. Use approved operator
+   consistent across Android installs and follow-up builds. Use approved operator
    signing when the rehearsal requires a different signer. Store the key with
    the operator, outside the workspace, and enter its password at the tool
    prompt. Keep release signing policy separate.
@@ -39,17 +39,17 @@ each unavailable platform as blocked.
 
 Use the same invited owner for the sync and recovery cases. Reserve another
 owner for isolation and an independent disposable account for erasure. Keep
-the compatibility control separate, because the contract 8 floor remains in
-effect after the first qualifying write.
+the compatibility owner separate. Use an existing verified install for each
+older-reader test so pending work and the compatibility response are observable.
 
 | Case | Procedure and acceptance |
 | --- | --- |
-| Install and sign in | Install the matching contract 8 profile candidates. Verify an invited email receives a code, completes preferences, and restores them on the second phone. Exercise incorrect and expired codes and resend. Confirm a forbidden account sees no training data. |
+| Install and sign in | Install the matching contract 9 profile candidates. Verify an invited email receives a code, completes preferences, and restores them on the second phone. Exercise incorrect and expired codes and resend. Confirm a forbidden account sees no training data. |
 | Account isolation | Create one pending offline workout under A, sign out, sign in as B and confirm A's workouts, notes, drafts and pending changes are unavailable. Return to A and confirm the original pending work remains. |
 | Offline durability | In airplane mode, save a measured routine, start it, enter an unsaved draft, record a set, and terminate the process immediately after the app acknowledges a second save. Reopen offline. Confirm each acknowledged set appears once, the draft remains unperformed, and the workout is resumable. Repeat across suspend and device reboot. |
 | Timer and notifications | Deny reminders, log another set, background and reopen. Verify saved work remains and timer state or time uncertainty is shown accurately. Exercise a clock or timezone change and complete the workout offline. |
-| Contract 8 history | Record a seconds result for a minutes target and a partial metres result for a kilometres target. Skip a set. Finish, modify the original routine and sync. The original planned values, actual values, units, statuses and source links survive on both phones. Correct an actual and undo a different set with remaining attempted work. |
-| Sync retry and conflict | Drop connectivity during a sync, retry, and check the workout and journal for duplicates. Make conflicting edits to one routine on both devices and resolve explicitly. Bootstrap a cleared test install and confirm accepted results. Run the [contract 7 control](../infra/showcase/README.md#probe-and-rehearse-before-opening-the-showcase) against a separate disposable owner. |
+| Measured routine history | Record a seconds result for a minutes target and a partial metres result for a kilometres target. Skip a set. Finish, modify the original routine and sync. The original planned values, actual values, units, statuses and source links survive on both phones. Correct an actual and undo a different set with remaining attempted work. |
+| Sync retry and conflict | Drop connectivity during a sync, retry, and check the workout and journal for duplicates. Make conflicting edits to one routine on both devices and resolve explicitly. Bootstrap a cleared test install and confirm accepted results. Run the [contract 7 and 8 controls](../infra/showcase/README.md#probe-and-rehearse-before-opening-the-showcase) against a separate disposable owner. |
 | Export and erasure | Export device data offline and account/device data online to the native save destination. Check owner scope, pending scope, measurements and notes with synthetic data. Permanently erase one workout with the peer offline, reconnect and confirm it stays erased while an unrelated control stays accessible. Request account deletion with new OTP, verify denial after retirement, and record operator provider cleanup separately. |
 | Offline 3D library | After installation and invited setup, disable the network and cold-start. Open Exercise library, search, open the 3D viewer and play a clip. Confirm WebView rendering, equipment assets and playback controls work. Repeat after process restart. |
 | Accessibility and navigation | With VoiceOver/TalkBack, verify reading and focus order through Train, History, Progress, set correction and Privacy. At 200% text or the nearest OS setting, verify no clipping, visible keyboard actions, 48-logical-pixel app controls and spoken units/status. Test reduced motion, larger contrast settings, and platform back/gesture alternatives while a draft is open. |
@@ -78,7 +78,8 @@ routine deletion on the control owner.
 5. Resume and finish the active workout, verify both workouts and personal
    records on both devices, and check that the original units and observations
    survived. The contract 8 control for this owner must show
-   `upgrade_required` and retain its local pending work.
+   `upgrade_required` and retain its local pending work. Verify the same build
+   can still synchronize an unrelated account that has not retired a routine.
 6. Repeat the fenced database restore rehearsal with a backup taken before
    routine deletion and the independent ledger kept at its post-deletion state.
    Confirm the restored owner is fenced and an unrelated owner stays available.

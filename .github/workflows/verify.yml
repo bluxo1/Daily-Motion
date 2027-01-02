@@ -102,7 +102,7 @@ jobs:
       - run: flutter analyze
       - run: flutter test
       - if: runner.os == 'Linux'
-        run: flutter test --dart-define=DM_ENVIRONMENT=showcase test/showcase_navigation_test.dart
+        run: flutter test --dart-define-from-file=../../infra/showcase/mobile.example.json test/showcase_configuration_test.dart test/showcase_navigation_test.dart
       - if: runner.os == 'Linux'
         run: flutter build apk --debug
       - if: runner.os == 'Linux'
@@ -115,6 +115,8 @@ jobs:
         run: flutter build apk --debug -t lib/qualification/routine_prototype.dart
       - if: runner.os == 'macOS'
         run: flutter build ios --debug --no-codesign
+      - if: runner.os == 'macOS'
+        run: flutter build ios --profile --no-codesign --dart-define-from-file=../../infra/showcase/mobile.example.json
       - if: runner.os == 'macOS'
         run: flutter build ios --release --no-codesign
       - if: runner.os == 'Linux'

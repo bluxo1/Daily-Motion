@@ -13,6 +13,8 @@ void main() {
       structuralRequested: true,
       measurementsRequested: true,
       supersetsRequested: true,
+      measuredRoutinesRequested: true,
+      routineDeletionRequested: true,
     );
     for (final features in [defaults, showcase, release]) {
       final transport = features.connect(
@@ -25,6 +27,33 @@ void main() {
       expect(transport.structuralWorkoutSyncEnabled, features == showcase);
       expect(transport.measuredWorkoutSyncEnabled, features == showcase);
       expect(transport.supersetSyncEnabled, features == showcase);
+      expect(transport.measuredRoutineSyncEnabled, false);
+      expect(transport.routineDeletionEnabled, false);
+    }
+  });
+
+  test('showcase can select contract 7, 8, or 9 for compatibility checks', () {
+    const versions = [
+      BuildFeatures(release: false, showcase: true),
+      BuildFeatures(
+        release: false,
+        showcase: true,
+        measuredRoutinesRequested: true,
+      ),
+      BuildFeatures(
+        release: false,
+        showcase: true,
+        routineDeletionRequested: true,
+      ),
+    ];
+    for (final (index, features) in versions.indexed) {
+      final transport = features.connect(
+        Uri.https('api.example.test'),
+        () async => null,
+        allowLoopbackHttp: false,
+      );
+      addTearDown(transport.close);
+      expect(transport.planningContract, 7 + index);
     }
   });
 

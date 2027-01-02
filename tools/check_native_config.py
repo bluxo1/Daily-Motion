@@ -1,11 +1,18 @@
 """Static native privacy/build guards; never hardware/restore evidence."""
 
+import json
 import plistlib
 import xml.etree.ElementTree as ET
 from pathlib import Path
 
 root = Path(__file__).resolve().parents[1]
 mobile = root / "apps/mobile"
+
+showcase = json.loads((root / "infra/showcase/mobile.example.json").read_text(encoding="utf-8"))
+assert showcase["DM_ENVIRONMENT"] == "showcase"
+assert showcase["DM_MEASURED_ROUTINE_TARGETS"] is True
+assert showcase["DM_ROUTINE_DELETION"] is True
+
 namespace = "{http://schemas.android.com/apk/res/android}"
 manifest = ET.parse(mobile / "android/app/src/main/AndroidManifest.xml").getroot()
 application = manifest.find("application")
