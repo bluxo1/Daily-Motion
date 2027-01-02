@@ -290,6 +290,7 @@ void main() {
           }
           final persisted = frozenRows(file);
           if (stage == 'after') {
+            expect(persisted.remove('routine_deletions'), isEmpty);
             expect(persisted.remove('routine_resolutions'), isEmpty);
             expect(persisted.remove('workout_note_sync'), isEmpty);
             expect(persisted.remove('workout_notes'), isEmpty);
@@ -389,8 +390,10 @@ void main() {
       repo.dispose();
       await db.close();
     }
+    final after = frozenRows(file);
+    expect(after.remove('routine_deletions'), isEmpty);
     expect(
-      (frozenRows(file)
+      (after
           ..remove('routine_resolutions')
           ..remove('workout_note_sync')
           ..remove('workout_notes')

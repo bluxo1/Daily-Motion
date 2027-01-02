@@ -963,6 +963,84 @@
         "title": "BootstrapManifest8",
         "type": "object"
       },
+      "BootstrapManifest9": {
+        "additionalProperties": false,
+        "properties": {
+          "checksums": {
+            "items": {
+              "pattern": "^[a-f0-9]{64}$",
+              "type": "string"
+            },
+            "title": "Checksums",
+            "type": "array"
+          },
+          "cursor": {
+            "title": "Cursor",
+            "type": "string"
+          },
+          "erasure_epoch": {
+            "minimum": 0.0,
+            "title": "Erasure Epoch",
+            "type": "integer"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "generation": {
+            "format": "uuid",
+            "title": "Generation",
+            "type": "string"
+          },
+          "installation_id": {
+            "format": "uuid",
+            "title": "Installation Id",
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "page_count": {
+            "maximum": 4096.0,
+            "minimum": 1.0,
+            "title": "Page Count",
+            "type": "integer"
+          },
+          "position": {
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": 9,
+            "default": 9,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "token": {
+            "title": "Token",
+            "type": "string"
+          }
+        },
+        "required": [
+          "owner_id",
+          "generation",
+          "erasure_epoch",
+          "installation_id",
+          "token",
+          "page_count",
+          "checksums",
+          "cursor",
+          "position",
+          "expires_at"
+        ],
+        "title": "BootstrapManifest9",
+        "type": "object"
+      },
       "BootstrapRequest": {
         "additionalProperties": false,
         "properties": {
@@ -1248,6 +1326,84 @@
           "exercises"
         ],
         "title": "CreateSession",
+        "type": "object"
+      },
+      "DeleteRoutineOperation": {
+        "additionalProperties": false,
+        "properties": {
+          "aggregate_id": {
+            "format": "uuid",
+            "pattern": "^(?:[0-9a-f]{8}-[0-9a-f]{4}-[0-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}|00000000-0000-0000-0000-000000000000|ffffffff-ffff-ffff-ffff-ffffffffffff)$",
+            "title": "Aggregate Id",
+            "type": "string"
+          },
+          "aggregate_type": {
+            "const": "routine",
+            "title": "Aggregate Type",
+            "type": "string"
+          },
+          "command": {
+            "const": "delete_routine",
+            "title": "Command",
+            "type": "string"
+          },
+          "expected_generation": {
+            "format": "uuid",
+            "title": "Expected Generation",
+            "type": "string"
+          },
+          "expected_revision": {
+            "maximum": 9.223372036854776e+18,
+            "minimum": 0.0,
+            "title": "Expected Revision",
+            "type": "integer"
+          },
+          "installation_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Installation Id",
+            "type": "string"
+          },
+          "mutation_id": {
+            "format": "uuid",
+            "pattern": "^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$",
+            "title": "Mutation Id",
+            "type": "string"
+          },
+          "occurred_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+            "title": "Occurred At",
+            "type": "string"
+          },
+          "payload": {
+            "additionalProperties": true,
+            "title": "Payload",
+            "type": "object",
+            "x-command-schemas": {
+              "delete_routine": "EmptyPayload"
+            }
+          },
+          "recorded_at": {
+            "format": "date-time",
+            "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(\\.\\d{1,6})?Z$",
+            "title": "Recorded At",
+            "type": "string"
+          }
+        },
+        "required": [
+          "mutation_id",
+          "installation_id",
+          "aggregate_type",
+          "aggregate_id",
+          "expected_revision",
+          "command",
+          "occurred_at",
+          "recorded_at",
+          "payload",
+          "expected_generation"
+        ],
+        "title": "DeleteRoutineOperation",
         "type": "object"
       },
       "DistanceValue": {
@@ -2491,6 +2647,81 @@
           "minimum_position"
         ],
         "title": "MeResponse8",
+        "type": "object"
+      },
+      "MeResponse9": {
+        "additionalProperties": false,
+        "properties": {
+          "account_status": {
+            "const": "active",
+            "default": "active",
+            "title": "Account Status",
+            "type": "string"
+          },
+          "batch_limit": {
+            "const": 1048576,
+            "default": 1048576,
+            "title": "Batch Limit",
+            "type": "integer"
+          },
+          "command_limit": {
+            "const": 262144,
+            "default": 262144,
+            "title": "Command Limit",
+            "type": "integer"
+          },
+          "erasure_epoch": {
+            "minimum": 0.0,
+            "title": "Erasure Epoch",
+            "type": "integer"
+          },
+          "generation": {
+            "format": "uuid",
+            "title": "Generation",
+            "type": "string"
+          },
+          "minimum_position": {
+            "minimum": 0.0,
+            "title": "Minimum Position",
+            "type": "integer"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "page_limit": {
+            "const": 524288,
+            "default": 524288,
+            "title": "Page Limit",
+            "type": "integer"
+          },
+          "position": {
+            "minimum": 0.0,
+            "title": "Position",
+            "type": "integer"
+          },
+          "schema_version": {
+            "const": 9,
+            "default": 9,
+            "title": "Schema Version",
+            "type": "integer"
+          },
+          "snapshot_limit": {
+            "const": 67108864,
+            "default": 67108864,
+            "title": "Snapshot Limit",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "owner_id",
+          "generation",
+          "erasure_epoch",
+          "position",
+          "minimum_position"
+        ],
+        "title": "MeResponse9",
         "type": "object"
       },
       "MeasuredExerciseSnapshot": {
@@ -4542,6 +4773,70 @@
         "title": "PullResponse8",
         "type": "object"
       },
+      "PullResponse9": {
+        "additionalProperties": false,
+        "properties": {
+          "changes": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/LiveChange8"
+                },
+                {
+                  "$ref": "#/components/schemas/ErasedChange"
+                }
+              ]
+            },
+            "title": "Changes",
+            "type": "array"
+          },
+          "erasure_epoch": {
+            "minimum": 0.0,
+            "title": "Erasure Epoch",
+            "type": "integer"
+          },
+          "generation": {
+            "format": "uuid",
+            "title": "Generation",
+            "type": "string"
+          },
+          "has_more": {
+            "title": "Has More",
+            "type": "boolean"
+          },
+          "next_cursor": {
+            "title": "Next Cursor",
+            "type": "string"
+          },
+          "next_position": {
+            "minimum": 0.0,
+            "title": "Next Position",
+            "type": "integer"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "schema_version": {
+            "const": 9,
+            "default": 9,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "owner_id",
+          "generation",
+          "erasure_epoch",
+          "changes",
+          "next_cursor",
+          "next_position",
+          "has_more"
+        ],
+        "title": "PullResponse9",
+        "type": "object"
+      },
       "PushRequest": {
         "additionalProperties": false,
         "properties": {
@@ -4771,6 +5066,59 @@
           "operations"
         ],
         "title": "PushRequest8",
+        "type": "object"
+      },
+      "PushRequest9": {
+        "additionalProperties": false,
+        "properties": {
+          "operations": {
+            "items": {
+              "anyOf": [
+                {
+                  "$ref": "#/components/schemas/Operation"
+                },
+                {
+                  "$ref": "#/components/schemas/RoutineOperation"
+                },
+                {
+                  "$ref": "#/components/schemas/EditWorkoutOperation"
+                },
+                {
+                  "$ref": "#/components/schemas/MeasuredWorkoutOperation"
+                },
+                {
+                  "$ref": "#/components/schemas/RoutineOperation7"
+                },
+                {
+                  "$ref": "#/components/schemas/SupersetWorkoutOperation"
+                },
+                {
+                  "$ref": "#/components/schemas/RoutineOperation8"
+                },
+                {
+                  "$ref": "#/components/schemas/CreateMeasuredSessionOperation"
+                },
+                {
+                  "$ref": "#/components/schemas/DeleteRoutineOperation"
+                }
+              ]
+            },
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Operations",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 9,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "schema_version",
+          "operations"
+        ],
+        "title": "PushRequest9",
         "type": "object"
       },
       "PushRequestV2": {
@@ -5156,6 +5504,66 @@
           "results"
         ],
         "title": "PushResponse8",
+        "type": "object"
+      },
+      "PushResponse9": {
+        "additionalProperties": false,
+        "properties": {
+          "erasure_epoch": {
+            "minimum": 0.0,
+            "title": "Erasure Epoch",
+            "type": "integer"
+          },
+          "generation": {
+            "format": "uuid",
+            "title": "Generation",
+            "type": "string"
+          },
+          "owner_id": {
+            "format": "uuid",
+            "title": "Owner Id",
+            "type": "string"
+          },
+          "results": {
+            "items": {
+              "discriminator": {
+                "mapping": {
+                  "accepted": "#/components/schemas/AcceptedResult",
+                  "conflict": "#/components/schemas/ConflictResult",
+                  "duplicate": "#/components/schemas/AcceptedResult",
+                  "rejected": "#/components/schemas/RejectedResult"
+                },
+                "propertyName": "status"
+              },
+              "oneOf": [
+                {
+                  "$ref": "#/components/schemas/AcceptedResult"
+                },
+                {
+                  "$ref": "#/components/schemas/ConflictResult"
+                },
+                {
+                  "$ref": "#/components/schemas/RejectedResult"
+                }
+              ]
+            },
+            "title": "Results",
+            "type": "array"
+          },
+          "schema_version": {
+            "const": 9,
+            "default": 9,
+            "title": "Schema Version",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "owner_id",
+          "generation",
+          "erasure_epoch",
+          "results"
+        ],
+        "title": "PushResponse9",
         "type": "object"
       },
       "RecordMeasurement": {
@@ -7420,6 +7828,49 @@
           "retired_ids"
         ],
         "title": "SnapshotPage8",
+        "type": "object"
+      },
+      "SnapshotPage9": {
+        "additionalProperties": false,
+        "properties": {
+          "retired_ids": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Retired Ids",
+            "type": "array"
+          },
+          "retired_routine_roots": {
+            "items": {
+              "format": "uuid",
+              "type": "string"
+            },
+            "title": "Retired Routine Roots",
+            "type": "array"
+          },
+          "roots": {
+            "items": {
+              "$ref": "#/components/schemas/RootProjection8"
+            },
+            "title": "Roots",
+            "type": "array"
+          },
+          "routines": {
+            "items": {
+              "$ref": "#/components/schemas/RoutineProjection8"
+            },
+            "title": "Routines",
+            "type": "array"
+          }
+        },
+        "required": [
+          "roots",
+          "routines",
+          "retired_ids",
+          "retired_routine_roots"
+        ],
+        "title": "SnapshotPage9",
         "type": "object"
       },
       "SubstituteExercise": {
@@ -10372,6 +10823,405 @@
           }
         ],
         "summary": "Resolve Workout8"
+      }
+    },
+    "/v9/me": {
+      "get": {
+        "operationId": "get_me9_v9_me_get",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse9"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Me9"
+      }
+    },
+    "/v9/sync/bootstrap": {
+      "post": {
+        "operationId": "post_bootstrap9_v9_sync_bootstrap_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/BootstrapRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/BootstrapManifest9"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Post Bootstrap9"
+      }
+    },
+    "/v9/sync/bootstrap/pages/{page}": {
+      "get": {
+        "operationId": "get_page9_v9_sync_bootstrap_pages__page__get",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "page",
+            "required": true,
+            "schema": {
+              "minimum": 0,
+              "title": "Page",
+              "type": "integer"
+            }
+          },
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SnapshotPage9"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Page9"
+      }
+    },
+    "/v9/sync/bootstrap/validate": {
+      "get": {
+        "operationId": "validate9_v9_sync_bootstrap_validate_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "token",
+            "required": true,
+            "schema": {
+              "title": "Token",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MeResponse9"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Validate9"
+      }
+    },
+    "/v9/sync/pull": {
+      "get": {
+        "operationId": "get_pull9_v9_sync_pull_get",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "cursor",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Cursor"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 100,
+              "maximum": 100,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PullResponse9"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Get Pull9"
+      }
+    },
+    "/v9/sync/push": {
+      "post": {
+        "operationId": "push9_v9_sync_push_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PushRequest9"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PushResponse9"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Push9"
+      }
+    },
+    "/v9/sync/workout-resolution": {
+      "post": {
+        "operationId": "resolve_workout9_v9_sync_workout_resolution_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "discriminator": {
+                      "mapping": {
+                        "keep_local": "#/components/schemas/KeepLocalResolution",
+                        "keep_remote": "#/components/schemas/KeepRemoteResolution",
+                        "save_both": "#/components/schemas/SaveBothResolution"
+                      },
+                      "propertyName": "command"
+                    },
+                    "oneOf": [
+                      {
+                        "$ref": "#/components/schemas/KeepLocalResolution"
+                      },
+                      {
+                        "$ref": "#/components/schemas/KeepRemoteResolution"
+                      },
+                      {
+                        "$ref": "#/components/schemas/SaveBothResolution"
+                      }
+                    ]
+                  },
+                  {
+                    "$ref": "#/components/schemas/KeepLocalResolution5"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveBothResolution5"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplaceWorkoutStructure"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KeepLocalResolution6"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveBothResolution6"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplaceWorkoutStructure6"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KeepLocalResolution7"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveBothResolution7"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplaceWorkoutStructure7"
+                  },
+                  {
+                    "$ref": "#/components/schemas/KeepLocalResolution8"
+                  },
+                  {
+                    "$ref": "#/components/schemas/SaveBothResolution8"
+                  },
+                  {
+                    "$ref": "#/components/schemas/ReplaceWorkoutStructure8"
+                  }
+                ],
+                "title": "Request"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/components/schemas/SaveBothAcceptedResult"
+                    },
+                    {
+                      "discriminator": {
+                        "mapping": {
+                          "accepted": "#/components/schemas/AcceptedResult",
+                          "conflict": "#/components/schemas/ConflictResult",
+                          "duplicate": "#/components/schemas/AcceptedResult",
+                          "rejected": "#/components/schemas/RejectedResult"
+                        },
+                        "propertyName": "status"
+                      },
+                      "oneOf": [
+                        {
+                          "$ref": "#/components/schemas/AcceptedResult"
+                        },
+                        {
+                          "$ref": "#/components/schemas/ConflictResult"
+                        },
+                        {
+                          "$ref": "#/components/schemas/RejectedResult"
+                        }
+                      ]
+                    }
+                  ],
+                  "title": "Response Resolve Workout9 V9 Sync Workout Resolution Post"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "security": [
+          {
+            "HTTPBearer": []
+          }
+        ],
+        "summary": "Resolve Workout9"
       }
     }
   }

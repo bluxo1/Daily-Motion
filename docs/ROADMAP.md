@@ -28,7 +28,7 @@ It corrects checklist lag without changing the scope or physical exit gate.
 
 **Objective:** deliver Create routine → Start workout → Record sets → Finish → History/progress with high reliability.
 
-**Features:** required online email OTP onboarding, units/focus, curated/custom variants, routines with targets/rest and simple supersets, empty workouts, warm-up/working classes, top/back-off purpose, optional RIR or RPE, basic holds/carries, notes, substitutions, timer/reminders, resume/abandon/finish, retained corrections, measured records and comparable load/reps charts. Include account export/deletion and workout permanent deletion.
+**Features:** required online email OTP onboarding, units/focus, curated/custom variants, routines with targets/rest and simple supersets, empty workouts, warm-up/working classes, top/back-off purpose, optional RIR or RPE, basic holds/carries, notes, substitutions, timer/reminders, resume/abandon/finish, retained corrections, measured records and comparable load/reps charts. Include account export/deletion, workout permanent deletion and standalone saved-routine deletion with offline confirmation and immutable workout history.
 
 **Technical work:** complete local-first use cases, immutable workout-template publication and self-contained session snapshots, child-edit/session-root revisions, idempotent sync, conflict UI, caching, derived-record invalidation and privacy-safe observability. Sign-out locks and retains pending owner data. Set support defaults to iOS 16+/Android 10+, phones; verify pinned toolchain compatibility at release.
 

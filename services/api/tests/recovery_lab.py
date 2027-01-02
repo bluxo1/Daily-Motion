@@ -249,7 +249,7 @@ class NativeRecoveryLab(RecoveryLab):
     def run_native(
         self, program: str, *args: str, data: bytes | None = None
     ) -> subprocess.CompletedProcess[bytes]:
-        executable = self.binary_directory / f"{program}.exe"
+        executable = self.binary_directory / (f"{program}.exe" if os.name == "nt" else program)
         # Windows server descendants can retain captured pipe handles after the
         # launcher exits. Do not wait for EOF from a background server's handles.
         background = program in {"pg_ctl", "initdb"}
@@ -303,7 +303,8 @@ class NativeRecoveryLab(RecoveryLab):
             "--wait",
             "--timeout=30",
             "--options",
-            f"-p {self.port} -h 127.0.0.1",
+            f"-p {self.port} -h 127.0.0.1"
+            + ("" if os.name == "nt" else " -c unix_socket_directories="),
         )
         self.started = True
 
@@ -327,7 +328,9 @@ class NativeRecoveryLab(RecoveryLab):
         environment = dict(os.environ, PGAPPNAME="dm_recovery_restore")
         return subprocess.run(
             [
-                str(self.binary_directory / "pg_restore.exe"),
+                str(
+                    self.binary_directory / ("pg_restore.exe" if os.name == "nt" else "pg_restore")
+                ),
                 "--host=127.0.0.1",
                 f"--port={self.port}",
                 "--username=dm_recovery_admin",
@@ -341,7 +344,7 @@ class NativeRecoveryLab(RecoveryLab):
             capture_output=True,
             timeout=60,
             env=environment,
-            creationflags=subprocess.CREATE_NO_WINDOW,
+            creationflags=subprocess.CREATE_NO_WINDOW if os.name == "nt" else 0,
         )
 
     def crash_restart(self) -> None:

@@ -10,7 +10,7 @@ from daily_motion.config import settings
 from daily_motion.models import Base
 from daily_motion.recovery_db import deny_unverified_recovery, shared_fence
 
-CURRENT_SYNC_CONTRACT = 8
+CURRENT_SYNC_CONTRACT = 9
 
 
 @lru_cache
@@ -67,7 +67,7 @@ def database_readiness() -> None:
         session.execute(text("SELECT set_config('app.owner_id', '', true)"))
         assert_runtime_role(session)
         if session.scalars(text("SELECT version_num FROM public.alembic_version")).all() != [
-            "0011"
+            "0012"
         ]:
             raise HTTPException(503, detail={"code": "service_not_configured"})
         expected = {table.name for table in Base.metadata.tables.values()} | {

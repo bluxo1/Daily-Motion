@@ -16,7 +16,7 @@ recovery. No dedicated showcase resources have been provisioned.
    service for the showcase. Follow the [staging runbook](../infra/staging/README.md)
    for asymmetric JWTs, email OTP, SMTP, the restricted runtime role, certificate
    verification and separate migration credentials. Run migrations through
-   Alembic head (0011). The existing provisioning script uses
+   Alembic head (0012). The existing provisioning script uses
    `DM_ENVIRONMENT=staging` in the operator process. Confirm the dedicated
    showcase project ref before running it and keep the showcase allowlist out
    of that operator process.
@@ -102,6 +102,12 @@ flag set to `false` and a separate test installation.
    offline. Sync A and then B. On B, review both versions and choose **Save both**.
    Sync again and check both plans are visible on A alongside the original
    completed workout.
+
+For standalone deletion, set `"DM_ROUTINE_DELETION": true` in the ignored
+showcase configuration and install matching profile builds on both phones.
+Keep the checked example and a separate control build on contract 8. Visit
+[the routine deletion qualification steps](SHOWCASE_DEVICE_CHECKLIST.md#qualify-standalone-routine-deletion)
+before demonstrating deletion on an invited account.
 
 With the measured targets build, add a plank and carry to a saved routine with
 targets of `0.750 min` and `0.040 km`. Start it offline, record a hold in seconds

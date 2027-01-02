@@ -108,6 +108,33 @@ def routine_projections(db: Session, owner: UUID, routine: Routine) -> Iterator[
         }
 
 
+def retire_routine(db: Session, owner: UUID, routine: Routine, state: OwnerState) -> list[UUID]:
+    retired = [
+        routine.id,
+        *db.scalars(
+            select(RoutineTemplate.id).where(
+                RoutineTemplate.owner_id == owner, RoutineTemplate.routine_id == routine.id
+            )
+        ),
+    ]
+    db.add_all(
+        RetiredId(owner_id=owner, id=identifier, routine_root=identifier == routine.id)
+        for identifier in retired
+    )
+    for change in db.scalars(
+        select(Change).where(Change.owner_id == owner, Change.session_id == routine.id)
+    ):
+        change.body = {
+            "aggregate_id": str(routine.id),
+            "redacted": True,
+            "retired_ids": [str(routine.id)],
+        }
+    db.execute(delete(Snapshot).where(Snapshot.owner_id == owner))
+    state.erasure_epoch += 1
+    db.delete(routine)
+    return retired
+
+
 def erase_routine_planning(db: Session, owner: UUID) -> None:
     """Retirement cleanup; caller holds the disabled owner's row lock."""
     for change in db.scalars(

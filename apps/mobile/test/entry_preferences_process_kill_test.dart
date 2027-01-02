@@ -121,6 +121,10 @@ void main() {
             }
             final after = frozenRows(file);
             if (action == 'save' || stage == 'after') {
+              expect(after['routine_deletions'], isEmpty);
+              if (!before.containsKey('routine_deletions')) {
+                after.remove('routine_deletions');
+              }
               expect(after['routine_resolutions'], isEmpty);
               if (!before.containsKey('routine_resolutions')) {
                 after.remove('routine_resolutions');

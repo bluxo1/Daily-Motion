@@ -11,7 +11,7 @@ from sqlalchemy import BigInteger, String, select
 from sqlalchemy.orm import DeclarativeBase, Mapped, Session, mapped_column
 
 from daily_motion.contracts import CreateSession, Operation
-from daily_motion.models import Exercise, RetiredId, WorkoutSet
+from daily_motion.models import Exercise, WorkoutSet
 from daily_motion.sync import DomainError
 
 
@@ -33,6 +33,15 @@ class Workout(BaselineBase):
     status: Mapped[str] = mapped_column(String(16))
     started_at: Mapped[str]
     ended_at: Mapped[str | None]
+
+
+class RetiredId(BaselineBase):
+    """Retired identities as stored in schema 0003."""
+
+    __tablename__ = "retired_ids"
+    __table_args__ = {"schema": "training"}
+    owner_id: Mapped[UUID] = mapped_column(primary_key=True)
+    id: Mapped[UUID] = mapped_column(primary_key=True)
 
 
 def _create(db: Session, owner: UUID, op: Operation) -> Workout:

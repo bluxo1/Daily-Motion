@@ -64,8 +64,17 @@ observation. The [contract 8 connected journey](../services/api/tests/test_routi
 repeats the flow under invite-only showcase admission, checks second-owner
 isolation and verifies the old reader fails safely. The
 [PostgreSQL regression](../services/api/tests/test_routine_measurements.py)
-checks the workout projection when the source routine is absent. Routine
-authoring currently has no standalone delete command.
+checks the workout projection when the source routine is absent.
+
+Standalone routine deletion covers PRD-05 and PRD-16 in the opt-in showcase
+build. It supports confirmation offline, restart, cross-device retirement
+and explicit review of concurrent edits. The deleted plan's active and
+completed workout snapshots remain available. Contract 8 owners keep their
+current reader floor until an accepted deletion requires contract 9.
+[Sync behavior](SYNC_PROTOCOL.md#standalone-routine-deletion) ?
+[PostgreSQL regression](../services/api/tests/test_routine_deletion.py) ?
+[Connected regression](../services/api/tests/test_routine_deletion_connected.py).
+Live two-device and independent-ledger restore qualification remain open.
 
 - PRD-01 through PRD-04 still need live OTP, native account/storage isolation
   and offline 3D playback evidence for a qualified showcase.

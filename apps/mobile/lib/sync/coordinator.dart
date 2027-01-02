@@ -305,6 +305,7 @@ class SyncCoordinator {
       if (!_canTransfer) return;
       if ([
             'bootstrap_required',
+            'generation_conflict',
             'snapshot_expired',
             'snapshot_invalidated',
             'stale_page',
@@ -435,7 +436,7 @@ class SyncCoordinator {
                 measuredChannel != null,
             measurement: supersetChannel != null || measuredChannel != null,
             supersets: supersetChannel != null,
-            measuredTargets: _planningContract(supersetChannel) == 8,
+            measuredTargets: _planningContract(supersetChannel) >= 8,
           );
           if (body != null) heads.add(body);
         }
@@ -444,7 +445,8 @@ class SyncCoordinator {
             final body = await repository.prepareRoutineHead(
               root,
               supersets: supersetChannel != null,
-              measuredTargets: _planningContract(supersetChannel) == 8,
+              measuredTargets: _planningContract(supersetChannel) >= 8,
+              routineDeletion: _planningContract(supersetChannel) == 9,
             );
             if (body != null) heads.add(body);
           }
@@ -563,6 +565,7 @@ class SyncCoordinator {
       }
       if ([
         'bootstrap_required',
+        'generation_conflict',
         'snapshot_expired',
         'snapshot_invalidated',
         'stale_page',
@@ -808,6 +811,8 @@ class SyncCoordinator {
     final staged = await repository.stagedSupersetBootstrap(contract: contract);
     var manifest = staged == null
         ? null
+        : contract == 9
+        ? BootstrapManifest7Dto.fromContract9(staged)
         : contract == 8
         ? BootstrapManifest7Dto.fromContract8(staged)
         : BootstrapManifest7Dto.fromJson(staged);

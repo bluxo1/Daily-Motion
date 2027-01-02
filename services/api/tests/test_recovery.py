@@ -31,6 +31,7 @@ from daily_motion.config import settings
 from daily_motion.contracts import Operation, canonical_json
 from daily_motion.main import app
 from daily_motion.models import Base, Change, Receipt, Workout
+from daily_motion.routine_deletion_contracts import DeleteRoutineOperation
 from daily_motion.sync import accept, bootstrap, next_transaction, pull, snapshot_page
 from daily_motion.workout_notes import PrivateNoteCommand, PrivateNoteState, read_note, write_note
 from tests.recovery_lab import NativeRecoveryLab, RecoveryLab, fingerprint, migrate
@@ -141,19 +142,33 @@ def backup(lab: RecoveryLab) -> dict[str, Any]:
                 routine = publication(routine, revision)
                 assert accept(routine_owner, routine, 3)["accepted_revision"] == revision + 1
             bootstrap(routine_owner, contract=3)
+            deletion_owner = uuid4()
+            initialize_account(deletion_owner)
+            deleted_routine = routine_command(new_body())
+            assert accept(deletion_owner, deleted_routine, 3)["accepted_revision"] == 1
+            deletion = DeleteRoutineOperation.model_validate(
+                deleted_routine.model_dump(mode="json")
+                | {
+                    "mutation_id": str(uuid4()),
+                    "command": "delete_routine",
+                    "expected_generation": bootstrap(deletion_owner, contract=3)["generation"],
+                    "expected_revision": 1,
+                    "payload": {},
+                }
+            )
+            assert accept(deletion_owner, deletion, 9)["accepted_revision"] == 2
             snapshot = bootstrap(owner_a)
             bootstrap(owner_b)
             baseline = fingerprint(admin)
-            assert baseline["revision"] == "0011"
+            assert baseline["revision"] == "0012"
             assert len(baseline["rows"]) == 18
-            assert baseline["rows"]["workout_editing_owners"]["count"] == 0
+            assert baseline["rows"]["workout_editing_owners"]["count"] == 1
             assert baseline["rows"]["workout_notes"]["count"] == 2
-            # V2 attempts and contract-5 admission have separate coverage.
+            # V2 attempts have separate coverage.
             empty_tables = {name for name, table in baseline["rows"].items() if table["count"] == 0}
             assert empty_tables == {
                 "recovery_owners",
                 "recovery_attempts",
-                "workout_editing_owners",
             }
             archive = lab.dump()
             assert fingerprint(admin) == baseline
@@ -180,6 +195,9 @@ def backup(lab: RecoveryLab) -> dict[str, Any]:
                 "deleted": deleted,
                 "snapshot": snapshot,
                 "notes": notes,
+                "deletion_owner": deletion_owner,
+                "deletion": deletion,
+                "deleted_routine": deleted_routine,
             }
     finally:
         runtime.dispose()
@@ -202,6 +220,29 @@ def restored(lab: RecoveryLab, backup: dict[str, Any]) -> Iterator[tuple[Engine,
         finally:
             runtime.dispose()
             admin.dispose()
+
+
+def test_routine_retirement_and_reader_floor_survive_dump_restore(
+    restored: tuple[Engine, Engine], backup: dict[str, Any], monkeypatch: pytest.MonkeyPatch
+) -> None:
+    _, runtime = restored
+    bind(runtime, monkeypatch)
+    owner = backup["deletion_owner"]
+    deleted = backup["deleted_routine"]
+    replay = backup["deletion"]
+    assert accept(owner, replay, 9)["status"] == "duplicate"
+    assert accept(owner, deleted.model_copy(update={"mutation_id": uuid4()}), 9)["error"] == {
+        "code": "retired_id",
+        "retryable": False,
+    }
+    with pytest.raises(HTTPException) as legacy:
+        bootstrap(owner, contract=8)
+    assert legacy.value.status_code == 426
+    manifest = bootstrap(owner, contract=9)
+    page = snapshot_page(owner, manifest["token"], 0, contract=9)
+    assert page["retired_routine_roots"] == [str(deleted.aggregate_id)]
+    assert page["routines"] == []
+    assert bootstrap(backup["b"])["owner_id"] == str(backup["b"])
 
 
 def empty_restore_target(admin: Engine) -> None:
@@ -247,7 +288,7 @@ def test_recovery_and_retirement_downgrade_is_refused_without_data_loss(
     config.set_main_option("script_location", str(root / "migrations"))
     with pytest.raises(
         RuntimeError,
-        match="^Synchronized measured targets require a forward fix; downgrade denied$",
+        match="^Synchronized routine retirements require a forward fix; downgrade denied$",
     ):
         with admin.begin() as connection:
             config.attributes["connection"] = connection

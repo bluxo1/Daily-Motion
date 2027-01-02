@@ -21,6 +21,21 @@ final measuredRoutineEditingProvider = Provider<bool>(
   (ref) => buildFeatures.measuredRoutines,
 );
 
+final routineDeletionEditingProvider = Provider<bool>(
+  (ref) => buildFeatures.routineDeletion,
+);
+
+final _pendingRoutineDeletes = FutureProvider.autoDispose<int>((ref) {
+  ref.watch(routineChangesProvider);
+  return ref.watch(repositoryProvider).routineDeletionPendingCount();
+});
+
+final _routineDeletionDetails = FutureProvider.autoDispose
+    .family<Json?, String>((ref, id) {
+      ref.watch(routineChangesProvider);
+      return ref.watch(repositoryProvider).routineDeletionDetails(id);
+    });
+
 String _routineError(Object error, String fallback) =>
     error is WorkoutValidation ? error.message : fallback;
 
@@ -152,6 +167,82 @@ class _RoutineLibraryState extends ConsumerState<RoutineLibrary> {
     }
   }
 
+  Future<void> delete(SavedRoutine routine, Json? review) async {
+    if (starting || editing || !widget.enabled) return;
+    final repo = ref.read(repositoryProvider);
+    setState(() => editing = true);
+    try {
+      final choice = await showDialog<String>(
+        context: context,
+        builder: (context) => AlertDialog(
+          title: Text(
+            review == null ? 'Delete routine?' : 'Review routine deletion',
+          ),
+          content: Text(
+            review == null
+                ? 'Permanently delete "${routine.plan.name}"? Your active and past workouts are kept.'
+                : 'Deletion could not be applied to the version you reviewed. '
+                      'The latest synced routine is "${review['name'] ?? routine.plan.name}". '
+                      'Keep it or confirm deletion of the latest version.',
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(),
+              child: const Text('Cancel'),
+            ),
+            if (review != null)
+              TextButton(
+                onPressed: () => Navigator.of(context).pop('keep'),
+                child: const Text('Keep routine'),
+              ),
+            FilledButton(
+              onPressed: review != null && review['can_delete_latest'] != true
+                  ? null
+                  : () => Navigator.of(context).pop('delete'),
+              child: Text(
+                review == null ? 'Delete routine' : 'Delete latest version',
+              ),
+            ),
+          ],
+        ),
+      );
+      if (choice == null ||
+          !mounted ||
+          !identical(ref.read(repositoryProvider), repo)) {
+        return;
+      }
+      if (review == null) {
+        await repo.deleteRoutine(routine);
+      } else {
+        await repo.reviewRoutineDeletion(
+          routine.id,
+          review,
+          deleteLatest: choice == 'delete',
+        );
+      }
+    } catch (error) {
+      if (mounted && identical(ref.read(repositoryProvider), repo)) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(
+              _routineError(
+                error,
+                'The routine deletion could not be saved. Try again.',
+              ),
+            ),
+          ),
+        );
+      }
+    } finally {
+      if (mounted) {
+        ref.invalidate(routinesProvider);
+        ref.invalidate(_pendingRoutineDeletes);
+        ref.invalidate(_routineDeletionDetails(routine.id));
+        setState(() => editing = false);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final repository = ref.watch(repositoryProvider);
@@ -161,6 +252,10 @@ class _RoutineLibraryState extends ConsumerState<RoutineLibrary> {
     final routines = ref.watch(routinesProvider);
     final cloud = ref.watch(syncCoordinatorProvider);
     final measuredTargets = ref.watch(measuredRoutineEditingProvider);
+    final canDelete = ref.watch(routineDeletionEditingProvider);
+    final pendingDeletes = canDelete
+        ? ref.watch(_pendingRoutineDeletes).value ?? 0
+        : 0;
     final phase = ref.watch(syncStatusProvider).value?.phase;
     if (phase == SyncPhase.accountDisabled) {
       return const Text('This account is unavailable. Return to sign in.');
@@ -224,6 +319,15 @@ class _RoutineLibraryState extends ConsumerState<RoutineLibrary> {
                 ? 'Saved on this device. Routine cloud sync is unavailable in this build.'
                 : 'Routines save on this device first. Check the cloud status below.',
           ),
+          if (pendingDeletes > 0)
+            Semantics(
+              liveRegion: true,
+              child: Text(
+                pendingDeletes == 1
+                    ? 'One routine deletion awaiting sync.'
+                    : '$pendingDeletes routine deletions awaiting sync.',
+              ),
+            ),
           const SizedBox(height: 16),
           if (items.isNotEmpty || !widget.inline) ...[
             DropdownButtonFormField<String>(
@@ -278,66 +382,107 @@ class _RoutineLibraryState extends ConsumerState<RoutineLibrary> {
                 key: ValueKey('routine-${routine.id}'),
                 child: Padding(
                   padding: const EdgeInsets.all(16),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Semantics(
-                        header: true,
-                        child: Text(
-                          routine.plan.name,
-                          style: Theme.of(context).textTheme.titleLarge,
-                        ),
-                      ),
-                      Text(
-                        '${routine.plan.exercises.length} exercises · ${routine.plan.exercises.fold<int>(0, (n, e) => n + (e['sets'] as List).length)} planned sets',
-                      ),
-                      for (final group in routine.plan.supersets)
-                        Text(supersetMembers(group, routine.plan.exercises)),
-                      if (!measuredTargets &&
-                          workoutHasMeasurements(routine.plan.json))
-                        const Text(
-                          'Use a build with measured routine targets to edit or start this routine.',
-                        ),
-                      RoutineSyncStatus(
-                        key: ValueKey(
-                          'routine-status-${routine.ownerId}-${routine.id}',
-                        ),
-                        routine: routine,
-                      ),
-                      const SizedBox(height: 12),
-                      Wrap(
-                        spacing: 12,
-                        runSpacing: 8,
+                  child: Consumer(
+                    builder: (context, ref, _) {
+                      final deletion = canDelete
+                          ? ref.watch(_routineDeletionDetails(routine.id))
+                          : null;
+                      final review = deletion?.value;
+                      final canUse =
+                          review == null &&
+                          !(deletion?.isLoading ?? false) &&
+                          !(deletion?.hasError ?? false);
+                      return Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          OutlinedButton(
-                            onPressed:
-                                starting ||
-                                    editing ||
-                                    !widget.enabled ||
-                                    (!measuredTargets &&
-                                        workoutHasMeasurements(
-                                          routine.plan.json,
-                                        ))
-                                ? null
-                                : () => edit(routine),
-                            child: const Text('Edit routine'),
-                          ),
-                          FilledButton(
-                            onPressed:
-                                canStart &&
-                                    (measuredTargets ||
-                                        !workoutHasMeasurements(
-                                          routine.plan.json,
-                                        ))
-                                ? () => start(routine)
-                                : null,
+                          Semantics(
+                            header: true,
                             child: Text(
-                              starting ? 'Opening…' : 'Start workout',
+                              routine.plan.name,
+                              style: Theme.of(context).textTheme.titleLarge,
                             ),
                           ),
+                          Text(
+                            '${routine.plan.exercises.length} exercises · ${routine.plan.exercises.fold<int>(0, (n, e) => n + (e['sets'] as List).length)} planned sets',
+                          ),
+                          for (final group in routine.plan.supersets)
+                            Text(
+                              supersetMembers(group, routine.plan.exercises),
+                            ),
+                          if (!measuredTargets &&
+                              workoutHasMeasurements(routine.plan.json))
+                            const Text(
+                              'Use a build with measured routine targets to edit or start this routine.',
+                            ),
+                          RoutineSyncStatus(
+                            key: ValueKey(
+                              'routine-status-${routine.ownerId}-${routine.id}',
+                            ),
+                            routine: routine,
+                          ),
+                          if (deletion?.hasError ?? false)
+                            TextButton(
+                              onPressed: () => ref.invalidate(
+                                _routineDeletionDetails(routine.id),
+                              ),
+                              child: const Text(
+                                'Retry loading routine actions',
+                              ),
+                            ),
+                          const SizedBox(height: 12),
+                          Wrap(
+                            spacing: 12,
+                            runSpacing: 8,
+                            children: [
+                              OutlinedButton(
+                                onPressed:
+                                    starting ||
+                                        editing ||
+                                        !canUse ||
+                                        !widget.enabled ||
+                                        (!measuredTargets &&
+                                            workoutHasMeasurements(
+                                              routine.plan.json,
+                                            ))
+                                    ? null
+                                    : () => edit(routine),
+                                child: const Text('Edit routine'),
+                              ),
+                              FilledButton(
+                                onPressed:
+                                    canStart &&
+                                        canUse &&
+                                        (measuredTargets ||
+                                            !workoutHasMeasurements(
+                                              routine.plan.json,
+                                            ))
+                                    ? () => start(routine)
+                                    : null,
+                                child: Text(
+                                  starting ? 'Opening…' : 'Start workout',
+                                ),
+                              ),
+                              if (canDelete && !(deletion?.isLoading ?? false))
+                                OutlinedButton(
+                                  key: ValueKey('routine-delete-${routine.id}'),
+                                  onPressed:
+                                      starting ||
+                                          editing ||
+                                          !widget.enabled ||
+                                          (deletion?.hasError ?? false)
+                                      ? null
+                                      : () => delete(routine, review),
+                                  child: Text(
+                                    review == null
+                                        ? 'Delete routine'
+                                        : 'Review deletion',
+                                  ),
+                                ),
+                            ],
+                          ),
                         ],
-                      ),
-                    ],
+                      );
+                    },
                   ),
                 ),
               ),

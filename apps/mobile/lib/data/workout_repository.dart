@@ -21,6 +21,7 @@ part 'sync_repository.dart';
 part 'workout_resolution_repository.dart';
 part 'recovery_repository.dart';
 part 'routine_repository.dart';
+part 'routine_deletion_repository.dart';
 part 'routine_resolution_repository.dart';
 part 'routine_sync_repository.dart';
 part 'catalog_repository.dart';

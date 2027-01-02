@@ -77,7 +77,7 @@ def _validate_branch(
     if contract >= 5:
         schema = (
             RootProjection8
-            if contract == 8
+            if contract >= 8
             else RootProjection7
             if contract == 7
             else RootProjection6

@@ -69,7 +69,7 @@ For either host, perform the following steps after the provider setup below:
    showcase environment. Use the [staging operator procedure](../staging/README.md#provisioning-order)
    for custom SMTP, six-digit OTP templates, TLS and runtime role provisioning.
    Use the dedicated project reference in the operator command and verify the
-   running code's Alembic target is `0011`. `DM_ENVIRONMENT=staging` is used only
+   running code's Alembic target is `0012`. `DM_ENVIRONMENT=staging` is used only
    by the operator process. The [checked-in Render blueprint](../../render.yaml)
    provisions the staging service.
 2. Disable provider self-registration and pre-create the invited subjects. Set
@@ -104,6 +104,7 @@ For either host, perform the following steps after the provider setup below:
 | Live candidate | Deployed revision matches the candidate, HTTPS certificate validates, `/healthz` and `/readyz` return 200, and unauthenticated `/v7/me` and `/v8/me` return 401. Record HTTP status and documented error code only. |
 | Invited admission | An invited account receives and verifies an OTP, initializes and reads `/v8/me`. A verified subject outside the allowlist receives 403 `showcase_access_denied`. Check that an unregistered controlled address does not create a provider user. Supabase signup stays disabled and the app requests existing-user OTP. [Supabase email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless) |
 | Older reader | Before accepting a qualifying mutation, open a disposable owner with the contract 7 control build. Accept a measured routine on the contract 8 build and verify the older reader now sees `upgrade_required`, with local pending work retained. Verify the current build still pulls and restores this owner's completed workout. |
+| Routine deletion | With migration `0012` applied, use `DM_ROUTINE_DELETION=true` in an ignored contract 9 profile configuration. Verify unauthenticated `/v9/me` returns 401. Complete the [two-device deletion rehearsal](../../docs/SHOWCASE_DEVICE_CHECKLIST.md#qualify-standalone-routine-deletion) and keep an unaffected contract 8 control. |
 | Backup and recovery | Record the actual backup schedule/retention, tested restore target, custody and measured recovery time. Restore a pre-erasure backup into a fenced disposable target. Preserve the independent ledger and verify the restored owner stays fenced and the erased workout is unavailable. Run the isolated restore procedure and record the unaffected owner/control case as well. Keep the restored target isolated until approved reconciliation. [Recovery runbook](../RECOVERY.md) · [Supabase backups](https://supabase.com/docs/guides/platform/backups) |
 | Device and privacy readiness | Complete the [physical-device checklist](../../docs/SHOWCASE_DEVICE_CHECKLIST.md) with the signed candidate binaries, then record a go/no-go decision and unresolved cases. |
 
@@ -122,5 +123,5 @@ confirm provider self-registration remains disabled. Request issuance alone is
 insufficient evidence of delivery.
 
 If deployment needs to pause, close access at the dedicated service. Keep the
-contract 8 service image and client binaries available for advanced owners, and
+service image and client binaries for the highest reader floor in use, and
 preserve the database, ledger and recovery fence for investigation.

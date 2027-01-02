@@ -182,15 +182,22 @@ extension RoutineSynchronization on WorkoutRepository {
 
   Future<int> routinePendingCount() => db.transaction(() async {
     await _guard();
-    return _routineUndelivered(null);
+    final deletions = await db
+        .customSelect(
+          "SELECT count(*) AS n FROM routine_deletions WHERE owner_id=? AND status='pending'",
+          variables: [Variable(ownerId)],
+        )
+        .getSingle();
+    return await _routineUndelivered(null) + deletions.read<int>('n');
   });
 
   Future<int> routineAttentionCount() => db.transaction(() async {
     await _guard();
     return (await db
             .customSelect(
-              'SELECT count(*) AS n FROM routine_sync_state WHERE owner_id=? AND has_conflict=1',
-              variables: [Variable(ownerId)],
+              'SELECT (SELECT count(*) FROM routine_sync_state WHERE owner_id=? AND has_conflict=1) + '
+              "(SELECT count(*) FROM routine_deletions WHERE owner_id=? AND status!='pending') AS n",
+              variables: [Variable(ownerId), Variable(ownerId)],
             )
             .getSingle())
         .read<int>('n');
@@ -239,9 +246,12 @@ extension RoutineSynchronization on WorkoutRepository {
       for (final row
           in await db
               .customSelect(
-                "SELECT routine_id FROM routine_mutations WHERE owner_id=? AND state='pending' "
-                'GROUP BY routine_id ORDER BY min(rowid)',
-                variables: [Variable(ownerId)],
+                'SELECT routine_id FROM (SELECT routine_id, 0 AS kind, min(rowid) AS queue_order '
+                "FROM routine_mutations WHERE owner_id=? AND state='pending' GROUP BY routine_id "
+                'UNION ALL SELECT routine_id, 1, rowid FROM routine_deletions '
+                "WHERE owner_id=? AND status='pending') "
+                'GROUP BY routine_id ORDER BY min(kind), min(queue_order)',
+                variables: [Variable(ownerId), Variable(ownerId)],
               )
               .get())
         row.read<String>('routine_id'),
@@ -252,6 +262,7 @@ extension RoutineSynchronization on WorkoutRepository {
     String id, {
     bool supersets = false,
     bool measuredTargets = false,
+    bool routineDeletion = false,
   }) => db.transaction(() async {
     await _guard();
     await _requireLegacySync();
@@ -263,7 +274,33 @@ extension RoutineSynchronization on WorkoutRepository {
           variables: [Variable(ownerId), Variable(id)],
         )
         .getSingleOrNull();
-    if (row == null || row.read<String>('state') != 'pending') return null;
+    if (row == null) {
+      if (!routineDeletion) return null;
+      final deletion = await _routineDeletion(id);
+      if (deletion == null || deletion.read<String>('status') != 'pending') {
+        return null;
+      }
+      final generation = deletion.read<String>('generation');
+      if (generation != (await syncMetadata())['generation'] ||
+          state.read<int>('server_revision') !=
+              deletion.read<int>('expected_revision')) {
+        await _updateRoutineDeletion(id, 0, generationChanged: true);
+        return null;
+      }
+      final body = deletion.read<String>('body');
+      final operation = jsonDecode(body) as Json;
+      validateTransport('DeleteRoutineOperation', operation);
+      if (operation['aggregate_id'] != id ||
+          operation['mutation_id'] != deletion.read<String>('mutation_id') ||
+          operation['expected_generation'] != generation ||
+          operation['expected_revision'] !=
+              deletion.read<int>('expected_revision') ||
+          (operation['payload'] as Json).isNotEmpty) {
+        throw const ContractViolation();
+      }
+      return body;
+    }
+    if (row.read<String>('state') != 'pending') return null;
     final frozen = row.readNullable<String>('frozen_body');
     if (frozen != null) {
       final operation = jsonDecode(frozen) as Json;
@@ -386,6 +423,7 @@ extension RoutineSynchronization on WorkoutRepository {
         await _guard();
         await _requireLegacySync();
         for (final mutation in mutations) {
+          if (await _routineDeletionMutation(mutation) != null) continue;
           if (!await _isRoutineMutation(mutation)) {
             await markAttempts([mutation]);
             continue;
@@ -487,6 +525,7 @@ extension RoutineSynchronization on WorkoutRepository {
           result['mutation_id'],
         ],
       );
+      await _updateRoutineDeletion(id, 0, generationChanged: true);
       await db.customStatement(
         'UPDATE routine_sync_state SET has_conflict=1 WHERE owner_id=? AND routine_id=?',
         [ownerId, id],
@@ -633,6 +672,11 @@ extension RoutineSynchronization on WorkoutRepository {
       [root['revision'], canonicalJson(root), conflict ? 1 : 0, ownerId, id],
     );
     await _adoptRoutineHead(id);
+    await _updateRoutineDeletion(
+      id,
+      root['revision'] as int,
+      generationChanged: generationChanged,
+    );
   }
 
   Future<void> _adoptRoutineHead(String id, {bool reviewed = false}) async {
@@ -714,6 +758,7 @@ extension RoutineSynchronization on WorkoutRepository {
       if (seen.contains(id)) continue;
       if (state.read<int>('server_revision') > 0 ||
           generationChanged && await _routineUndelivered(id) > 0) {
+        await _updateRoutineDeletion(id, 0, generationChanged: true);
         // Absence is not erasure. Keep working and immutable history recoverable.
         await db.customStatement(
           'UPDATE routine_sync_state SET server_revision=0,server_shadow=NULL,has_conflict=1 WHERE owner_id=? AND routine_id=?',

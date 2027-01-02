@@ -17,7 +17,7 @@ from daily_motion.config import validate_database_transport
 from daily_motion.db import assert_runtime_role
 
 ROLE = "dm_staging_runtime"
-HEAD = "0011"
+HEAD = "0012"
 
 
 def validate_admin_url(value: str, project_ref: str) -> None:

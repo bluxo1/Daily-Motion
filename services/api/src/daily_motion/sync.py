@@ -46,11 +46,11 @@ from daily_motion.models import (
     WorkoutSet,
 )
 from daily_motion.routine_contracts import RoutineOperation
+from daily_motion.routine_deletion_contracts import DeleteRoutineOperation, SyncOperation9
 from daily_motion.routine_measurement_contracts import (
     CreateMeasuredSessionOperation,
     CreateRoutineSession8,
     RoutineOperation8,
-    SyncOperation8,
 )
 from daily_motion.superset_contracts import (
     CreateGroupedSession,
@@ -100,7 +100,7 @@ def owner_guard(db: Session, owner: UUID, contract: int = 1) -> OwnerState:
 
 
 def require_sync_contract(state: OwnerState, contract: int) -> None:
-    if contract not in (1, 3, 5, 6, 7, 8) or contract < state.minimum_sync_contract:
+    if contract not in (1, 3, 5, 6, 7, 8, 9) or contract < state.minimum_sync_contract:
         raise HTTPException(426, detail={"code": "upgrade_required"})
 
 
@@ -619,23 +619,25 @@ def _internal_workout_write_allowed(owner: UUID, contract: int) -> bool:
 
 def accept(
     owner: UUID,
-    op: SyncOperation8,
+    op: SyncOperation9,
     contract: int = 1,
     *,
     expected_generation: UUID | None = None,
 ) -> dict[str, Any]:
-    if isinstance(op, RoutineOperation) and contract not in (3, 5, 6, 7, 8):
+    if isinstance(op, RoutineOperation) and contract not in (3, 5, 6, 7, 8, 9):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     if isinstance(op, EditWorkoutOperation) and (
-        contract not in (5, 6, 7, 8) or not _internal_workout_write_allowed(owner, contract)
+        contract not in (5, 6, 7, 8, 9) or not _internal_workout_write_allowed(owner, contract)
     ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     if isinstance(op, MeasuredWorkoutOperation) and (
-        contract not in (6, 7, 8) or not _internal_workout_write_allowed(owner, contract)
+        contract not in (6, 7, 8, 9) or not _internal_workout_write_allowed(owner, contract)
     ):
         raise HTTPException(426, detail={"code": "upgrade_required"})
     floor = (
-        8
+        9
+        if isinstance(op, DeleteRoutineOperation)
+        else 8
         if isinstance(op, (CreateMeasuredSessionOperation, RoutineOperation8))
         else 7
         if isinstance(op, (SupersetWorkoutOperation, RoutineOperation7))
@@ -643,6 +645,8 @@ def accept(
     )
     if floor is not None and (contract < floor or not settings().allows_v7_internal_writes(owner)):
         raise HTTPException(426, detail={"code": "upgrade_required"})
+    if isinstance(op, DeleteRoutineOperation):
+        expected_generation = op.expected_generation
     body = op.model_dump(mode="json")
     published_as_snapshot = op.command in {"add_set", "undo_recorded_set"}
     digest = hashlib.sha256(canonical_json(body).encode()).hexdigest()
@@ -682,11 +686,17 @@ def accept(
             # Validation failures roll back all intermediate projections before returning rejection.
             with db.begin_nested():
                 if isinstance(op, RoutineOperation):
-                    from daily_motion.routines import apply_routine_change
+                    from daily_motion.routines import apply_routine_change, retire_routine
 
                     assert workout is None or isinstance(workout, Routine)
-                    workout = apply_routine_change(db, owner, op, state, workout)
-                    retired: list[UUID] = []
+                    if isinstance(op, DeleteRoutineOperation):
+                        if workout is None:
+                            raise DomainError("not_found")
+                        workout.revision += 1
+                        retired = retire_routine(db, owner, workout, state)
+                    else:
+                        workout = apply_routine_change(db, owner, op, state, workout)
+                        retired = []
                 else:
                     assert workout is None or isinstance(workout, Workout)
                     if isinstance(op, MeasuredWorkoutOperation):
@@ -770,7 +780,7 @@ def accept(
                                 "redacted": True,
                                 "retired_ids": [str(item) for item in retired],
                             }
-                            if op.command == "delete_session"
+                            if retired
                             else {"operation": body, "revision": accepted_revision}
                         ),
                     )
@@ -784,7 +794,7 @@ def accept(
 
 
 def _remember(
-    db: Session, owner: UUID, op: SyncOperation8, digest: str, result: dict[str, Any]
+    db: Session, owner: UUID, op: SyncOperation9, digest: str, result: dict[str, Any]
 ) -> dict[str, Any]:
     db.add(
         Receipt(owner_id=owner, mutation_id=op.mutation_id, digest=digest, acknowledgement=result)
@@ -792,7 +802,7 @@ def _remember(
     return result
 
 
-def _rejected(op: SyncOperation8, code: str) -> dict[str, Any]:
+def _rejected(op: SyncOperation9, code: str) -> dict[str, Any]:
     return {
         "mutation_id": str(op.mutation_id),
         "aggregate_id": str(op.aggregate_id),
@@ -879,6 +889,7 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
         "roots": [],
         "retired_ids": [],
         **({"routines": []} if contract >= 3 else {}),
+        **({"retired_routine_roots": []} if contract >= 9 else {}),
     }
     total = 0
     for workout in db.scalars(
@@ -897,6 +908,7 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
                 "roots": [],
                 "retired_ids": [],
                 **({"routines": []} if contract >= 3 else {}),
+                **({"retired_routine_roots": []} if contract >= 9 else {}),
             }
         page["roots"].append(root)
     if contract >= 3:
@@ -917,22 +929,32 @@ def snapshot_contents(db: Session, owner: UUID, contract: int) -> list[dict[str,
                     raise HTTPException(413, detail={"code": "snapshot_root_capacity"})
                 if len(canonical_json(page).encode()) + root_size + 1 > PAGE_LIMIT:
                     pages.append(page)
-                    page = {"roots": [], "retired_ids": [], "routines": []}
+                    page = {
+                        "roots": [],
+                        "retired_ids": [],
+                        "routines": [],
+                        **({"retired_routine_roots": []} if contract >= 9 else {}),
+                    }
                 page["routines"].append(root)
     for retired in db.scalars(
         select(RetiredId).where(RetiredId.owner_id == owner).order_by(RetiredId.id)
     ):
-        total += 40
+        marked = contract >= 9 and retired.routine_root
+        size = 80 if marked else 40
+        total += size
         if total > SNAPSHOT_LIMIT:
             raise HTTPException(413, detail={"code": "snapshot_capacity"})
-        if len(canonical_json(page).encode()) + 40 > PAGE_LIMIT:
+        if len(canonical_json(page).encode()) + size > PAGE_LIMIT:
             pages.append(page)
             page = {
                 "roots": [],
                 "retired_ids": [],
                 **({"routines": []} if contract >= 3 else {}),
+                **({"retired_routine_roots": []} if contract >= 9 else {}),
             }
         page["retired_ids"].append(str(retired.id))
+        if marked:
+            page["retired_routine_roots"].append(str(retired.id))
     pages.append(page)
     total = sum(len(canonical_json(item).encode()) for item in pages)
     if total > SNAPSHOT_LIMIT or len(pages) > 4096:
