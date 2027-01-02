@@ -107,6 +107,20 @@ For either host, perform the following steps after the provider setup below:
 | Backup and recovery | Record the actual backup schedule/retention, tested restore target, custody and measured recovery time. Restore a pre-erasure backup into a fenced disposable target. Preserve the independent ledger and verify the restored owner stays fenced and the erased workout is unavailable. Run the isolated restore procedure and record the unaffected owner/control case as well. Keep the restored target isolated until approved reconciliation. [Recovery runbook](../RECOVERY.md) · [Supabase backups](https://supabase.com/docs/guides/platform/backups) |
 | Device and privacy readiness | Complete the [physical-device checklist](../../docs/SHOWCASE_DEVICE_CHECKLIST.md) with the signed candidate binaries, then record a go/no-go decision and unresolved cases. |
 
+Use a disposable invited owner and an unrelated control for the restore drill.
+Create the pre-erasure backup after both have accepted workouts. Permanently
+erase the disposable workout and verify the peer and the independent ledger have
+observed that commit. Preserve the latest ledger and restore the older database
+into the isolated target. Start the candidate only within the recovery fence and
+check both owners against that restored database. Record the outcome before any
+operator reconciliation. Preserve the live database and ledger throughout.
+
+For each OTP rehearsal, record whether the code arrived in the intended inbox,
+invalid and expired codes failed, the invited subject could initialize, and the
+outside-allowlist subject received 403. Record the SMTP mode and rate limits and
+confirm provider self-registration remains disabled. Request issuance alone is
+insufficient evidence of delivery.
+
 If deployment needs to pause, close access at the dedicated service. Keep the
 contract 8 service image and client binaries available for advanced owners, and
 preserve the database, ledger and recovery fence for investigation.

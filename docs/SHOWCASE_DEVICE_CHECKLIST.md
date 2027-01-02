@@ -7,6 +7,41 @@ Record the model, OS build, app mode and SHA-256, candidate commit, API deployme
 ID, clock/network conditions, failure details and evidence location. Keep OTPs,
 tokens, private notes and exported payloads out of the qualification record.
 
+## Prepare and install the signed Android candidate
+
+1. Use the candidate Git revision with all required checks green. Build from
+   `apps/mobile` against the authorized, ignored configuration using
+   `flutter build apk --profile --dart-define-from-file=../../.tools/showcase/mobile.json`.
+   The normal profile signing path is for internal installs. Keep that signer
+   consistent on both phones and on follow-up builds. Use approved operator
+   signing when the rehearsal requires a different signer. Store the key with
+   the operator, outside the workspace, and enter its password at the tool
+   prompt. Keep release signing policy separate.
+2. Use Android SDK Build Tools `apksigner verify --verbose --print-certs APK`
+   on the exact file delivered for installation, then record its SHA-256 and
+   signer certificate fingerprint. On Windows, use `Get-FileHash -Algorithm SHA256`.
+   A profile APK built from the public example configuration is a local build
+   control. Rebuild it with private HTTPS endpoints before phone sign-in.
+3. On the reserved phone, enable USB debugging, connect the device and approve
+   the workstation prompt. Confirm the serial using `adb devices -l`, then
+   use `adb -s SERIAL install APK`. Use `adb -s SERIAL install -r APK` only
+   for an intended same-signer update. If the installed package has a different
+   signer, stop and use a clean test phone or obtain the matching signer. An
+   uninstall discards local test data and pending work. Confirm the candidate
+   opens on the phone, join the authorized tailnet and record the install result.
+   [Android signing](https://developer.android.com/tools/apksigner) · [Android installation](https://developer.android.com/tools/adb)
+
+Use the signed iOS profile path in the [showcase guide](SHOWCASE.md#build).
+Pairing one Android and one iPhone covers both accessibility platforms. Record
+each unavailable platform as blocked.
+
+## Execute the two-device run
+
+Use the same invited owner for the sync and recovery cases. Reserve another
+owner for isolation and an independent disposable account for erasure. Keep
+the compatibility control separate, because the contract 8 floor remains in
+effect after the first qualifying write.
+
 | Case | Procedure and acceptance |
 | --- | --- |
 | Install and sign in | Install the matching contract 8 profile candidates. Verify an invited email receives a code, completes preferences, and restores them on the second phone. Exercise incorrect and expired codes and resend. Confirm a forbidden account sees no training data. |
