@@ -14,6 +14,7 @@ class BuildFeatures {
   final bool measuredWorkouts;
   final bool supersets;
   final bool measuredRoutines;
+  final bool routineDeletion;
 
   const BuildFeatures({
     required bool release,
@@ -23,19 +24,34 @@ class BuildFeatures {
     bool measurementsRequested = false,
     bool supersetsRequested = false,
     bool measuredRoutinesRequested = false,
+    bool routineDeletionRequested = false,
   }) : routines =
            !release &&
-           (showcase || routinesRequested || measuredRoutinesRequested),
+           (showcase ||
+               routinesRequested ||
+               measuredRoutinesRequested ||
+               routineDeletionRequested),
        structuralWorkouts =
            !release &&
-           (showcase || structuralRequested || measuredRoutinesRequested),
+           (showcase ||
+               structuralRequested ||
+               measuredRoutinesRequested ||
+               routineDeletionRequested),
        measuredWorkouts =
            !release &&
-           (showcase || measurementsRequested || measuredRoutinesRequested),
+           (showcase ||
+               measurementsRequested ||
+               measuredRoutinesRequested ||
+               routineDeletionRequested),
        supersets =
            !release &&
-           (showcase || supersetsRequested || measuredRoutinesRequested),
-       measuredRoutines = !release && measuredRoutinesRequested;
+           (showcase ||
+               supersetsRequested ||
+               measuredRoutinesRequested ||
+               routineDeletionRequested),
+       measuredRoutines =
+           !release && (measuredRoutinesRequested || routineDeletionRequested),
+       routineDeletion = !release && routineDeletionRequested;
 
   HttpSyncTransport connect(
     Uri api,
@@ -50,6 +66,7 @@ class BuildFeatures {
     measuredWorkoutSyncEnabled: measuredWorkouts,
     supersetSyncEnabled: supersets,
     measuredRoutineSyncEnabled: measuredRoutines,
+    routineDeletionEnabled: routineDeletion,
   );
 }
 
@@ -60,6 +77,7 @@ const buildFeatures = BuildFeatures(
   structuralRequested: bool.fromEnvironment('DM_STRUCTURAL_WORKOUT_SYNC'),
   measurementsRequested: bool.fromEnvironment('DM_MEASURED_WORKOUT_SYNC'),
   supersetsRequested: bool.fromEnvironment('DM_SUPERSET_SYNC'),
+  routineDeletionRequested: bool.fromEnvironment('DM_ROUTINE_DELETION'),
   measuredRoutinesRequested: bool.fromEnvironment(
     'DM_MEASURED_ROUTINE_TARGETS',
   ),

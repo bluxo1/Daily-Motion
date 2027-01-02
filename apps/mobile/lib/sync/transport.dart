@@ -265,7 +265,13 @@ class HttpSyncTransport
   final bool supersetSyncEnabled;
   final bool measuredRoutineSyncEnabled;
 
-  int get planningContract => measuredRoutineSyncEnabled ? 8 : 7;
+  final bool routineDeletionEnabled;
+
+  int get planningContract => routineDeletionEnabled
+      ? 9
+      : measuredRoutineSyncEnabled
+      ? 8
+      : 7;
 
   Future<Json> _planningRequest(
     String method,
@@ -281,13 +287,17 @@ class HttpSyncTransport
   );
 
   @override
-  Future<MeResponse7Dto> supersetMe() async => (measuredRoutineSyncEnabled
+  Future<MeResponse7Dto> supersetMe() async => (routineDeletionEnabled
+      ? MeResponse7Dto.fromContract9
+      : measuredRoutineSyncEnabled
       ? MeResponse7Dto.fromContract8
       : MeResponse7Dto.fromJson)(await _planningRequest('GET', '/me'));
 
   @override
   Future<PushResponse7Dto> pushSupersets(String frozenBatch) async =>
-      (measuredRoutineSyncEnabled
+      (routineDeletionEnabled
+      ? PushResponse7Dto.fromContract9
+      : measuredRoutineSyncEnabled
       ? PushResponse7Dto.fromContract8
       : PushResponse7Dto.fromJson)(
         await _planningRequest('POST', '/sync/push', body: frozenBatch),
@@ -295,7 +305,9 @@ class HttpSyncTransport
 
   @override
   Future<PullResponse7Dto> pullSupersets(String? cursor) async =>
-      (measuredRoutineSyncEnabled
+      (routineDeletionEnabled
+      ? PullResponse7Dto.fromContract9
+      : measuredRoutineSyncEnabled
       ? PullResponse7Dto.fromContract8
       : PullResponse7Dto.fromJson)(
         await _planningRequest('GET', '/sync/pull', query: {'cursor': ?cursor}),
@@ -303,7 +315,9 @@ class HttpSyncTransport
 
   @override
   Future<BootstrapManifest7Dto> bootstrapSupersets(String installation) async =>
-      (measuredRoutineSyncEnabled
+      (routineDeletionEnabled
+      ? BootstrapManifest7Dto.fromContract9
+      : measuredRoutineSyncEnabled
       ? BootstrapManifest7Dto.fromContract8
       : BootstrapManifest7Dto.fromJson)(
         await _planningRequest(
@@ -315,7 +329,9 @@ class HttpSyncTransport
 
   @override
   Future<SnapshotPage7Dto> supersetPage(String token, int index) async =>
-      (measuredRoutineSyncEnabled
+      (routineDeletionEnabled
+      ? SnapshotPage7Dto.fromContract9
+      : measuredRoutineSyncEnabled
       ? SnapshotPage7Dto.fromContract8
       : SnapshotPage7Dto.fromJson)(
         await _planningRequest(
@@ -327,7 +343,9 @@ class HttpSyncTransport
 
   @override
   Future<MeResponse7Dto> validateSupersetSnapshot(String token) async =>
-      (measuredRoutineSyncEnabled
+      (routineDeletionEnabled
+      ? MeResponse7Dto.fromContract9
+      : measuredRoutineSyncEnabled
       ? MeResponse7Dto.fromContract8
       : MeResponse7Dto.fromJson)(
         await _planningRequest(
@@ -352,6 +370,7 @@ class HttpSyncTransport
     this.measuredWorkoutSyncEnabled = false,
     this.supersetSyncEnabled = false,
     this.measuredRoutineSyncEnabled = false,
+    this.routineDeletionEnabled = false,
   }) : client = client ?? HttpClient() {
     if (base.scheme != 'https' &&
         !(allowLoopbackHttp &&
@@ -388,6 +407,7 @@ class HttpSyncTransport
       measuredWorkoutSyncEnabled: measuredWorkoutSyncEnabled,
       supersetSyncEnabled: supersetSyncEnabled,
       measuredRoutineSyncEnabled: measuredRoutineSyncEnabled,
+      routineDeletionEnabled: routineDeletionEnabled,
     );
   }
 

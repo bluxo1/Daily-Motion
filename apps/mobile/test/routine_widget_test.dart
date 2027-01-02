@@ -53,11 +53,14 @@ class _Harness {
   Future<void> mount({
     Widget home = const RoutineScreen(),
     bool settle = true,
+    bool routineDeletion = false,
     Future<List<SavedRoutine>> Function()? load,
   }) async {
     container = ProviderContainer(
       overrides: [
         repositoryProvider.overrideWithValue(repo),
+        if (routineDeletion)
+          routineDeletionEditingProvider.overrideWithValue(true),
         if (load != null) routinesProvider.overrideWith((_) => load()),
       ],
     );
@@ -130,6 +133,64 @@ Future<_Harness> _harness(WidgetTester tester) async {
 }
 
 void main() {
+  testWidgets(
+    'routine deletion requires confirmation and keeps the active workout',
+    (tester) async {
+      final h = await _harness(tester);
+      final routine = await h.repo.saveRoutine(
+        id: routineId,
+        expectedRevision: 0,
+        plan: routinePlan(),
+      );
+      final attempt = h.repo.newId();
+      final workout = await h.repo.startRoutine(
+        routineId: routine.id,
+        templateId: routine.templateId,
+        attemptId: attempt,
+        timezone: 'UTC',
+      );
+      final before = await h.repo.workout(workout);
+      await h.mount(routineDeletion: true);
+      final remove = find.byKey(ValueKey('routine-delete-${routine.id}'));
+      await h.reveal(remove);
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      expect(find.text('Delete routine?'), findsOneWidget);
+      expect(
+        find.textContaining('Your active and past workouts are kept.'),
+        findsOneWidget,
+      );
+      await tester.tap(find.text('Cancel'));
+      await tester.pumpAndSettle();
+      expect(await h.repo.routine(routine.id), isNotNull);
+
+      await tester.tap(remove);
+      await tester.pumpAndSettle();
+      await tester.tap(
+        find.descendant(
+          of: find.byType(AlertDialog),
+          matching: find.text('Delete routine'),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Upper body'), findsNothing);
+      expect(await h.repo.routineDeletionPendingCount(), 0);
+      expect(await h.repo.workout(workout), before);
+      await h.reopen();
+      expect(await h.repo.routine(routine.id), isNull);
+      expect(
+        await h.repo.startRoutine(
+          routineId: routine.id,
+          templateId: routine.templateId,
+          attemptId: attempt,
+          timezone: 'UTC',
+        ),
+        workout,
+      );
+      expect(await h.repo.workout(workout), before);
+    },
+  );
+
   testWidgets(
     'interrupted post-commit start reopens as an active workout without a UI attempt',
     (tester) async {

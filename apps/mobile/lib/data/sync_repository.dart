@@ -147,7 +147,7 @@ extension SynchronizationRepository on WorkoutRepository {
   });
 
   void _ownerContext(Json response, {int contract = 1}) {
-    if (![1, 3, 5, 6, 7, 8].contains(contract) ||
+    if (![1, 3, 5, 6, 7, 8, 9].contains(contract) ||
         response['schema_version'] != contract) {
       throw const ContractViolation('upgrade_required');
     }
@@ -208,7 +208,12 @@ extension SynchronizationRepository on WorkoutRepository {
       throw const ContractViolation();
     }
     for (final result in results) {
-      if (contract != 1 &&
+      final deletion = contract == 9
+          ? await _routineDeletionMutation(result['mutation_id'] as String)
+          : null;
+      if (deletion != null) {
+        await _installRoutineDeletionResult(deletion, result);
+      } else if (contract != 1 &&
           await _isRoutineMutation(result['mutation_id'] as String)) {
         await _installRoutineAck(result);
       } else {
@@ -837,7 +842,7 @@ extension SynchronizationRepository on WorkoutRepository {
         .getSingleOrNull();
     if (row == null) return null;
     final raw = jsonDecode(row.read<String>('manifest')) as Json;
-    if (![1, 3, 5, 6, 7, 8].contains(raw['schema_version'])) {
+    if (![1, 3, 5, 6, 7, 8, 9].contains(raw['schema_version'])) {
       throw const ContractViolation('upgrade_required');
     }
     if (raw['schema_version'] != contract) {
@@ -1058,6 +1063,7 @@ extension SynchronizationRepository on WorkoutRepository {
     }
     final roots = <Json>[];
     final routineFragments = <Json>[];
+    final retiredRoutines = <String>{};
     final retired = <String>{};
     var size = 0;
     for (var i = 0; i < rows.length; i++) {
@@ -1074,6 +1080,12 @@ extension SynchronizationRepository on WorkoutRepository {
         routineFragments.addAll((page['routines'] as List).cast<Json>());
       }
       retired.addAll((page['retired_ids'] as List).cast<String>());
+      if (contract == 9) {
+        for (final id
+            in (page['retired_routine_roots'] as List).cast<String>()) {
+          if (!retiredRoutines.add(id)) throw const ContractViolation();
+        }
+      }
     }
     if (size > transportSnapshotLimit) {
       throw const ContractViolation('snapshot_capacity');
@@ -1109,6 +1121,10 @@ extension SynchronizationRepository on WorkoutRepository {
         }
       }
     }
+    if (!retired.toSet().containsAll(retiredRoutines)) {
+      throw const ContractViolation('identity_collision');
+    }
+    await _removeRetiredRoutines(retiredRoutines);
     if (contract != 1) await _guardWorkoutRoutineIdentities(retired);
     // Find a local root even when the server retires one of its child identities.
     for (final row in await db.customSelect('SELECT id FROM sessions').get()) {

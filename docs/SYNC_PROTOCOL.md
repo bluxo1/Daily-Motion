@@ -220,6 +220,33 @@ can now advance when a previous template is selected.
 Existing workouts keep their self-contained snapshots. Historical corrections
 remain explicit commands.
 
+### Standalone routine deletion
+
+The invite-only contract 9 client lets the owner confirm permanent deletion in
+**My routines**. SQLite hides an enrolled routine and stores the command, reviewed
+revision and last known generation atomically. The deletion survives process
+restart without network access. A creation that has never been sent can be
+discarded immediately. For a routine already sent or in flight, earlier
+publications are acknowledged first and the command is retried with the same
+mutation identity and payload.
+
+The server checks the expected account generation and applies compare-and-swap
+to the owner-scoped routine revision. A
+concurrent edit requires the user to keep the routine or explicitly confirm the
+latest synchronized version. A receipt makes retries idempotent. An accepted
+deletion retires the routine and template IDs, redacts earlier planning feed
+payloads, expires bootstrap pages and advances the erasure epoch. The independent
+ledger fences a restore behind that epoch. Contract 9 bootstrap identifies the
+retired routine roots in `retired_routine_roots` (a subset of `retired_ids`), so each
+device removes the saved plan and its pending planning edits. Workout snapshots,
+start receipts, observations and progress remain independently recoverable.
+
+Contract 8 readers could treat a missing routine as an edit conflict or reject a
+retired routine ID as a collision. Contract 9 introduces the typed tombstone
+without changing the contract 8 payloads. Only an accepted deletion raises the
+owner's minimum reader to 9. Older clients then see `upgrade_required` and keep
+local pending work. Upgrade both devices before deleting a synchronized routine.
+
 ## Bootstrap and cursor expiry
 
 Initial download, cursor expiry and feed-generation changes use a consistent bootstrap. Feed pages have a rolling 90-day transport retention default; historical workouts persist independently. Long-offline clients bootstrap rather than losing their outboxes.

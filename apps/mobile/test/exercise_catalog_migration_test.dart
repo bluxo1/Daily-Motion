@@ -190,6 +190,7 @@ void main() {
       await db.close();
     }
     final after = frozenRows(file);
+    expect(after.remove('routine_deletions'), isEmpty);
     expect(after.remove('routine_resolutions'), isEmpty);
     expect(after.remove('workout_note_sync'), isEmpty);
     expect(after.remove('workout_notes'), isEmpty);
@@ -263,8 +264,10 @@ void main() {
     try {
       await recovery.initialize();
       expect(await recovery.pendingCount(), 1);
+      final after = frozenRows(file);
+      expect(after.remove('routine_deletions'), isEmpty);
       expect(
-        (frozenRows(file)
+        (after
             ..remove('routine_resolutions')
             ..remove('workout_note_sync')
             ..remove('workout_notes')

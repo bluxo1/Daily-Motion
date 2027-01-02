@@ -23,7 +23,7 @@ class TrainingDatabase extends _$TrainingDatabase {
   );
 
   // Older readers assume an editor revision always identifies its template.
-  static const currentSchemaVersion = 16;
+  static const currentSchemaVersion = 17;
 
   @override
   int get schemaVersion => currentSchemaVersion;
@@ -140,6 +140,10 @@ class TrainingDatabase extends _$TrainingDatabase {
       }
       if (from < 16) {
         await migrator.createTable(routineResolutions);
+      }
+      if (from < 17) {
+        await migrator.alterTable(TableMigration(routineStarts));
+        await migrator.createTable(routineDeletions);
       }
       // Drift updates its version after the callback. Persist it with the DDL
       // too, so process loss after commit cannot retry an already-applied ALTER.

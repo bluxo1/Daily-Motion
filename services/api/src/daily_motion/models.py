@@ -10,6 +10,7 @@ from sqlalchemy import (
     Index,
     String,
     UniqueConstraint,
+    text,
 )
 from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column
@@ -174,6 +175,7 @@ class RetiredId(Base):
     __table_args__ = {"schema": "training"}
     owner_id: Mapped[UUID] = mapped_column(primary_key=True)
     id: Mapped[UUID] = mapped_column(primary_key=True)
+    routine_root: Mapped[bool] = mapped_column(server_default=text("false"))
 
 
 class Snapshot(Base):

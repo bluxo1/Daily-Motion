@@ -58,7 +58,7 @@ extension LocalRoutines on WorkoutRepository {
     await _guard();
     final rows = await db
         .customSelect(
-          '${_routineProjection}WHERE r.owner_id=? ORDER BY r.rowid DESC',
+          "${_routineProjection}WHERE r.owner_id=? AND NOT EXISTS (SELECT 1 FROM routine_deletions d WHERE d.owner_id=r.owner_id AND d.routine_id=r.id AND d.status='pending') ORDER BY r.rowid DESC",
           variables: [Variable(ownerId)],
         )
         .get();
@@ -76,6 +76,7 @@ extension LocalRoutines on WorkoutRepository {
       await _guard();
       require(_isRoutineUuid(id), 'Use a stable lowercase routine UUID.');
       require(expectedRevision >= 0, 'Invalid local routine revision.');
+      await _requireRoutineAvailable(id);
       final current = await _routine(id);
       final encoded = canonicalJson(plan.json);
       // An unchanged save and a response-loss retry do not publish new versions.
@@ -104,6 +105,7 @@ extension LocalRoutines on WorkoutRepository {
     String prescription,
   ) async {
     if (current == null) {
+      await _guardRoutineIdentity(id, id, root: true);
       await db.customStatement(
         'INSERT INTO routines(id,owner_id,local_revision) VALUES(?,?,0)',
         [id, ownerId],
@@ -161,6 +163,7 @@ extension LocalRoutines on WorkoutRepository {
         );
         return id;
       }
+      await _requireRoutineAvailable(routineId);
       final current = await _routine(routineId);
       require(
         current != null && current.templateId == templateId,

@@ -32,7 +32,7 @@ from daily_motion import db, recovery_effect, sync
 from daily_motion.accounts import initialize_account
 from daily_motion.config import settings
 from daily_motion.contracts import Operation, OperationV2, canonical_json
-from daily_motion.models import AccountRetirement, Change, OwnerState, Profile, Receipt, RetiredId
+from daily_motion.models import AccountRetirement, Change, OwnerState, Profile, Receipt
 from daily_motion.recovery import Activation, Checkpoint, CommittedMarker, RecoveryDenied
 from daily_motion.recovery_admission import Admission, Reservation, reserve
 from daily_motion.recovery_db import (
@@ -41,6 +41,7 @@ from daily_motion.recovery_db import (
     close_admission,
     require_read_committed,
 )
+from tests.fixtures.baseline_workout_create import RetiredId
 from tests.fixtures.baseline_workout_create import _create as create_legacy_workout
 from tests.recovery_authority import ConformanceAuthority
 from tests.recovery_lab import NativeRecoveryLab, RecoveryLab, fingerprint, migrate
@@ -280,7 +281,7 @@ def test_new_private_metadata_has_forced_owner_rls_and_legacy_receipts_are_uncha
         ).one()
         assert receipt.acknowledgement == result
         assert "origin_incarnation" not in receipt.acknowledgement
-        assert connection.scalar(text("SELECT version_num FROM public.alembic_version")) == "0011"
+        assert connection.scalar(text("SELECT version_num FROM public.alembic_version")) == "0012"
         assert (
             connection.scalar(
                 text("""SELECT bool_and(relrowsecurity AND relforcerowsecurity)
@@ -337,7 +338,7 @@ def test_additive_migration_and_old_binary_denial(
                 config.attributes["connection"] = connection
                 alembic_command.upgrade(config, "head")
             after = fingerprint(admin)
-            assert after["revision"] == "0011"
+            assert after["revision"] == "0012"
             # Compare every pre-existing column byte-for-byte. The new columns
             # are separately asserted to contain only their compatibility default.
             preserved = fingerprint(
@@ -346,6 +347,7 @@ def test_additive_migration_and_old_binary_denial(
                     "owner_state": ["minimum_sync_contract"],
                     "snapshots": ["sync_contract"],
                     "workouts": ["supersets"],
+                    "retired_ids": ["routine_root"],
                 },
             )
             assert all(preserved["rows"][name] == rows for name, rows in before["rows"].items())
@@ -355,6 +357,12 @@ def test_additive_migration_and_old_binary_denial(
             assert after["rows"]["routines"]["count"] == 0
             assert after["rows"]["routine_templates"]["count"] == 0
             with admin.connect() as connection:
+                assert (
+                    connection.scalar(
+                        text("SELECT count(*) FROM training.retired_ids WHERE routine_root")
+                    )
+                    == 0
+                )
                 assert (
                     connection.scalar(
                         text("SELECT count(*) FROM training.workouts WHERE supersets IS NOT NULL")

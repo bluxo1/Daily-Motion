@@ -6894,7 +6894,7 @@ class RoutineStarts extends Table with TableInfo<RoutineStarts, RoutineStart> {
 
   @override
   List<String> get customConstraints => const [
-    'FOREIGN KEY(owner_id, routine_id, template_id)REFERENCES workout_templates(owner_id, routine_id, id)ON DELETE CASCADE',
+    'FOREIGN KEY(owner_id)REFERENCES local_identity(owner_id)',
   ];
   @override
   bool get dontWriteConstraints => true;
@@ -7134,6 +7134,545 @@ class RoutineStartsCompanion extends UpdateCompanion<RoutineStart> {
           ..write('templateId: $templateId, ')
           ..write('timezone: $timezone, ')
           ..write('sessionId: $sessionId, ')
+          ..write('rowid: $rowid')
+          ..write(')'))
+        .toString();
+  }
+}
+
+class RoutineDeletions extends Table
+    with TableInfo<RoutineDeletions, RoutineDeletion> {
+  @override
+  final GeneratedDatabase attachedDatabase;
+  final String? _alias;
+  RoutineDeletions(this.attachedDatabase, [this._alias]);
+  static const VerificationMeta _routineIdMeta = const VerificationMeta(
+    'routineId',
+  );
+  late final GeneratedColumn<String> routineId = GeneratedColumn<String>(
+    'routine_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL PRIMARY KEY',
+  );
+  static const VerificationMeta _ownerIdMeta = const VerificationMeta(
+    'ownerId',
+  );
+  late final GeneratedColumn<String> ownerId = GeneratedColumn<String>(
+    'owner_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _mutationIdMeta = const VerificationMeta(
+    'mutationId',
+  );
+  late final GeneratedColumn<String> mutationId = GeneratedColumn<String>(
+    'mutation_id',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL UNIQUE',
+  );
+  static const VerificationMeta _expectedRevisionMeta = const VerificationMeta(
+    'expectedRevision',
+  );
+  late final GeneratedColumn<int> expectedRevision = GeneratedColumn<int>(
+    'expected_revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL CHECK (expected_revision > 0)',
+  );
+  static const VerificationMeta _generationMeta = const VerificationMeta(
+    'generation',
+  );
+  late final GeneratedColumn<String> generation = GeneratedColumn<String>(
+    'generation',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _bodyMeta = const VerificationMeta('body');
+  late final GeneratedColumn<String> body = GeneratedColumn<String>(
+    'body',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints: 'NOT NULL',
+  );
+  static const VerificationMeta _statusMeta = const VerificationMeta('status');
+  late final GeneratedColumn<String> status = GeneratedColumn<String>(
+    'status',
+    aliasedName,
+    false,
+    type: DriftSqlType.string,
+    requiredDuringInsert: true,
+    $customConstraints:
+        'NOT NULL CHECK (status IN (\'pending\', \'conflict\', \'rejected\'))',
+  );
+  static const VerificationMeta _minimumReviewRevisionMeta =
+      const VerificationMeta('minimumReviewRevision');
+  late final GeneratedColumn<int> minimumReviewRevision = GeneratedColumn<int>(
+    'minimum_review_revision',
+    aliasedName,
+    false,
+    type: DriftSqlType.int,
+    requiredDuringInsert: false,
+    $customConstraints:
+        'NOT NULL DEFAULT 0 CHECK (minimum_review_revision >= 0)',
+    defaultValue: const CustomExpression('0'),
+  );
+  @override
+  List<GeneratedColumn> get $columns => [
+    routineId,
+    ownerId,
+    mutationId,
+    expectedRevision,
+    generation,
+    body,
+    status,
+    minimumReviewRevision,
+  ];
+  @override
+  String get aliasedName => _alias ?? actualTableName;
+  @override
+  String get actualTableName => $name;
+  static const String $name = 'routine_deletions';
+  @override
+  VerificationContext validateIntegrity(
+    Insertable<RoutineDeletion> instance, {
+    bool isInserting = false,
+  }) {
+    final context = VerificationContext();
+    final data = instance.toColumns(true);
+    if (data.containsKey('routine_id')) {
+      context.handle(
+        _routineIdMeta,
+        routineId.isAcceptableOrUnknown(data['routine_id']!, _routineIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_routineIdMeta);
+    }
+    if (data.containsKey('owner_id')) {
+      context.handle(
+        _ownerIdMeta,
+        ownerId.isAcceptableOrUnknown(data['owner_id']!, _ownerIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_ownerIdMeta);
+    }
+    if (data.containsKey('mutation_id')) {
+      context.handle(
+        _mutationIdMeta,
+        mutationId.isAcceptableOrUnknown(data['mutation_id']!, _mutationIdMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_mutationIdMeta);
+    }
+    if (data.containsKey('expected_revision')) {
+      context.handle(
+        _expectedRevisionMeta,
+        expectedRevision.isAcceptableOrUnknown(
+          data['expected_revision']!,
+          _expectedRevisionMeta,
+        ),
+      );
+    } else if (isInserting) {
+      context.missing(_expectedRevisionMeta);
+    }
+    if (data.containsKey('generation')) {
+      context.handle(
+        _generationMeta,
+        generation.isAcceptableOrUnknown(data['generation']!, _generationMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_generationMeta);
+    }
+    if (data.containsKey('body')) {
+      context.handle(
+        _bodyMeta,
+        body.isAcceptableOrUnknown(data['body']!, _bodyMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_bodyMeta);
+    }
+    if (data.containsKey('status')) {
+      context.handle(
+        _statusMeta,
+        status.isAcceptableOrUnknown(data['status']!, _statusMeta),
+      );
+    } else if (isInserting) {
+      context.missing(_statusMeta);
+    }
+    if (data.containsKey('minimum_review_revision')) {
+      context.handle(
+        _minimumReviewRevisionMeta,
+        minimumReviewRevision.isAcceptableOrUnknown(
+          data['minimum_review_revision']!,
+          _minimumReviewRevisionMeta,
+        ),
+      );
+    }
+    return context;
+  }
+
+  @override
+  Set<GeneratedColumn> get $primaryKey => {routineId};
+  @override
+  RoutineDeletion map(Map<String, dynamic> data, {String? tablePrefix}) {
+    final effectivePrefix = tablePrefix != null ? '$tablePrefix.' : '';
+    return RoutineDeletion(
+      routineId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}routine_id'],
+      )!,
+      ownerId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}owner_id'],
+      )!,
+      mutationId: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}mutation_id'],
+      )!,
+      expectedRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}expected_revision'],
+      )!,
+      generation: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}generation'],
+      )!,
+      body: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}body'],
+      )!,
+      status: attachedDatabase.typeMapping.read(
+        DriftSqlType.string,
+        data['${effectivePrefix}status'],
+      )!,
+      minimumReviewRevision: attachedDatabase.typeMapping.read(
+        DriftSqlType.int,
+        data['${effectivePrefix}minimum_review_revision'],
+      )!,
+    );
+  }
+
+  @override
+  RoutineDeletions createAlias(String alias) {
+    return RoutineDeletions(attachedDatabase, alias);
+  }
+
+  @override
+  List<String> get customConstraints => const [
+    'FOREIGN KEY(owner_id, routine_id)REFERENCES routines(owner_id, id)ON DELETE CASCADE',
+  ];
+  @override
+  bool get dontWriteConstraints => true;
+}
+
+class RoutineDeletion extends DataClass implements Insertable<RoutineDeletion> {
+  final String routineId;
+  final String ownerId;
+  final String mutationId;
+  final int expectedRevision;
+  final String generation;
+  final String body;
+  final String status;
+  final int minimumReviewRevision;
+  const RoutineDeletion({
+    required this.routineId,
+    required this.ownerId,
+    required this.mutationId,
+    required this.expectedRevision,
+    required this.generation,
+    required this.body,
+    required this.status,
+    required this.minimumReviewRevision,
+  });
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    map['routine_id'] = Variable<String>(routineId);
+    map['owner_id'] = Variable<String>(ownerId);
+    map['mutation_id'] = Variable<String>(mutationId);
+    map['expected_revision'] = Variable<int>(expectedRevision);
+    map['generation'] = Variable<String>(generation);
+    map['body'] = Variable<String>(body);
+    map['status'] = Variable<String>(status);
+    map['minimum_review_revision'] = Variable<int>(minimumReviewRevision);
+    return map;
+  }
+
+  RoutineDeletionsCompanion toCompanion(bool nullToAbsent) {
+    return RoutineDeletionsCompanion(
+      routineId: Value(routineId),
+      ownerId: Value(ownerId),
+      mutationId: Value(mutationId),
+      expectedRevision: Value(expectedRevision),
+      generation: Value(generation),
+      body: Value(body),
+      status: Value(status),
+      minimumReviewRevision: Value(minimumReviewRevision),
+    );
+  }
+
+  factory RoutineDeletion.fromJson(
+    Map<String, dynamic> json, {
+    ValueSerializer? serializer,
+  }) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return RoutineDeletion(
+      routineId: serializer.fromJson<String>(json['routine_id']),
+      ownerId: serializer.fromJson<String>(json['owner_id']),
+      mutationId: serializer.fromJson<String>(json['mutation_id']),
+      expectedRevision: serializer.fromJson<int>(json['expected_revision']),
+      generation: serializer.fromJson<String>(json['generation']),
+      body: serializer.fromJson<String>(json['body']),
+      status: serializer.fromJson<String>(json['status']),
+      minimumReviewRevision: serializer.fromJson<int>(
+        json['minimum_review_revision'],
+      ),
+    );
+  }
+  @override
+  Map<String, dynamic> toJson({ValueSerializer? serializer}) {
+    serializer ??= driftRuntimeOptions.defaultSerializer;
+    return <String, dynamic>{
+      'routine_id': serializer.toJson<String>(routineId),
+      'owner_id': serializer.toJson<String>(ownerId),
+      'mutation_id': serializer.toJson<String>(mutationId),
+      'expected_revision': serializer.toJson<int>(expectedRevision),
+      'generation': serializer.toJson<String>(generation),
+      'body': serializer.toJson<String>(body),
+      'status': serializer.toJson<String>(status),
+      'minimum_review_revision': serializer.toJson<int>(minimumReviewRevision),
+    };
+  }
+
+  RoutineDeletion copyWith({
+    String? routineId,
+    String? ownerId,
+    String? mutationId,
+    int? expectedRevision,
+    String? generation,
+    String? body,
+    String? status,
+    int? minimumReviewRevision,
+  }) => RoutineDeletion(
+    routineId: routineId ?? this.routineId,
+    ownerId: ownerId ?? this.ownerId,
+    mutationId: mutationId ?? this.mutationId,
+    expectedRevision: expectedRevision ?? this.expectedRevision,
+    generation: generation ?? this.generation,
+    body: body ?? this.body,
+    status: status ?? this.status,
+    minimumReviewRevision: minimumReviewRevision ?? this.minimumReviewRevision,
+  );
+  RoutineDeletion copyWithCompanion(RoutineDeletionsCompanion data) {
+    return RoutineDeletion(
+      routineId: data.routineId.present ? data.routineId.value : this.routineId,
+      ownerId: data.ownerId.present ? data.ownerId.value : this.ownerId,
+      mutationId: data.mutationId.present
+          ? data.mutationId.value
+          : this.mutationId,
+      expectedRevision: data.expectedRevision.present
+          ? data.expectedRevision.value
+          : this.expectedRevision,
+      generation: data.generation.present
+          ? data.generation.value
+          : this.generation,
+      body: data.body.present ? data.body.value : this.body,
+      status: data.status.present ? data.status.value : this.status,
+      minimumReviewRevision: data.minimumReviewRevision.present
+          ? data.minimumReviewRevision.value
+          : this.minimumReviewRevision,
+    );
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RoutineDeletion(')
+          ..write('routineId: $routineId, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('mutationId: $mutationId, ')
+          ..write('expectedRevision: $expectedRevision, ')
+          ..write('generation: $generation, ')
+          ..write('body: $body, ')
+          ..write('status: $status, ')
+          ..write('minimumReviewRevision: $minimumReviewRevision')
+          ..write(')'))
+        .toString();
+  }
+
+  @override
+  int get hashCode => Object.hash(
+    routineId,
+    ownerId,
+    mutationId,
+    expectedRevision,
+    generation,
+    body,
+    status,
+    minimumReviewRevision,
+  );
+  @override
+  bool operator ==(Object other) =>
+      identical(this, other) ||
+      (other is RoutineDeletion &&
+          other.routineId == this.routineId &&
+          other.ownerId == this.ownerId &&
+          other.mutationId == this.mutationId &&
+          other.expectedRevision == this.expectedRevision &&
+          other.generation == this.generation &&
+          other.body == this.body &&
+          other.status == this.status &&
+          other.minimumReviewRevision == this.minimumReviewRevision);
+}
+
+class RoutineDeletionsCompanion extends UpdateCompanion<RoutineDeletion> {
+  final Value<String> routineId;
+  final Value<String> ownerId;
+  final Value<String> mutationId;
+  final Value<int> expectedRevision;
+  final Value<String> generation;
+  final Value<String> body;
+  final Value<String> status;
+  final Value<int> minimumReviewRevision;
+  final Value<int> rowid;
+  const RoutineDeletionsCompanion({
+    this.routineId = const Value.absent(),
+    this.ownerId = const Value.absent(),
+    this.mutationId = const Value.absent(),
+    this.expectedRevision = const Value.absent(),
+    this.generation = const Value.absent(),
+    this.body = const Value.absent(),
+    this.status = const Value.absent(),
+    this.minimumReviewRevision = const Value.absent(),
+    this.rowid = const Value.absent(),
+  });
+  RoutineDeletionsCompanion.insert({
+    required String routineId,
+    required String ownerId,
+    required String mutationId,
+    required int expectedRevision,
+    required String generation,
+    required String body,
+    required String status,
+    this.minimumReviewRevision = const Value.absent(),
+    this.rowid = const Value.absent(),
+  }) : routineId = Value(routineId),
+       ownerId = Value(ownerId),
+       mutationId = Value(mutationId),
+       expectedRevision = Value(expectedRevision),
+       generation = Value(generation),
+       body = Value(body),
+       status = Value(status);
+  static Insertable<RoutineDeletion> custom({
+    Expression<String>? routineId,
+    Expression<String>? ownerId,
+    Expression<String>? mutationId,
+    Expression<int>? expectedRevision,
+    Expression<String>? generation,
+    Expression<String>? body,
+    Expression<String>? status,
+    Expression<int>? minimumReviewRevision,
+    Expression<int>? rowid,
+  }) {
+    return RawValuesInsertable({
+      if (routineId != null) 'routine_id': routineId,
+      if (ownerId != null) 'owner_id': ownerId,
+      if (mutationId != null) 'mutation_id': mutationId,
+      if (expectedRevision != null) 'expected_revision': expectedRevision,
+      if (generation != null) 'generation': generation,
+      if (body != null) 'body': body,
+      if (status != null) 'status': status,
+      if (minimumReviewRevision != null)
+        'minimum_review_revision': minimumReviewRevision,
+      if (rowid != null) 'rowid': rowid,
+    });
+  }
+
+  RoutineDeletionsCompanion copyWith({
+    Value<String>? routineId,
+    Value<String>? ownerId,
+    Value<String>? mutationId,
+    Value<int>? expectedRevision,
+    Value<String>? generation,
+    Value<String>? body,
+    Value<String>? status,
+    Value<int>? minimumReviewRevision,
+    Value<int>? rowid,
+  }) {
+    return RoutineDeletionsCompanion(
+      routineId: routineId ?? this.routineId,
+      ownerId: ownerId ?? this.ownerId,
+      mutationId: mutationId ?? this.mutationId,
+      expectedRevision: expectedRevision ?? this.expectedRevision,
+      generation: generation ?? this.generation,
+      body: body ?? this.body,
+      status: status ?? this.status,
+      minimumReviewRevision:
+          minimumReviewRevision ?? this.minimumReviewRevision,
+      rowid: rowid ?? this.rowid,
+    );
+  }
+
+  @override
+  Map<String, Expression> toColumns(bool nullToAbsent) {
+    final map = <String, Expression>{};
+    if (routineId.present) {
+      map['routine_id'] = Variable<String>(routineId.value);
+    }
+    if (ownerId.present) {
+      map['owner_id'] = Variable<String>(ownerId.value);
+    }
+    if (mutationId.present) {
+      map['mutation_id'] = Variable<String>(mutationId.value);
+    }
+    if (expectedRevision.present) {
+      map['expected_revision'] = Variable<int>(expectedRevision.value);
+    }
+    if (generation.present) {
+      map['generation'] = Variable<String>(generation.value);
+    }
+    if (body.present) {
+      map['body'] = Variable<String>(body.value);
+    }
+    if (status.present) {
+      map['status'] = Variable<String>(status.value);
+    }
+    if (minimumReviewRevision.present) {
+      map['minimum_review_revision'] = Variable<int>(
+        minimumReviewRevision.value,
+      );
+    }
+    if (rowid.present) {
+      map['rowid'] = Variable<int>(rowid.value);
+    }
+    return map;
+  }
+
+  @override
+  String toString() {
+    return (StringBuffer('RoutineDeletionsCompanion(')
+          ..write('routineId: $routineId, ')
+          ..write('ownerId: $ownerId, ')
+          ..write('mutationId: $mutationId, ')
+          ..write('expectedRevision: $expectedRevision, ')
+          ..write('generation: $generation, ')
+          ..write('body: $body, ')
+          ..write('status: $status, ')
+          ..write('minimumReviewRevision: $minimumReviewRevision, ')
           ..write('rowid: $rowid')
           ..write(')'))
         .toString();
@@ -11127,6 +11666,7 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
   late final WorkoutTemplates workoutTemplates = WorkoutTemplates(this);
   late final Routines routines = Routines(this);
   late final RoutineStarts routineStarts = RoutineStarts(this);
+  late final RoutineDeletions routineDeletions = RoutineDeletions(this);
   late final CustomExerciseDefinitions customExerciseDefinitions =
       CustomExerciseDefinitions(this);
   late final RoutineSyncState routineSyncState = RoutineSyncState(this);
@@ -11166,6 +11706,7 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
     workoutTemplates,
     routines,
     routineStarts,
+    routineDeletions,
     customExerciseDefinitions,
     routineSyncState,
     routineMutations,
@@ -11235,10 +11776,10 @@ abstract class _$TrainingDatabase extends GeneratedDatabase {
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
-        'workout_templates',
+        'routines',
         limitUpdateKind: UpdateKind.delete,
       ),
-      result: [TableUpdate('routine_starts', kind: UpdateKind.delete)],
+      result: [TableUpdate('routine_deletions', kind: UpdateKind.delete)],
     ),
     WritePropagation(
       on: TableUpdateQuery.onTableName(
@@ -17337,6 +17878,284 @@ typedef $RoutineStartsProcessedTableManager =
       RoutineStart,
       PrefetchHooks Function()
     >;
+typedef $RoutineDeletionsCreateCompanionBuilder =
+    RoutineDeletionsCompanion Function({
+      required String routineId,
+      required String ownerId,
+      required String mutationId,
+      required int expectedRevision,
+      required String generation,
+      required String body,
+      required String status,
+      Value<int> minimumReviewRevision,
+      Value<int> rowid,
+    });
+typedef $RoutineDeletionsUpdateCompanionBuilder =
+    RoutineDeletionsCompanion Function({
+      Value<String> routineId,
+      Value<String> ownerId,
+      Value<String> mutationId,
+      Value<int> expectedRevision,
+      Value<String> generation,
+      Value<String> body,
+      Value<String> status,
+      Value<int> minimumReviewRevision,
+      Value<int> rowid,
+    });
+
+class $RoutineDeletionsFilterComposer
+    extends Composer<_$TrainingDatabase, RoutineDeletions> {
+  $RoutineDeletionsFilterComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnFilters<String> get routineId => $composableBuilder(
+    column: $table.routineId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get mutationId => $composableBuilder(
+    column: $table.mutationId,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get expectedRevision => $composableBuilder(
+    column: $table.expectedRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get generation => $composableBuilder(
+    column: $table.generation,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnFilters(column),
+  );
+
+  ColumnFilters<int> get minimumReviewRevision => $composableBuilder(
+    column: $table.minimumReviewRevision,
+    builder: (column) => ColumnFilters(column),
+  );
+}
+
+class $RoutineDeletionsOrderingComposer
+    extends Composer<_$TrainingDatabase, RoutineDeletions> {
+  $RoutineDeletionsOrderingComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  ColumnOrderings<String> get routineId => $composableBuilder(
+    column: $table.routineId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get ownerId => $composableBuilder(
+    column: $table.ownerId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get mutationId => $composableBuilder(
+    column: $table.mutationId,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get expectedRevision => $composableBuilder(
+    column: $table.expectedRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get generation => $composableBuilder(
+    column: $table.generation,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get body => $composableBuilder(
+    column: $table.body,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<String> get status => $composableBuilder(
+    column: $table.status,
+    builder: (column) => ColumnOrderings(column),
+  );
+
+  ColumnOrderings<int> get minimumReviewRevision => $composableBuilder(
+    column: $table.minimumReviewRevision,
+    builder: (column) => ColumnOrderings(column),
+  );
+}
+
+class $RoutineDeletionsAnnotationComposer
+    extends Composer<_$TrainingDatabase, RoutineDeletions> {
+  $RoutineDeletionsAnnotationComposer({
+    required super.$db,
+    required super.$table,
+    super.joinBuilder,
+    super.$addJoinBuilderToRootComposer,
+    super.$removeJoinBuilderFromRootComposer,
+  });
+  GeneratedColumn<String> get routineId =>
+      $composableBuilder(column: $table.routineId, builder: (column) => column);
+
+  GeneratedColumn<String> get ownerId =>
+      $composableBuilder(column: $table.ownerId, builder: (column) => column);
+
+  GeneratedColumn<String> get mutationId => $composableBuilder(
+    column: $table.mutationId,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<int> get expectedRevision => $composableBuilder(
+    column: $table.expectedRevision,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get generation => $composableBuilder(
+    column: $table.generation,
+    builder: (column) => column,
+  );
+
+  GeneratedColumn<String> get body =>
+      $composableBuilder(column: $table.body, builder: (column) => column);
+
+  GeneratedColumn<String> get status =>
+      $composableBuilder(column: $table.status, builder: (column) => column);
+
+  GeneratedColumn<int> get minimumReviewRevision => $composableBuilder(
+    column: $table.minimumReviewRevision,
+    builder: (column) => column,
+  );
+}
+
+class $RoutineDeletionsTableManager
+    extends
+        RootTableManager<
+          _$TrainingDatabase,
+          RoutineDeletions,
+          RoutineDeletion,
+          $RoutineDeletionsFilterComposer,
+          $RoutineDeletionsOrderingComposer,
+          $RoutineDeletionsAnnotationComposer,
+          $RoutineDeletionsCreateCompanionBuilder,
+          $RoutineDeletionsUpdateCompanionBuilder,
+          (
+            RoutineDeletion,
+            BaseReferences<
+              _$TrainingDatabase,
+              RoutineDeletions,
+              RoutineDeletion
+            >,
+          ),
+          RoutineDeletion,
+          PrefetchHooks Function()
+        > {
+  $RoutineDeletionsTableManager(_$TrainingDatabase db, RoutineDeletions table)
+    : super(
+        TableManagerState(
+          db: db,
+          table: table,
+          createFilteringComposer: () =>
+              $RoutineDeletionsFilterComposer($db: db, $table: table),
+          createOrderingComposer: () =>
+              $RoutineDeletionsOrderingComposer($db: db, $table: table),
+          createComputedFieldComposer: () =>
+              $RoutineDeletionsAnnotationComposer($db: db, $table: table),
+          updateCompanionCallback:
+              ({
+                Value<String> routineId = const Value.absent(),
+                Value<String> ownerId = const Value.absent(),
+                Value<String> mutationId = const Value.absent(),
+                Value<int> expectedRevision = const Value.absent(),
+                Value<String> generation = const Value.absent(),
+                Value<String> body = const Value.absent(),
+                Value<String> status = const Value.absent(),
+                Value<int> minimumReviewRevision = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RoutineDeletionsCompanion(
+                routineId: routineId,
+                ownerId: ownerId,
+                mutationId: mutationId,
+                expectedRevision: expectedRevision,
+                generation: generation,
+                body: body,
+                status: status,
+                minimumReviewRevision: minimumReviewRevision,
+                rowid: rowid,
+              ),
+          createCompanionCallback:
+              ({
+                required String routineId,
+                required String ownerId,
+                required String mutationId,
+                required int expectedRevision,
+                required String generation,
+                required String body,
+                required String status,
+                Value<int> minimumReviewRevision = const Value.absent(),
+                Value<int> rowid = const Value.absent(),
+              }) => RoutineDeletionsCompanion.insert(
+                routineId: routineId,
+                ownerId: ownerId,
+                mutationId: mutationId,
+                expectedRevision: expectedRevision,
+                generation: generation,
+                body: body,
+                status: status,
+                minimumReviewRevision: minimumReviewRevision,
+                rowid: rowid,
+              ),
+          withReferenceMapper: (p0) => p0
+              .map(
+                (e) => (
+                  e.readTable<RoutineDeletions, RoutineDeletion>(table),
+                  BaseReferences<
+                    _$TrainingDatabase,
+                    RoutineDeletions,
+                    RoutineDeletion
+                  >(db, table, e),
+                ),
+              )
+              .toList(),
+          prefetchHooksCallback: null,
+        ),
+      );
+}
+
+typedef $RoutineDeletionsProcessedTableManager =
+    ProcessedTableManager<
+      _$TrainingDatabase,
+      RoutineDeletions,
+      RoutineDeletion,
+      $RoutineDeletionsFilterComposer,
+      $RoutineDeletionsOrderingComposer,
+      $RoutineDeletionsAnnotationComposer,
+      $RoutineDeletionsCreateCompanionBuilder,
+      $RoutineDeletionsUpdateCompanionBuilder,
+      (
+        RoutineDeletion,
+        BaseReferences<_$TrainingDatabase, RoutineDeletions, RoutineDeletion>,
+      ),
+      RoutineDeletion,
+      PrefetchHooks Function()
+    >;
 typedef $CustomExerciseDefinitionsCreateCompanionBuilder =
     CustomExerciseDefinitionsCompanion Function({
       required String ownerId,
@@ -19928,6 +20747,8 @@ class $TrainingDatabaseManager {
       $RoutinesTableManager(_db, _db.routines);
   $RoutineStartsTableManager get routineStarts =>
       $RoutineStartsTableManager(_db, _db.routineStarts);
+  $RoutineDeletionsTableManager get routineDeletions =>
+      $RoutineDeletionsTableManager(_db, _db.routineDeletions);
   $CustomExerciseDefinitionsTableManager get customExerciseDefinitions =>
       $CustomExerciseDefinitionsTableManager(
         _db,

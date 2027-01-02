@@ -535,3 +535,20 @@ Errors have `code`, safe `message`, `retryable` and `request_id`; domain conflic
 Rate limits are per subject/device/IP as appropriate, with separate stricter OTP, assistant and expensive-export budgets. Production tuning follows abuse/load testing rather than universal guessed requests-per-second values.
 
 Support current and previous released client contracts during rollout. Additive fields, unknown optional output handling and schema-specific validation preserve compatibility; do not silently ignore unknown mutation commands. Pin dependencies and generate clients from reviewed schemas. Contract fixtures cover decimal units, null/zero, root CAS, retries, tombstones, freshness and proposal confirmation. See [TESTING.md](TESTING.md).
+
+## Standalone routine deletion
+
+Apply migration `0012` before deploying the API. The existing invite-only
+admission applies to `/v9`. A `POST /v9/sync/push` body uses integer
+`schema_version: 9`. Use the existing sync operation envelope with
+`aggregate_type: routine`, `command: delete_routine`, an empty `payload` and
+the positive `expected_revision` reviewed by the owner and the last synchronized
+`expected_generation`. A stale generation fails before revision checks. The established
+accepted, duplicate, conflict and rejected results apply. A conflict is
+resolved by reviewing the latest revision and submitting a new mutation ID.
+IDs retired by an accepted deletion cannot be reused.
+
+A successful delete advances the erasure epoch and invalidates outstanding
+bootstrap pages. A fresh contract 9 page includes `retired_routine_roots`.
+Only the affected owner requires a contract 9 client after deletion.
+[Routine deletion synchronization](SYNC_PROTOCOL.md#standalone-routine-deletion)

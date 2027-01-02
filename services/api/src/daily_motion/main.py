@@ -69,6 +69,14 @@ from daily_motion.routine_contracts import (
     PushResponse3,
     SnapshotPage3,
 )
+from daily_motion.routine_deletion_contracts import (
+    BootstrapManifest9,
+    MeResponse9,
+    PullResponse9,
+    PushRequest9,
+    PushResponse9,
+    SnapshotPage9,
+)
 from daily_motion.routine_measurement_contracts import (
     BootstrapManifest8,
     CreateRoutineSession8,
@@ -233,11 +241,13 @@ app.openapi = sync_openapi  # type: ignore[method-assign]
 
 @app.middleware("http")
 async def private_responses(request: Request, call_next: Any) -> Response:
-    expected = {"v3": "3", "v4": "4", "v5": "5", "v6": "6", "v7": "7", "v8": "8"}.get(
+    expected = {"v3": "3", "v4": "4", "v5": "5", "v6": "6", "v7": "7", "v8": "8", "v9": "9"}.get(
         request.url.path.split("/")[1], "1"
     )
     if (
-        request.url.path.startswith(("/v1/", "/v3/", "/v4/", "/v5/", "/v6/", "/v7/", "/v8/"))
+        request.url.path.startswith(
+            ("/v1/", "/v3/", "/v4/", "/v5/", "/v6/", "/v7/", "/v8/", "/v9/")
+        )
         and request.headers.get("X-DM-Contract", expected) != expected
     ):
         return Response(
@@ -624,3 +634,55 @@ def validate8(owner: Owner, token: str) -> dict[str, Any]:
 def resolve_workout8(request: WorkoutResolution8, owner: Owner) -> dict[str, Any]:
     require_measured_routines(owner)
     return resolve(owner, request, contract=8)
+
+
+@app.get("/v9/me", response_model=MeResponse9)
+def get_me9(owner: Owner) -> dict[str, Any]:
+    require_measured_routines(owner)
+    return me(owner, 9)
+
+
+@app.post("/v9/sync/push", response_model=PushResponse9)
+def push9(request: PushRequest9, owner: Owner) -> dict[str, Any]:
+    require_measured_routines(owner)
+    results = [accept(owner, op, 9) for op in request.operations]
+    context = me(owner, 9)
+    return {
+        key: context[key] for key in ["schema_version", "owner_id", "generation", "erasure_epoch"]
+    } | {"results": results}
+
+
+@app.get("/v9/sync/pull", response_model=PullResponse9)
+def get_pull9(
+    owner: Owner, cursor: str | None = None, limit: Annotated[int, Query(ge=1, le=100)] = 100
+) -> dict[str, Any]:
+    require_measured_routines(owner)
+    return pull(owner, cursor, limit, 9)
+
+
+@app.post("/v9/sync/bootstrap", response_model=BootstrapManifest9)
+def post_bootstrap9(request: BootstrapRequest, owner: Owner) -> dict[str, Any]:
+    require_measured_routines(owner)
+    return bootstrap(owner, request.installation_id, 9)
+
+
+@app.get(
+    "/v9/sync/bootstrap/pages/{page}",
+    response_model=SnapshotPage9,
+    response_model_exclude_unset=True,
+)
+def get_page9(owner: Owner, token: str, page: Annotated[int, Path(ge=0)]) -> dict[str, Any]:
+    require_measured_routines(owner)
+    return snapshot_page(owner, token, page, 9)
+
+
+@app.get("/v9/sync/bootstrap/validate", response_model=MeResponse9)
+def validate9(owner: Owner, token: str) -> dict[str, Any]:
+    require_measured_routines(owner)
+    return validate_snapshot(owner, token, 9)
+
+
+@app.post("/v9/sync/workout-resolution", response_model=WorkoutResolutionResult)
+def resolve_workout9(request: WorkoutResolution8, owner: Owner) -> dict[str, Any]:
+    require_measured_routines(owner)
+    return resolve(owner, request, contract=9)

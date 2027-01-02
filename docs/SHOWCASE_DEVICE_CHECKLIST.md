@@ -1,4 +1,4 @@
-# Contract 8 showcase device qualification
+# Private showcase device qualification
 
 Use the approved isolated deployment, synthetic data, two supported physical
 devices and a separate disposable deletion account. Cover Android with TalkBack
@@ -54,6 +54,34 @@ effect after the first qualifying write.
 | Offline 3D library | After installation and invited setup, disable the network and cold-start. Open Exercise library, search, open the 3D viewer and play a clip. Confirm WebView rendering, equipment assets and playback controls work. Repeat after process restart. |
 | Accessibility and navigation | With VoiceOver/TalkBack, verify reading and focus order through Train, History, Progress, set correction and Privacy. At 200% text or the nearest OS setting, verify no clipping, visible keyboard actions, 48-logical-pixel app controls and spoken units/status. Test reduced motion, larger contrast settings, and platform back/gesture alternatives while a draft is open. |
 | Performance and backup | Follow the [native qualification procedures](DEVICE_QUALIFICATION.md) for profile saves, p95, native secure storage and platform backup/restore. Keep the offline and active-sync timings separate. Record backup restore outcomes and confirm account grants and pending owner data are not transferred through unsupported backup paths. |
+
+## Qualify standalone routine deletion
+
+Run this separately with two contract 9 profile builds and disposable invited
+accounts. Finish the contract 8 compatibility control before accepting a
+routine deletion on the control owner.
+
+1. Save and synchronize a routine with minutes and kilometres targets. Start a
+   workout from it. Also finish a separate workout from the same routine and
+   record its history, source links, original targets and progress entries.
+2. Put A in airplane mode. With the screen reader and large text enabled, open
+   the labeled delete control and cancel once. Confirm the routine stays visible.
+   Confirm deletion, cold-relaunch offline and check the routine is hidden, the
+   pending message is announced and the active workout is resumable.
+3. Edit the routine on B and synchronize B before reconnecting A. On A, verify
+   the conflict names B's latest routine and requires an explicit decision.
+   Exercise **Keep routine** first, then repeat and choose **Delete latest version**.
+4. Queue an edit offline on B before it receives the deletion. Reconnect and
+   verify its saved routine and stale pending edit disappear after bootstrap.
+   Confirm the routine remains absent after a fresh install. Verify another
+   invited owner retains its own routines and sees no retired account data.
+5. Resume and finish the active workout, verify both workouts and personal
+   records on both devices, and check that the original units and observations
+   survived. The contract 8 control for this owner must show
+   `upgrade_required` and retain its local pending work.
+6. Repeat the fenced database restore rehearsal with a backup taken before
+   routine deletion and the independent ledger kept at its post-deletion state.
+   Confirm the restored owner is fenced and an unrelated owner stays available.
 
 Run privacy erasure only on the disposable account. Stop the live showcase if
 any acknowledged set disappears, duplicate work appears, owner data crosses
