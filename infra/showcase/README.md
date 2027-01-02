@@ -1,127 +1,130 @@
-# Contract 8 showcase deployment preflight
+# Contract 9 showcase deployment preflight
 
-Use disposable invited accounts and synthetic training data. Record the candidate
-commit, the dedicated provider project and service, the deployment ID, and the
-operator responsible for the database and ledger. Keep credentials and inbox
-contents out of the evidence record.
+Use synthetic training data and disposable invited accounts. Record the candidate
+commit, dedicated provider project, deployment ID and the operator responsible for
+the database, backup and ledger. Keep credentials and inbox contents private.
 
-## Zero-cost hosting choices
+## Select a zero-cost host
 
-**Recommended for two-device rehearsal** uses a dedicated Supabase Free project,
-an existing always-on Linux host with private persistent local storage, and
-Tailscale Personal with Serve for HTTPS. This path needs no public app endpoint.
-The host and both phones must be in the permitted tailnet. Host outages, sleep
-and VPN availability affect reachability. Supabase Free needs an outside backup
-process, and the default SMTP service is limited to project team addresses. Use
-an existing authorized SMTP account or an approved free SMTP quota for other
-recipients. Confirm sender limits before inviting anyone.
-[Tailscale Personal](https://tailscale.com/pricing) · [Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) · [Supabase pricing](https://supabase.com/pricing) · [Supabase SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
+Use a dedicated Supabase Free project for PostgreSQL and Auth, an existing
+always-on Linux host, a persistent POSIX filesystem mount for the erasure ledger
+and Tailscale Personal with Serve. Host sleep, outage and tailnet connectivity
+affect availability. Use a protected backup store outside Supabase and keep the
+ledger independently of database backups. Supabase's default SMTP is limited to
+project team addresses. For other invitees, configure an existing authorized
+sender or an approved free SMTP quota and verify its limits.
 
-**Cloud-hosted alternative** uses an OCI Always Free Linux instance in the
-account's home region with a separate Always Free block volume for the ledger,
-paired with the same Supabase and Tailscale setup. Use only resources explicitly
-labelled Always Free, confirm the boot and data volumes fit the combined
-allowance, and leave the tenancy unupgraded. Capacity can be unavailable, and
-idle instances can be reclaimed. Keep an independently protected ledger copy
-and qualify remount/restart before the demo. Stop if eligible capacity or a
-zero-cost plan is unavailable. [OCI Always Free limits](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
+[Tailscale Personal](https://tailscale.com/pricing) |
+[Tailscale Serve](https://tailscale.com/docs/features/tailscale-serve) |
+[Supabase pricing](https://supabase.com/pricing) |
+[Supabase SMTP](https://supabase.com/docs/guides/auth/auth-smtp)
 
-For either host, perform the following steps after the provider setup below:
-
-1. Install the repository's pinned Python and uv on Linux. Check out the approved
-   commit in a directory readable by a dedicated service user and run
-   `uv sync --frozen --no-dev` under `services/api`. Run the provisioner from a
-   separate operator checkout with development dependencies and operator-only
-   credentials. Use `python scripts/provision_staging.py --confirm-project-ref PROJECT_REF`
-   from `services/api`, then repeat with `--verify-only` and the runtime URL only.
-2. Mount the ledger volume before first startup. Create a private directory on
-   that volume owned by the service user, mode `0700`. As that user run
-   `umask 077` and `uuidgen > /srv/daily-motion-ledger/ledger-id` once for a new,
-   empty ledger. Enter the same UUID and `/srv/daily-motion-ledger` in the
-   protected runtime settings. Keep later starts pointed at the existing file.
-3. Register a Linux service running as the dedicated user with the protected
-   runtime environment, `WorkingDirectory` set to `services/api`, and a mount
-   dependency for the ledger (`RequiresMountsFor=/srv/daily-motion-ledger` if
-   using systemd). Run this command and check loopback readiness before routing
-   phone traffic:
-
-   ```sh
-   .venv/bin/uvicorn daily_motion.main:app --host 127.0.0.1 --port 8000 --no-access-log
-   curl --fail http://127.0.0.1:8000/readyz
-   ```
-
-4. Join the host and rehearsal phones to the personal tailnet. Restrict the
-   showcase host's HTTPS port to the rehearsal users in the tailnet policy and
-   verify a device outside it cannot connect. On this dedicated host run
-   `sudo tailscale serve --bg 8000`, complete the HTTPS prompt, and use the
-   origin from `tailscale serve status` as `DM_API_URL`. Leave Funnel disabled.
-   Verify the private HTTPS route and then run the admission probes below.
-5. Create a protected backup off the database service and record retention and
-   custody. On Supabase Free, use the supported logical export procedure with
-   its documented coverage for application tables and provider-managed Auth.
-   Keep the ledger separately and restore the database only into a disposable,
-   fenced target. Require the pre-erasure restore control below before treating
-   the setup as qualified. [Supabase backup guidance](https://supabase.com/docs/guides/platform/backups)
+An OCI Always Free Linux instance in the account's home region is an alternative
+if eligible capacity and a separate persistent block volume are available. Check
+the combined boot/data allowance, keep the tenancy on its free plan and account
+for idle instance reclamation. Stop if the complete deployment would incur a
+charge. [OCI Always Free limits](https://docs.oracle.com/en-us/iaas/Content/FreeTier/freetier_topic-Always_Free_Resources.htm)
 
 ## Prepare the isolated services
 
-1. Confirm the dedicated Supabase project and HTTPS service belong to the approved
-   showcase environment. Use the [staging operator procedure](../staging/README.md#provisioning-order)
-   for custom SMTP, six-digit OTP templates, TLS and runtime role provisioning.
-   Use the dedicated project reference in the operator command and verify the
-   running code's Alembic target is `0012`. `DM_ENVIRONMENT=staging` is used only
-   by the operator process. The [checked-in Render blueprint](../../render.yaml)
-   provisions the staging service.
-2. Disable provider self-registration and pre-create the invited subjects. Set
-   `DM_ENVIRONMENT=showcase` and `DM_SHOWCASE_OWNER_IDS` on the showcase API.
-   Prepare two disposable invited subjects and one verified subject outside the
-   API allowlist for the denial control. Verify actual delivery to the approved
-   recipient inboxes. Record outcomes without addresses, codes or tokens.
-3. Inject the restricted PostgreSQL URL, root certificate and independent cursor
-   signing key through protected service configuration. Keep database admin and
-   SMTP credentials in their operator and provider stores. Run the provisioner's
-   `--verify-only` against the confirmed project to check revision, grants,
-   required RLS and rollback-only owner isolation. Supply only HTTPS origins and
-   the publishable key to mobile, using the [client template](mobile.example.json).
-4. Mount a private, durable POSIX directory on the single writable API instance.
-   Provision its `ledger-id` and set the matching directory and UUID in the API.
-   Confirm ownership and write access with the restricted service account, and
-   confirm the same mount and identity after a restart. Account erasure requires
-   this independent store. Render persistent disks require an eligible paid
-   service. Confirm plan and custody approval before provisioning.
-   [Ledger setup](../../docs/PRIVACY.md#independent-erasure-checkpoints)
-   · [Render persistent disks](https://render.com/docs/disks)
+1. In the dedicated Supabase project, configure asymmetric JWT signing,
+   six-digit email OTP, SMTP and recipient rate limits. Disable self-registration
+   and pre-create invited subjects for the main journey, isolation, compatibility
+   and privacy erasure. Create one verified subject outside the API allowlist and
+   reserve one unregistered address for the signup control.
+   [Provider procedure](../staging/README.md#provisioning-order)
+2. From a separate operator checkout of the candidate, install the frozen
+   development dependencies. Supply the dedicated project, TLS CA, restricted
+   runtime and migration credentials through the protected staging-style
+   operator environment. From `services/api`, run
+   `uv run --no-sync python scripts/provision_staging.py --confirm-project-ref PROJECT_REF`.
+   Repeat with `--verify-only` using the runtime URL and no admin credentials.
+   Confirm head `0012`, restricted grants, forced RLS and owner isolation. Use
+   the Supabase direct connection or session pooler with `sslmode=verify-full`.
+3. On Linux, create the dedicated system user and group `dm-showcase`. Check
+   out the approved revision under `/opt/daily-motion-showcase`. Install the
+   pinned Python and uv, then run `uv sync --frozen --no-dev` from
+   `services/api`. Ensure the service account can read and execute the checkout,
+   venv and interpreter. The unit uses `ProtectHome=yes`. Install any uv-managed
+   interpreter under a system-accessible path before creating the venv. Keep
+   the checkout and interpreter read-only to the service account.
+4. Mount the dedicated ledger filesystem at `/srv/daily-motion-ledger` and
+   persist its mount configuration. Confirm the expected source with
+   `findmnt --mountpoint /srv/daily-motion-ledger`. Give the service user
+   ownership and mode `0700` on the mounted directory. On a new, empty ledger
+   initialize the identity once with
+   `sudo -u dm-showcase sh -c 'umask 077; set -C; uuidgen > /srv/daily-motion-ledger/ledger-id'`.
+   Reuse that identity after restarts and maintain a separately protected copy
+   of the current ledger. [Ledger behavior](../../docs/PRIVACY.md#independent-erasure-checkpoints)
+5. Install [the runtime environment example](runtime.env.example) as
+   `/etc/daily-motion-showcase/runtime.env`, owned by root with mode `0600`.
+   Fill in the runtime-only values using the approved secret store. Make the
+   project CA certificate readable by `dm-showcase`. The operator uses
+   `DM_ENVIRONMENT=staging` for provision and verify-only. The runtime uses
+   `DM_ENVIRONMENT=showcase`, the dedicated allowlist and the ledger identity.
+   Keep database admin, SMTP and provider admin credentials out of the unit.
+6. Install [the systemd unit](daily-motion-showcase.service) from the checkout
+   root and verify loopback readiness before exposing the private route.
 
-   The readiness probe checks directory write and search permissions without
-   writing to the ledger. A successful probe does not measure disk capacity,
-   verify fsync on the deployed filesystem or establish backup independence.
-   Exercise checkpoint publication and the isolated restore during rehearsal.
+   ```sh
+   sudo install -m 0644 infra/showcase/daily-motion-showcase.service /etc/systemd/system/
+   sudo systemd-analyze verify /etc/systemd/system/daily-motion-showcase.service
+   sudo systemctl daemon-reload
+   sudo systemctl enable --now daily-motion-showcase.service
+   bash infra/showcase/probe.sh http://127.0.0.1:8000
+   ```
+
+   The unit requires the ledger mount at startup and runs one writable instance
+   with one loopback worker. The probe checks readiness and unauthenticated
+   routes without sending credentials or following redirects. Readiness checks
+   ledger identity and permissions. The restore drill exercises fsync, restart
+   durability and backup independence.
+7. Join the host and both phones to the authorized tailnet. Configure tailnet
+   policy to allow only the rehearsal users to access the host's HTTPS port.
+   On the dedicated host run `sudo tailscale serve --bg 8000` and complete the
+   HTTPS prompt. Leave Funnel disabled. Get the HTTPS origin from
+   `tailscale serve status`. Run
+   `bash infra/showcase/probe.sh https://HOST.TAILNET.ts.net` from an authorized
+   peer and verify an outside peer cannot connect. Use the Serve origin and
+   client-safe Supabase settings in the ignored copy of the
+   [mobile template](mobile.example.json).
 
 ## Probe and rehearse before opening the showcase
 
 | Check | Evidence to record |
 | --- | --- |
-| Live candidate | Deployed revision matches the candidate, HTTPS certificate validates, `/healthz` and `/readyz` return 200, and unauthenticated `/v7/me` and `/v8/me` return 401. Record HTTP status and documented error code only. |
-| Invited admission | An invited account receives and verifies an OTP, initializes and reads `/v8/me`. A verified subject outside the allowlist receives 403 `showcase_access_denied`. Check that an unregistered controlled address does not create a provider user. Supabase signup stays disabled and the app requests existing-user OTP. [Supabase email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless) |
-| Older reader | Before accepting a qualifying mutation, open a disposable owner with the contract 7 control build. Accept a measured routine on the contract 8 build and verify the older reader now sees `upgrade_required`, with local pending work retained. Verify the current build still pulls and restores this owner's completed workout. |
-| Routine deletion | With migration `0012` applied, use `DM_ROUTINE_DELETION=true` in an ignored contract 9 profile configuration. Verify unauthenticated `/v9/me` returns 401. Complete the [two-device deletion rehearsal](../../docs/SHOWCASE_DEVICE_CHECKLIST.md#qualify-standalone-routine-deletion) and keep an unaffected contract 8 control. |
-| Backup and recovery | Record the actual backup schedule/retention, tested restore target, custody and measured recovery time. Restore a pre-erasure backup into a fenced disposable target. Preserve the independent ledger and verify the restored owner stays fenced and the erased workout is unavailable. Run the isolated restore procedure and record the unaffected owner/control case as well. Keep the restored target isolated until approved reconciliation. [Recovery runbook](../RECOVERY.md) · [Supabase backups](https://supabase.com/docs/guides/platform/backups) |
-| Device and privacy readiness | Complete the [physical-device checklist](../../docs/SHOWCASE_DEVICE_CHECKLIST.md) with the signed candidate binaries, then record a go/no-go decision and unresolved cases. |
+| Live candidate | Confirm the deployed revision, TLS, `/healthz` and `/readyz` at 200, and `/v7/me`, `/v8/me` and `/v9/me` at 401 without a token. |
+| Invited admission | Record delivery and verification of an actual OTP, rejection of an invalid and expired code, and successful initialization and `/v9/me` for the invited owner. The verified owner outside the allowlist gets 403 `showcase_access_denied`. The unregistered test address creates no user. Record results without addresses, tokens or codes. [Email OTP](https://supabase.com/docs/guides/auth/auth-email-passwordless) |
+| Older readers | Use the compatibility owner. Open on contract 7 before making a contract-8 measured routine write. Verify the old client gets 426 `upgrade_required` and keeps its pending work. After an accepted contract-9 deletion, repeat with a previously verified contract 8 install and verify a separate unadvanced owner still syncs on 8. |
+| Device and privacy readiness | Complete the [physical-device checklist](../../docs/SHOWCASE_DEVICE_CHECKLIST.md) with signed binaries. Verify native export, OTP-confirmed account erasure, operator provider cleanup and the restore drill below. |
 
-Use a disposable invited owner and an unrelated control for the restore drill.
-Create the pre-erasure backup after both have accepted workouts. Permanently
-erase the disposable workout and verify the peer and the independent ledger have
-observed that commit. Preserve the latest ledger and restore the older database
-into the isolated target. Start the candidate only within the recovery fence and
-check both owners against that restored database. Record the outcome before any
-operator reconciliation. Preserve the live database and ledger throughout.
+## Back up and rehearse restore
 
-For each OTP rehearsal, record whether the code arrived in the intended inbox,
-invalid and expired codes failed, the invited subject could initialize, and the
-outside-allowlist subject received 403. Record the SMTP mode and rate limits and
-confirm provider self-registration remains disabled. Request issuance alone is
-insufficient evidence of delivery.
+1. On Supabase Free, schedule logical exports through the
+   [Supabase CLI backup procedure](https://supabase.com/docs/guides/platform/backups).
+   Verify roles, schema and data coverage and document separate recovery for
+   provider settings and objects outside the export. Keep protected copies off
+   the database service and record retention, custody and expected recovery
+   time. Maintain a separately protected, current copy of the ledger.
+2. Use a disposable invited owner and an unrelated control. Accept synthetic
+   workouts and a routine, then take a pre-erasure backup. Permanently erase a
+   workout and retire a routine through contract 9. Verify peer convergence and
+   checkpoint publication. Pause writes before copying the current ledger.
+   Restart the live unit with the same mount and check that the erased data
+   stays unavailable.
+3. Restore the earlier database into a disposable, network-isolated target
+   using the [recovery runbook](../RECOVERY.md). Before executing any
+   restore-timeline SQL, run the candidate against that database and a separate
+   copy of the latest ledger. Use an operator-only loopback route to check the two
+   owners. The affected owner must get HTTP 503 `privacy_checkpoint_unverified`
+   and the unrelated owner must remain accessible. This comparison uses the
+   restored epochs as stored in the archive. The timeline-fence SQL advances
+   those epochs and requires separate reconciliation before any activation.
+   Keep the restored target isolated and shut down the verification instance
+   after the exercise. Record backup fingerprint, duration, mount/ledger
+   continuity and both outcomes. Preserve both stores and all current checkpoints.
 
 If deployment needs to pause, close access at the dedicated service. Keep the
-service image and client binaries for the highest reader floor in use, and
-preserve the database, ledger and recovery fence for investigation.
+service image and clients for the highest reader floor in use and retain the
+database, ledger and recovery fence. Migration `0012` requires a forward fix
+after routine retirement.

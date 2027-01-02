@@ -3,7 +3,7 @@
 Use this internal build with invited demo accounts and synthetic training data.
 It includes routine authoring, active workout editing, holds and carries,
 simple supersets, conflict review, account preferences, private workout notes,
-history, progress and the offline 3D exercise library. Public Phase 1 and the
+routine retirement, history, progress and the offline 3D exercise library. Public Phase 1 and the
 remaining [Phase 0 gates](phases.md) are outside this demonstration.
 
 ## Prepare the isolated environment
@@ -33,8 +33,7 @@ recovery. No dedicated showcase resources have been provisioned.
    `DM_DATABASE_URL` (restricted login with `sslmode=verify-full` and
    `sslrootcert`) and independent `DM_SYNC_SIGNING_KEY` through the normal hosted
    configuration. Keep admin credentials outside the service. Check
-   `/readyz` and confirm unauthenticated `/v7/me` returns 401. Check `/v8/me`
-   the same way before using the measured targets build.
+   `/readyz` and confirm unauthenticated `/v7/me`, `/v8/me` and `/v9/me` return 401.
 
 5. Provision the separate POSIX erasure ledger and set
    `DM_SHOWCASE_ERASURE_LEDGER_DIR` and `DM_SHOWCASE_ERASURE_LEDGER_ID` before
@@ -56,24 +55,34 @@ flutter pub get --enforce-lockfile
 flutter build apk --profile --dart-define-from-file=../../.tools/showcase/mobile.json
 ```
 
-Use `flutter run --profile --dart-define-from-file=../../.tools/showcase/mobile.json`
-on a compatible physical Android or from a Mac with a registered iPhone and
-the approved iOS development signing team in `ios/Runner.xcworkspace`. Use
-`flutter build ios --profile --no-codesign` with the same config for unsigned
-compilation evidence. Android emulators and iOS simulators can use `--debug`.
+For the iPhone install, open `ios/Runner.xcworkspace` on a Mac with Xcode and
+select the authorized development team for Runner. Register and trust the phone
+and enable Developer Mode as required by the installed OS. Check the device ID
+with `flutter devices`, then run:
+
+```sh
+flutter run -d DEVICE_ID --profile --dart-define-from-file=../../.tools/showcase/mobile.json
+```
+
+Use `flutter build ios --profile --no-codesign` with the same define file for
+unsigned compilation. Android emulators and iOS simulators can use `--debug`.
 The roughly 301 MB prepared 3D bundle ships inside
 the app. Keep showcase distribution internal. The app uses the existing package
 identifier, so use a device or test profile reserved for the showcase to avoid
 replacing another installed build. Local accounts and protected grants are scoped
 to the showcase environment and provider origin.
 
-The client template selects contract 8 with `"DM_MEASURED_ROUTINE_TARGETS": true`.
-Use it with the migrated showcase API for planned hold and carry targets.
-Install this build on both devices before submitting the first measured routine.
-An accepted contract 8 write can advance the account's minimum reader version.
-Keep compatible builds available for every installation on that account. Make
-the contract 7 control build from a separate ignored configuration with the
-flag set to `false` and a separate test installation.
+The template selects contract 9 with `"DM_ROUTINE_DELETION": true`. Install
+the contract 9 profile build on both devices before retiring a synchronized
+routine. An accepted measured-target write may raise the owner's minimum reader
+to 8. An accepted routine deletion raises it to 9. Prepare separate ignored
+configurations and reserved installations for the compatibility checks:
+
+| Build | `DM_MEASURED_ROUTINE_TARGETS` | `DM_ROUTINE_DELETION` |
+| --- | --- | --- |
+| Contract 9 showcase | `true` | `true` |
+| Contract 8 control | `true` | `false` |
+| Contract 7 control | `false` | `false` |
 
 ## Demonstrate on two devices
 
@@ -103,11 +112,9 @@ flag set to `false` and a separate test installation.
    Sync again and check both plans are visible on A alongside the original
    completed workout.
 
-For standalone deletion, set `"DM_ROUTINE_DELETION": true` in the ignored
-showcase configuration and install matching profile builds on both phones.
-Keep the checked example and a separate control build on contract 8. Visit
-[the routine deletion qualification steps](SHOWCASE_DEVICE_CHECKLIST.md#qualify-standalone-routine-deletion)
-before demonstrating deletion on an invited account.
+Use the separate compatibility owner for the
+[routine deletion rehearsal](SHOWCASE_DEVICE_CHECKLIST.md#qualify-standalone-routine-deletion).
+The original workout plans and observations remain available after retirement.
 
 With the measured targets build, add a plank and carry to a saved routine with
 targets of `0.750 min` and `0.040 km`. Start it offline, record a hold in seconds
@@ -132,9 +139,9 @@ training erasure result and the pending provider-identity cleanup.
 | Surface | Showcase behavior |
 | --- | --- |
 | Mobile startup | `DM_ENVIRONMENT=showcase` selects all four existing routine, structural, measurement and superset capabilities in a debug/profile build. HTTPS and real account verification are required. Release builds, synthetic tokens and the foundation fixture are rejected for this environment. |
-| API admission | The dedicated environment admits allowlisted verified subjects. The showcase mobile OTP request signs in existing provider users. The provider must disable self-registration independently. Contracts 7 and 8 use the same owner allowlist. |
-| Sync compatibility | Account initialization uses v1. Preferences and private notes use v4. Training feeds, push, bootstrap and workout resolution use v7 by default. The measured targets build selects v8 under the same verified, allowlisted owner guard. |
-| Legacy clients | A qualifying write can raise the owner's minimum contract to 7 or 8. Older endpoints return `upgrade_required` and those clients retain their local pending work. |
+| API admission | The dedicated environment admits allowlisted verified subjects. The showcase mobile OTP request signs in existing provider users. The provider must disable self-registration independently. Contracts 7, 8 and 9 use the same owner allowlist. |
+| Sync compatibility | Account initialization uses v1. Preferences and private notes use v4. Training feeds, push, bootstrap and workout resolution use v7 by default. The measured targets control selects v8. The contract 9 showcase selects v9 under the same owner guard. |
+| Legacy clients | A qualifying write can raise the owner's minimum contract to 7, 8 or 9. Older endpoints return `upgrade_required` and those clients retain their local pending work. |
 | Offline behavior | A verified local owner can log during transport or credential loss. Existing owner grants, outboxes, conflict branches and restart recovery apply. First sign-in and cross-device updates require connectivity. |
 | Access removal | Removing an owner from the allowlist and restarting the service stops API access for that owner. Existing local data can remain available offline until the device is signed out or cleared. An admission denial does not act as account erasure. |
 
@@ -159,13 +166,13 @@ showcase review starts from the core flows in the merged application.
 | Browse exercises and open the offline viewer (PRD-04) | The Train entry opens the existing catalog without starting a session. The narrow-layout navigation test covers search, return and viewer entry. Bundle/server tests cover local assets; the [viewer evidence](EXERCISE_VIEWER.md) records the upstream browser smoke test. Verify WebGL playback in the native WebView on the demo device. |
 | Create, run and finish a workout (PRD-05 through PRD-14) | Routine activation, active edits, measured sets, supersets and corrections have widget, persistence and connected coverage. Use **Undo recorded set** on a recorded set and confirm to return it to unperformed. Completed workouts keep their status and at least one attempted set. Update a reusable plan separately in **My routines** after an in-session substitution. |
 | History and progress (PRD-15) | History and Progress source detail compare the workout snapshot with the recorded outcome. Comparable load, rep, hold duration and carry distance charts link to source workouts. |
-| Sync and conflict review (PRD-16) | Connected tests use Flutter HTTP, file-backed SQLite and restricted PostgreSQL for offline operations, retry, bootstrap and explicit routine/workout conflict decisions. Rehearse the contract 8 flow on both phones and run the contract 7 reader control on a disposable owner. |
+| Sync and conflict review (PRD-16) | Connected tests use Flutter HTTP, file-backed SQLite and restricted PostgreSQL for offline operations, retry, bootstrap and explicit routine/workout conflict decisions. Rehearse the contract 9 flow on both phones and run the contract 7 and 8 reader controls on a disposable owner. |
 | Export and deletion (PRD-17) | The connected privacy journey covers owner isolation, stale-peer correction, account export and permanent erasure. The [privacy guide](PRIVACY.md) covers independent checkpoints and operator cleanup. Verify the native save destination and actual backup/ledger custody in the target environment. |
 | Accessibility and navigation (PRD-18) | The showcase navigation check exercises 320 logical pixels and 200% text. Account actions leave room for screen titles, and privacy feedback stays with its action. Native VoiceOver/TalkBack, keyboard, gestures and reduced-motion behavior require device testing. |
 
-The post-PR #63 audit found no additional training feature required for the
-scripted internal showcase. Remaining gates are the isolated provider, contract
-8 API and durable ledger, signed device installs and the full
+The contract 9 audit found no additional training feature required for the
+scripted internal showcase. Remaining gates are the isolated provider, private
+API and durable ledger, signed device installs and the full
 [physical-device checklist](SHOWCASE_DEVICE_CHECKLIST.md). Plan one to two
 working days for qualification after the host, accounts and devices are ready.
 Public release remains separately gated.
@@ -183,12 +190,9 @@ storage and restart qualification require the equipped showcase environment.
 
 ### Qualification record
 
-The application baseline for release preparation is `d416e07`, including
-contract 8 history on `main`. Real SMTP delivery, deployed settings/grants,
-hosted backups and ledger recovery, signed iOS installation and physical-device
-cases remain open. The earlier staging service and results below do not qualify
-the dedicated showcase. The status remains **no-go for a live showcase**
-until the operator and device checklist passes.
+The contract 9 application baseline is `80ac5b1` after PR #68. The
+[readiness report](SHOWCASE_READINESS.md) records automated evidence, the
+remaining qualification gates and the resources needed to run them.
 
 ### Earlier qualification record
 
